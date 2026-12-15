@@ -1,0 +1,39 @@
+{
+  "name": "portal-web",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "db:generate": "drizzle-kit generate",
+    "start": "npm run build && node preview.mjs",
+    "test": "npm run build && node --test tests/core.test.mjs",
+    "test:browser": "npm run build && node --test --test-concurrency=1 tests/browser.test.mjs"
+  },
+  "dependencies": {
+    "fflate": "0.8.4",
+    "jsqr": "1.4.0",
+    "qrcode": "1.5.4"
+  },
+  "devDependencies": {
+    "drizzle-kit": "0.31.5",
+    "drizzle-orm": "0.45.4",
+    "esbuild": "0.25.12",
+    "playwright": "1.66.0"
+  },
+  "version": "0.1.0",
+  "description": "A shared spatial board for files, notes and live drawing across devices.",
+  "license": "UNLICENSED",
+  "engines": {
+    "node": ">=24"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/rjuttu/Portal.git"
+  },
+  "homepage": "https://portal-taro-board.burlyhumor16.chatgpt.site",
+  "overrides": {
+    "@esbuild-kit/core-utils": {
+      "esbuild": "$esbuild"
+    }
+  }
+}

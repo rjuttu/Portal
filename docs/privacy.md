@@ -1,0 +1,30 @@
+# Privacy and limits
+
+Portal is a web preview for people who trust each other. Use sample content while evaluating it. Anyone can open the website. A person still needs a current invitation and host approval to enter a Space.
+
+## Before admitting a device
+
+- Check the comparison phrase on both devices. Display names and generated aliases are self-selected, not proof of identity.
+- Admission gives the new participant edit access and shares the existing host Board. Start a fresh Board if any items should stay private. The joining browser’s previous local items are excluded from automatic sharing.
+- Use **Settings → Manage users** to change access or remove someone, then press **Save**. Locking stops new requests. Existing participants keep access until removed or the Space ends.
+- A recipient can retain received material. Revoking access cannot recall a download or screenshot.
+
+## Data lifecycle
+
+| Location | Data | Lifetime |
+| --- | --- | --- |
+| Browser tab | Items, drawing previews and undo history | In memory while the page is open |
+| Browser storage | Appearance, alias and cached application assets | Until cleared or replaced |
+| Coordinator | Space membership, keys for negotiation, invitation state, connection signals and rate-limit data | Temporary records with expiration and cleanup on subsequent activity |
+| Fallback queue | Encrypted delivery packets | Removed after acknowledgment or when the associated records are cleaned up |
+| Your device | Downloads, ZIP archives and local Board files | Until you delete them |
+
+Camera frames are decoded locally. The coordinator exchanges public keys. It sees connection metadata and participates in key distribution. The fallback is encrypted in the browser and has not received an independent security audit. No claim is made about the hosting provider’s infrastructure log retention.
+
+## Current boundaries
+
+- Three clients per Space. Invitations last five minutes. The default Space timer is one hour.
+- A host that stops contacting the service for about 90 seconds can lose the Space even with an indefinite timer. Background tabs and network changes can interrupt delivery.
+- Local ZIP export is capped at 128 MiB per archive. Browser memory and available storage constrain file handling.
+- Simultaneous changes to one object may conflict. Some formats require opening a downloaded file in another application.
+- Save valuable work before refreshing, switching Spaces or closing a tab. Treat saved files as sensitive if they contain personal information.

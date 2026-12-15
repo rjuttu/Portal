@@ -1,0 +1,11 @@
+# Changelog
+
+## 0.1.0 · Web preview
+
+First GitHub source release.
+
+- Account-free Spaces with host approval, expiring invitations, QR scanning and access controls.
+- Spatial Board with drag and drop, paste, drawing tools, inline notes, selection, search and keyboard actions.
+- Automatic delivery over direct channels with an encrypted fallback, verified file blocks and live sketch previews.
+- Local snapshots, ZIP export, original downloads and browser installation metadata.
+- Local SQLite preview, migrations, automated checks and a documented [roadmap](ROADMAP.md).

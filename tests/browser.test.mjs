@@ -1,0 +1,325 @@
+import { chromium } from "playwright";
+import test from "node:test";
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { unzipSync } from "fflate";
+import { start } from "./server.mjs";
+
+async function setup(t, stall = false) {
+  const origin = await start(t);
+  const browser = await chromium.launch({
+    channel: process.env.PORTAL_BROWSER || undefined,
+  });
+  const errors = [];
+  t.after(async () => {
+    await browser.close();
+    assert.deepEqual(errors, []);
+  });
+  async function page(options) {
+    const q = await browser.newPage(options);
+    q.on("pageerror", (error) => errors.push(error.message));
+    q.setDefaultTimeout(30000);
+    if (stall)
+      await q.addInitScript(() => {
+        window.RTCPeerConnection = class {
+          connectionState = "connecting";
+          createDataChannel() {
+            return { readyState: "connecting", close() {} };
+          }
+          async setLocalDescription() {}
+          close() {}
+        };
+      });
+    await q.goto(origin + "/board");
+    return q;
+  }
+  return page;
+}
+
+async function pair(page) {
+  const a = await page(),
+    p = await page({ viewport: { width: 390, height: 844 }, hasTouch: true });
+  await a.evaluate(() => {
+    add(["private"]);
+    sharing();
+  });
+  await a.waitForFunction(() => state?.qr);
+  await p.evaluate(
+    async (src) => {
+      const im = new Image();
+      im.src = src;
+      await im.decode();
+      const c = document.createElement("canvas");
+      c.width = c.height = 600;
+      c.getContext("2d").drawImage(im, 0, 0, 600, 600);
+      navigator.mediaDevices.getUserMedia = async () =>
+        (window.fake = c.captureStream(8));
+      window.framesTimer = setInterval(
+        () => c.getContext("2d").drawImage(im, 0, 0, 600, 600),
+        120,
+      );
+      joinRoom();
+    },
+    await a.evaluate(() => state.qr),
+  );
+  const click = (q, name) =>
+    q
+      .getByRole("button", { name, exact: typeof name === "string" })
+      .first()
+      .click();
+  await click(p, "Scan QR code");
+  await click(a, "Admit");
+  assert.equal(await p.evaluate(() => fake.getTracks()[0].readyState), "ended");
+
+  const wait = async (q, n) =>
+    q.waitForFunction(
+      (n) =>
+        peers.size === n &&
+        [...peers.values()].every((p) => p.dc?.readyState === "open"),
+      n,
+    );
+  await wait(a, 1);
+  await wait(p, 1);
+  const close = async (q) => q.evaluate(() => panel.close());
+  await close(a);
+  await close(p);
+  await p.waitForFunction(() => items.some((i) => i.text === "private"));
+
+  return { a, p, click, wait, close };
+}
+test("Encrypted relay, late admission, simultaneous drawing, edits and file integrity", async (t) => {
+  const page = await setup(t, true);
+  const { a, p, click, wait, close } = await pair(page);
+  assert.ok(
+    await a.evaluate(() => [...peers.values()].every((peer) => peer.relay)),
+  );
+  async function draw(q, x) {
+    await q.evaluate(() => {
+      if (active !== "Pencil") choosePen("Pencil");
+    });
+    const y = await q.evaluate(
+      (x) =>
+        [330, 240, 520, 580, 650, 190].find(
+          (y) => document.elementFromPoint(x, y)?.id === "pad",
+        ),
+      x,
+    );
+    if (!y) throw Error("No empty canvas");
+    await q.mouse.move(x, y);
+    await q.mouse.down();
+    await q.mouse.move(x + 95, y + 60, { steps: 10 });
+    await q.mouse.up();
+  }
+  await draw(a, 790);
+  await p.waitForFunction(() => items.some((i) => i.ink));
+  assert(
+    await p.evaluate(() => {
+      const i = items.find((i) => i.ink);
+      return ox + i.x * z >= 0 && ox + (i.x + i.w) * z <= innerWidth;
+    }),
+  );
+  await draw(p, 100);
+  await a.waitForFunction(() => items.filter((i) => i.ink).length === 2);
+
+  await a.evaluate(() => {
+    sharing();
+    post({ invite: true });
+  });
+  await a.waitForFunction(() => state.code);
+  const c = await page();
+  await c.evaluate(
+    (code) => joinRoom(code),
+    await a.evaluate(() => state.code),
+  );
+  await click(c, "Request entry");
+  await click(a, "Admit");
+  for (const q of [a, p, c]) {
+    await wait(q, 2);
+    await close(q);
+  }
+  await c.waitForFunction(() => items.length === 3);
+
+  await Promise.all([draw(a, 500), draw(p, 130), draw(c, 480)]);
+  for (const q of [a, p, c])
+    await q.waitForFunction(() => items.filter((i) => i.ink).length >= 3);
+  await c.evaluate(() => add([new File(["hello"], "test.txt"), "third"]));
+  await a.evaluate(() => add(["first"]));
+  await p.evaluate(() => add(["second"]));
+  for (const q of [a, p, c]) {
+    await q.waitForFunction(
+      () =>
+        ["first", "second", "third"].every((t) =>
+          items.some((i) => i.text === t),
+        ) && items.some((i) => i.name === "test.txt"),
+    );
+    assert.equal(
+      await q.evaluate(() =>
+        items.find((i) => i.name === "test.txt").file.text(),
+      ),
+      "hello",
+    );
+  }
+  await c.evaluate(() => {
+    items = items.filter((i) => !i.ink || i.from);
+    paint();
+  });
+  await a.waitForFunction(() => items.filter((i) => i.ink).length === 4);
+  await p.waitForFunction(() => items.filter((i) => i.ink).length === 4);
+
+  await p.evaluate(() => {
+    const i = items.find((i) => i.text === "private");
+    i.x = 73;
+    i.text = "revised";
+    paint();
+  });
+  for (const q of [a, p, c])
+    await q.waitForFunction(() =>
+      items.some((i) => i.text === "revised" && i.x === 73),
+    );
+  await c.evaluate(() => {
+    const i = items.find((i) => i.text === "first");
+    select([i]);
+    remove();
+  });
+  for (const q of [a, p, c])
+    await q.waitForFunction(() => !items.some((i) => i.text === "first"));
+  await a.waitForTimeout(800);
+  const keys = (q) =>
+    q.evaluate(() =>
+      items
+        .map((i) => JSON.stringify([i.name, i.x, i.y, i.w, i.h, i.text]))
+        .sort(),
+    );
+  assert.deepEqual(await keys(a), await keys(p));
+  assert.deepEqual(await keys(a), await keys(c));
+  await c.evaluate(() =>
+    add([new File([new Uint8Array(400000).fill(97)], "big.bin")]),
+  );
+  for (const q of [p, a])
+    await q.waitForFunction(() =>
+      items.some((i) => i.name === "big.bin" && i.file.size === 400000),
+    );
+
+  for (const q of [p, a])
+    assert.ok(
+      await q.evaluate(async () =>
+        new Uint8Array(
+          await items.find((i) => i.name === "big.bin").file.arrayBuffer(),
+        ).every((v) => v === 97),
+      ),
+    );
+});
+test("Quick actions, tile hit testing, reading, clipboard, downloads and access settings", async (t) => {
+  const { a, p, click } = await pair(await setup(t));
+  await a.keyboard.press("Control+k");
+  await a.keyboard.type("fit all");
+  await a.keyboard.press("Enter");
+  await p.keyboard.press("Control+k");
+  await p.keyboard.press("Escape");
+  await a.keyboard.press("Control+f");
+  await a.keyboard.type("private");
+  await a.keyboard.press("Enter");
+  assert.equal(await a.evaluate(() => chosen()[0]?.text), "private");
+
+  for (const q of [a, p]) {
+    await q.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    await q.evaluate(() => {
+      panel.close();
+      if (active !== "Pencil") choosePen("Pencil");
+    });
+  }
+  for (const [sender, q, name] of [
+    [a, p, "from-laptop.txt"],
+    [p, a, "from-phone.txt"],
+  ]) {
+    await sender.evaluate(
+      (name) =>
+        add(
+          [new File(["read " + name], name, { type: "text/plain" })],
+          [190, 390],
+        ),
+      name,
+    );
+    await q.waitForFunction((name) => items.some((i) => i.name === name), name);
+    await q.bringToFront();
+    await q.evaluate(
+      (name) => focusItems([items.find((t) => t.name === name)]),
+      name,
+    );
+    let tile = q.getByRole("option", { name, exact: true });
+    await tile.waitFor();
+    const box = await tile.boundingBox();
+    const y = box.y + box.height / 2;
+    await q.mouse.move(box.x - 32, y);
+    await q.mouse.down();
+    await q.mouse.move(box.x + box.width + 30, y, { steps: 14 });
+    for (const phase of ["during", "after"]) {
+      if (phase === "after") await q.mouse.up();
+      assert.equal(
+        await q.evaluate(
+          ([x, y]) =>
+            document
+              .elementFromPoint(x, y)
+              ?.closest(".card")
+              ?.getAttribute("aria-label"),
+          [box.x + 90, y],
+        ),
+        name,
+      );
+    }
+
+    await tile.getByRole("button", { name: "Actions for " + name }).click();
+    await click(q, "Open");
+    await q.waitForFunction(
+      () =>
+        !document.querySelector(".reader")?.textContent.includes("Reading…"),
+    );
+    assert.equal(await q.locator(".reader").innerText(), "read " + name);
+    await click(q, "Copy text");
+    await q.waitForFunction(
+      async (name) => (await navigator.clipboard.readText()) === "read " + name,
+      name,
+    );
+    const download = q.waitForEvent("download");
+    await q
+      .locator("dialog")
+      .getByRole("button", { name: "Download", exact: true })
+      .click();
+    assert.equal(
+      readFileSync(await (await download).path(), "utf8"),
+      "read " + name,
+    );
+    await click(q, "Copy file");
+    assert.equal(await q.evaluate(() => copiedFile.name), name);
+  }
+  await a.bringToFront();
+  await a.evaluate(() => settingsPanel());
+
+  await click(a, "Manage users");
+  await a.locator("dialog select").selectOption("Comment");
+  assert.equal(await a.evaluate(() => state.roles[state.users[1]]), "Edit");
+  await a
+    .locator("dialog")
+    .getByRole("button", { name: "Save", exact: true })
+    .click();
+  await p.waitForFunction(() => state.roles[state.id] === "Comment");
+  await p.evaluate(() => settingsPanel());
+});
+test("ZIP export preserves bytes and resolves duplicate filenames", async (t) => {
+  const page = await setup(t),
+    q = await page();
+  await q.evaluate(() => {
+    add([new File(["alpha"], "same.txt"), new File(["beta"], "same.txt")]);
+    exportsPanel();
+  });
+  const pending = q.waitForEvent("download");
+  await q.getByRole("button", { name: "Download ZIP" }).click();
+  const data = unzipSync(readFileSync(await (await pending).path()));
+  assert.equal(Object.keys(data).length, 2);
+  assert.deepEqual(
+    Object.values(data)
+      .map((bytes) => new TextDecoder().decode(bytes))
+      .sort(),
+    ["alpha", "beta"],
+  );
+});

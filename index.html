@@ -1,0 +1,377 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <title>Portal · Your private board</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="manifest" href="/app.webmanifest" />
+    <link rel="apple-touch-icon" href="/192.png" />
+    <link rel="icon" href="/192.png" />
+    <meta name="theme-color" content="#6735c5" />
+    <link rel="stylesheet" href="/studio.css" />
+  </head>
+  <body>
+    <svg width="0" height="0" style="position: absolute" aria-hidden="true">
+      <defs>
+        <linearGradient id="rim" x2=".8" y2="1">
+          <stop stop-color="#e2caff" />
+          <stop offset=".27" stop-color="#ac76ff" />
+          <stop offset=".65" stop-color="#6232cd" />
+          <stop offset="1" stop-color="#391780" />
+        </linearGradient>
+        <symbol id="logo" viewBox="0 0 48 48">
+          <g
+            transform="translate(24 24) skewX(-12) rotate(12)"
+            fill="url(#rim)"
+          >
+            <path
+              transform="rotate(0)"
+              d="M-8 -20 Q0 -24 9 -20 L4 -9 Q0 -11 -4 -9Z"
+            />
+            <path
+              transform="rotate(60)"
+              d="M-8 -20 Q0 -24 9 -20 L4 -9 Q0 -11 -4 -9Z"
+            />
+            <path
+              transform="rotate(120)"
+              d="M-8 -20 Q0 -24 9 -20 L4 -9 Q0 -11 -4 -9Z"
+            />
+            <path
+              transform="rotate(180)"
+              d="M-8 -20 Q0 -24 9 -20 L4 -9 Q0 -11 -4 -9Z"
+            />
+            <path
+              transform="rotate(240)"
+              d="M-8 -20 Q0 -24 9 -20 L4 -9 Q0 -11 -4 -9Z"
+            />
+            <path
+              transform="rotate(300)"
+              d="M-8 -20 Q0 -24 9 -20 L4 -9 Q0 -11 -4 -9Z"
+            />
+          </g>
+        </symbol>
+        <symbol id="mount" viewBox="0 0 360 240">
+          <defs>
+            <linearGradient id="sky" x2="0" y2="1">
+              <stop stop-color="#a895ec" />
+              <stop offset=".57" stop-color="#ffded3" />
+            </linearGradient>
+          </defs>
+          <path fill="url(#sky)" d="M0 0h360v240H0z" />
+          <circle cx="240" cy="83" r="36" fill="#fff7d9" />
+          <path
+            fill="#b5a1eb"
+            d="M0 100L62 72 139 121 170 105 218 142 316 83 360 101V240H0"
+          />
+          <path
+            fill="#8263ce"
+            d="M0 169L135 49 220 143 277 114 360 177V240H0"
+          />
+          <path
+            fill="#ebe0ff"
+            d="M64 112L135 49 186 106 149 83 151 98 127 77 109 100 109 87Z"
+          />
+          <path
+            fill="#5e3eaa"
+            d="M135 49L220 143 129 182 157 127 143 119 152 108Z"
+          />
+          <path
+            fill="#492e87"
+            d="M0 114L82 145 147 193 247 148 360 107V240H0"
+          />
+          <path fill="#25194f" d="M0 236L118 198 216 186 360 138V240H0" />
+          <path
+            fill="#e8cdff"
+            d="M117 198Q230 175 241 198T300 240H150Q162 232 201 217T117 198"
+          />
+        </symbol>
+      </defs>
+    </svg>
+    <div id="home">
+      <header>
+        <a class="brand" href="/" aria-label="Portal home"
+          ><svg><use href="#logo" /></svg>Portal</a
+        >
+        <nav>
+          <a href="#how">How it works</a><a href="#why">Why Portal</a
+          ><a href="#privacy">Privacy</a><a href="#help">FAQ</a>
+        </nav>
+        <button class="theme" aria-label="Dark mode"></button>
+      </header>
+      <main>
+        <section class="hero">
+          <h1>Drop it here.<br /><em>Pick it up anywhere.</em></h1>
+          <p>
+            Skip the email to yourself. Move files, notes and links straight
+            between devices.
+          </p>
+          <button class="primary" onclick="startChoice()">Open Portal ↗</button>
+          <div id="demo">
+            <div class="scene">
+              <div class="solo"><span></span> Your files</div>
+              <div class="folder"></div>
+              <button class="orbit" aria-label="Pulse portal"></button>
+              <div class="target dots">
+                <b>Shared board</b>
+                <div class="people">
+                  <span></span><span></span><span></span>
+                </div>
+              </div>
+            </div>
+            <button id="replay">Replay handoff ↻</button>
+          </div>
+        </section>
+        <section id="how">
+          <small>01 &nbsp; / &nbsp; THE HANDOFF</small>
+          <h2>From desk to pocket.</h2>
+          <div class="story">
+            <div>
+              <div class="illustrate"></div>
+              <h3>Drop</h3>
+              Place files anywhere. Paste links and notes. Move them into groups
+              or switch to a list.
+            </div>
+            <div>
+              <div class="illustrate"></div>
+              <h3>Invite</h3>
+              Open Invite. Match the phrase on both screens and approve.
+            </div>
+            <div>
+              <div class="illustrate"></div>
+              <h3>Pick up</h3>
+              Send just what you choose. Save the original or grab a ZIP.
+            </div>
+          </div>
+        </section>
+        <section class="devices" id="why">
+          <div>
+            <small>02 &nbsp; / &nbsp; SHORTCUTS</small>
+<h2>Just use Portal.</h2>
+<p>Email it to yourself. Send it in a chat. Upload it to a drive. By the time everyone has the file, you’ve got extra copies taking up space, and someone’s asking for the original.</p>
+<p>Open one Space for your devices and the people you’re working with. Drop in files, notes and links, and see new work appear on every connected screen.</p>
+</div>
+<figure class="shortcutMap" aria-label="An email fails, a chat retries and cloud storage fills up. Portal takes one direct route to delivery.">
+<svg viewBox="0 0 480 270" aria-hidden="true">
+<text x="26" y="32">THE LONG WAY</text>
+<path class="detour" d="M50 85C100 85 87 66 142 66S185 99 240 99 283 66 338 66 390 85 430 85" fill="none" stroke="currentColor" stroke-width="2" stroke-dasharray="4 6"/>
+<g transform="translate(50 85)"><circle r="24" fill="var(--panel)" stroke="var(--line)"/><path transform="translate(-12 -12)" d="M5 2h14v20H5zM10 18h4" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></g><g transform="translate(142 66)"><circle r="24" fill="var(--panel)" stroke="var(--line)"/><path transform="translate(-12 -12)" d="M2 5h20v14H2zM2 6l10 8 10-8" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></g><g transform="translate(240 99)"><circle r="24" fill="var(--panel)" stroke="var(--line)"/><path transform="translate(-12 -12)" d="M3 4h18v13H9l-6 4zM7 9h10M7 13h6" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></g><g transform="translate(338 66)"><circle r="24" fill="var(--panel)" stroke="var(--line)"/><path transform="translate(-12 -12)" d="M7 19a5 5 0 0 1-1-10 7 7 0 0 1 13 2 4 4 0 0 1-1 8Z" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></g><g transform="translate(430 85)"><circle r="24" fill="var(--panel)" stroke="var(--line)"/><path transform="translate(-12 -12)" d="M3 5h18v13H3zM1 20h22" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></g>
+<g transform="translate(160 82)"><g class="routeStatus" style="animation-delay:0.85s"><circle r="10" fill="#dc4356" stroke="var(--panel)" stroke-width="2"/><path d="M-3 -3l6 6m0-6-6 6" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/></g></g><g transform="translate(258 115)"><g class="routeStatus" style="animation-delay:2.3s"><circle r="10" fill="#cb7906" stroke="var(--panel)" stroke-width="2"/><path d="M0 -4v4m0 4v-.5" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/></g></g><g transform="translate(356 82)"><g class="routeStatus" style="animation-delay:3.45s"><circle r="10" fill="#cb7906" stroke="var(--panel)" stroke-width="2"/><path d="M0 -4v4m0 4v-.5" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/></g></g><g transform="translate(448 101)"><g class="routeStatus" style="animation-delay:4.7s"><circle r="10" fill="#09835e" stroke="var(--panel)" stroke-width="2"/><path d="M-4 0l3 3 5-6" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/></g></g><path d="M26 140H454" stroke="var(--line)"/>
+<g fill="var(--accent)" color="var(--accent)"><text x="26" y="172">WITH PORTAL</text>
+<path d="M50 217H420" class="directFlow" stroke="currentColor" stroke-width="2.5" fill="none"/>
+<g transform="translate(50 217)"><circle r="24" fill="var(--panel)" stroke="var(--line)"/><path transform="translate(-12 -12)" d="M5 2h14v20H5zM10 18h4" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></g><g transform="translate(430 217)"><circle r="24" fill="var(--panel)" stroke="var(--line)"/><path transform="translate(-12 -12)" d="M3 5h18v13H3zM1 20h22" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></g>
+<g transform="translate(448 233)"><g class="routeStatus" style="animation-delay:1.65s"><circle r="10" fill="#09835e" stroke="var(--panel)" stroke-width="2"/><path d="M-4 0l3 3 5-6" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/></g></g><circle cx="240" cy="217" r="33" fill="var(--panel)"/><use href="#logo" x="214" y="191" width="52" height="52"/></g></svg></figure>
+        </section>
+        <section id="privacy">
+          <svg class="entryStory" viewBox="0 0 264 156" role="img" aria-label="A guest requests access. The host approves, and both join the same protected Board.">
+<defs><g id="portrait"><circle r="23" fill="var(--panel)" stroke="currentColor" stroke-width="2"/><circle cy="-5" r="5" fill="currentColor"/><path d="M-10 11C-10 -2 10 -2 10 11Z" fill="currentColor"/></g></defs>
+<rect x="12" y="22" width="146" height="112" rx="30" fill="var(--soft)" stroke="var(--accent)" stroke-dasharray="4 6"/>
+<use href="#portrait" x="53" y="78" color="var(--accent)"/>
+<path d="M81 78H195" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3 6" class="entryLine"/>
+<g class="visitor"><use href="#portrait" x="221" y="78" color="#c76b17"/></g>
+<g transform="translate(158 78)"><circle r="19" fill="var(--accent)"/><g fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><rect x="-7" y="-2" width="14" height="11" rx="3"/><path class="shackle" d="M-5 -2v-4a5 5 0 0 1 10 0v4"/></g></g>
+<g class="admitted"><g transform="translate(66 94)"><g class="routeStatus" style="animation-delay:0s"><circle r="10" fill="#09835e" stroke="var(--panel)" stroke-width="2"/><path d="M-4 0l3 3 5-6" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/></g></g></g></svg>
+          <small>03 &nbsp; / &nbsp; PRIVACY</small>
+          <h2>Private from the start.</h2>
+          <p>
+            You choose who joins. Everyone you admit sees the whole Board, including earlier items. Devices connect directly when possible. If that fails, Portal temporarily queues encrypted data for delivery.
+          </p>
+        </section>
+        <section id="help">
+          <small>04 &nbsp; / &nbsp; FAQ</small>
+          <h2>Questions, answered.</h2>
+          <h3>Getting started</h3>
+          <details>
+            <summary>Do I need a code?</summary>
+            Choose Open Portal, then Create. Invite others later, or work solo.
+            Bookmark /board for a fresh board. Bookmarks do not save items.
+          </details>
+          <details>
+            <summary>How do I join from a phone?</summary>
+            On a reachable HTTPS host, scan the invitation with your camera or
+            use Join and enter the code. Compare the phrase with the host. A
+            localhost preview only connects tabs on this computer.
+          </details>
+          <details>
+            <summary>Can I install Portal?</summary>
+            Choose Install app in Open Portal. On iPhone or iPad, open the site
+            in Safari and choose Share → Add to Home Screen.
+          </details>
+          <h3>Sending and receiving</h3>
+          <details>
+            <summary>Who can see changes?</summary>
+            Everyone in the Space shares one Board. Drawings, notes, files and edits sync automatically. Manage access in Settings.
+          </details>
+          <details>
+            <summary>What are the limits?</summary>
+            Three devices per space. No fixed text or transfer quota. Memory,
+            storage and network speed matter. Use small batches on phones.
+            This experimental build is for test data.
+          </details>
+          <details>
+            <summary>Does it work offline?</summary>
+            After the first online visit you can open a private board offline.
+            Sharing requires an internet connection. Keep
+            both tabs awake.
+          </details>
+          <details>
+            <summary>Why won’t my devices connect?</summary>
+            Keep both tabs awake and check that you opened the same server.
+            If direct connections are blocked, Portal automatically tries an encrypted relay. Check Invite for the connection status.
+          </details>
+          <h3>Keeping your work</h3>
+          <details>
+            <summary>How do I reopen my Board?</summary>
+            Choose Save to download an unencrypted .portal file. On a fresh
+            Board, choose Import → Open board to restore your layout and
+            originals.
+          </details>
+          <details>
+            <summary>What happens when the space expires?</summary>
+            A warning appears in the final minute. The host can extend the
+            space. Connections close. Items remain in your open tab until you
+            remove them or leave the page.
+          </details>
+          <details>
+            <summary>Can I take everything with me?</summary>
+            Save a .portal file to reopen the layout, or export files and UTF-8
+            notes as ZIP, up to 128 MiB per archive. Use smaller selections or
+            save large originals separately.
+          </details>
+          <details>
+            <summary>What does Portal keep?</summary>
+            Your Board lives in this tab. Connection details and temporary
+            signals help people join. Relayed packets are encrypted in your browser and removed from the queue after acknowledgment. Expired Spaces are cleaned up on later joins or creation. Invitations last five minutes. People keep copies you send
+            them. Save before closing the tab.
+          </details>
+          <details id="access">
+            <summary>How can I use Portal with a keyboard?</summary>
+            Use List for chronological navigation. Tab to a card, press Enter to
+            select, then use Actions. Arrow keys move cards. Escape clears
+            selection. Appearance follows your choice and motion respects system
+            preferences.
+          </details>
+        </section>
+      </main>
+    </div>
+    <section id="board" hidden>
+      <div id="surface" class="dots" tabindex="0" aria-label="Spatial board">
+        <canvas hidden id="pad" aria-label="Drawing layer"></canvas>
+        <div
+          id="world"
+          role="listbox"
+          aria-label="Board items"
+          aria-multiselectable="true"
+        ></div>
+        <div id="box" hidden></div>
+      </div>
+      <div id="hint">Drop anywhere or press +</div>
+      <div class="bar left">
+        <button aria-label="Portal home" onclick="logoHome()">
+          <svg><use href="#logo" /></svg></button
+        ><input
+          readonly
+          id="boardTitle"
+          value="My Space"
+          aria-label="Space name"
+        />
+        <button
+          id="privacyControl"
+          onclick="roomInfo()"
+          title="Privacy settings"
+        >
+          <span id="audience">Private</span></button
+        ><button id="clock"></button>
+      </div>
+      <div class="bar right">
+        <button onclick="joinRoom()">Join</button
+        ><button class="primary" onclick="sharing()">Invite</button
+        ><button aria-label="Settings" onclick="settingsPanel()" id="gear">
+          <svg
+            viewBox="0 0 24 24"
+            fill="none"
+            stroke="currentColor"
+            stroke-width="1.8"
+            stroke-linecap="round"
+          >
+            <path d="M3 6h4m4 0h10M3 12h10m4 0h4M3 18h4m4 0h10" />
+            <circle cx="9" cy="6" r="2" />
+            <circle cx="15" cy="12" r="2" />
+            <circle cx="9" cy="18" r="2" />
+          </svg></button
+        ><button aria-label="More" onclick="more()">•••</button>
+      </div>
+      <button class="theme" id="boardTheme" aria-label="Appearance"></button>
+      <div id="tools" class="bar" hidden>
+        <button onclick="actions()" id="count"></button
+        ><button onclick="exportsPanel()">Export</button>
+      </div>
+      <button id="plus" aria-label="Add items" onclick="addMenu()">+</button>
+      <div class="bar bottom">
+        <button
+          id="keys"
+          aria-label="Shortcuts"
+          title="Shortcuts"
+          onclick="keyGuide()"
+        >
+          ?
+        </button>
+        <button aria-label="Undo" id="undo" onclick="historyStep(past, future)">
+          ↶</button
+        ><button
+          aria-label="Redo"
+          id="redo"
+          onclick="historyStep(future, past)"
+        >
+          ↷</button
+        ><button aria-label="Zoom out" onclick="zoom(0.8)">−</button
+        ><button id="fit" title="Fit all" onclick="fitAll()">Fit</button
+        ><button aria-label="Zoom in" onclick="zoom(1.25)">+</button
+        ><button
+          id="pattern"
+          title="Canvas"
+          aria-label="Canvas"
+          onclick="patterns()"
+        ></button>
+      </div>
+      <div id="artbar" class="bar"></div>
+
+      <div id="straight" hidden>
+        <div id="ticks"></div>
+        <button id="grip" aria-label="Move ruler">↔</button
+        ><button id="turn" aria-label="Rotate ruler">↻</button
+        ><button id="hideRule" aria-label="Hide ruler">×</button>
+      </div>
+      <button id="latest" hidden></button>
+    </section>
+    <div id="notice" role="status" hidden></div>
+    <dialog id="panel" aria-labelledby="heading">
+      <div class="row">
+        <h2 id="heading"></h2>
+        <button aria-label="Close" onclick="panel.close()">×</button>
+      </div>
+      <div id="bodyPanel"></div>
+    </dialog>
+    <input hidden multiple type="file" id="picker" /><input
+      hidden
+      multiple
+      type="file"
+      accept="image/*,video/*"
+      id="photos"
+    /><input
+      hidden
+      type="file"
+      accept="image/*"
+      capture="environment"
+      id="camera"
+    />
+    <script src="/zip.js"></script>
+    <script src="/app.js"></script>
+    <script src="/wire.js"></script>
+    <script src="/rooms.js"></script>
+    <script src="/studio.js"></script>
+  </body>
+</html>

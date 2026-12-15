@@ -1,0 +1,65 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { start } from "./server.mjs";
+function client(origin) {
+  const secret = crypto.randomUUID();
+  let id;
+  return async (action = {}, from = origin) => {
+    const response = await fetch(origin + "/signal", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: from },
+      body: JSON.stringify({ secret, id, action, ack: undefined }),
+    });
+    const data = await response.json();
+    if (data.id) id = data.id;
+    return data;
+  };
+}
+test("Portal shell, workspace and bundled assets", async (t) => {
+  const base = await start(t);
+  for (const route of ["/", "/board"]) {
+    const html = await (await fetch(base + route)).text();
+    assert.match(html, /<title>Portal/);
+    assert.match(html, /Scan|Invite/);
+    assert.equal((html.match(/id="pad"/g) || []).length, 1);
+    for (const [, src] of html.matchAll(/<script src="(.*?)"/g))
+      assert.equal((await fetch(base + src)).status, 200, src);
+  }
+  for (const route of ["/192.png", "/512.png", "/app.webmanifest", "/sw.js"])
+    assert.equal((await fetch(base + route)).status, 200);
+  for (const route of ["/.env", "/package.json", "/signal.mjs", "/.git/config"])
+    assert.equal((await fetch(base + route)).status, 404);
+});
+test("Admission, host-only permissions, PIN reuse and removal", async (t) => {
+  const base = await start(t),
+    host = client(base),
+    guest = client(base);
+  const { state } = await host({ create: true, alias: "Nova" });
+  assert.match(state.code, /^\d{6}$/);
+  const pending = await guest({ join: state.code, alias: "Ion" });
+  assert.deepEqual(Object.keys(pending.state), ["words"]);
+  assert.equal((await host()).state.users.length, 1);
+  const admitted = await host({ approve: pending.state.words });
+  const [owner, id] = admitted.state.users;
+  assert.equal(admitted.state.roles[id], "Edit");
+  assert.equal(admitted.state.names[id], "Ion");
+  assert.ok((await client(base)({ join: state.code })).error);
+  assert.equal(
+    (await guest({ access: { [owner]: "Remove" } })).state.users.length,
+    2,
+  );
+  await host({ access: { [id]: "View" } });
+  assert.equal((await guest()).state.roles[id], "View");
+  await host({ access: { [id]: "Remove" } });
+  assert.ok((await guest()).error);
+});
+test("Cross-origin requests and locked invitations fail", async (t) => {
+  const base = await start(t),
+    host = client(base);
+  assert.ok(
+    (await client(base)({ create: true }, "https://other.invalid")).error,
+  );
+  const { state } = await host({ create: true });
+  await host({ lock: true });
+  assert.ok((await client(base)({ join: state.code })).error);
+});

@@ -1,0 +1,993 @@
+let ws,
+  state,
+  version = 0,
+  reconnecting = false,
+  peers = new Map();
+const post = (m) => {
+  if (ws?.readyState === 1) ws.send(JSON.stringify(m));
+};
+function heroName() {
+  const pick = (s) => {
+    const parts = s.split(" ");
+    return parts[crypto.getRandomValues(new Uint32Array(1))[0] % parts.length];
+  };
+  return (
+    pick(
+      "Nova Ion Solar Lunar Astro Prism Quantum Neon Cosmic Orion Echo Hyper Aurora Vector Zenith Stellar Shadow Comet Plasma Photon",
+    ) +
+    " " +
+    pick(
+      "Falcon Titan Strider Viper Ranger Knight Warden Fox Phoenix Sentinel Voyager Lynx Guardian Specter Hawk Cyclone Comet Wolf Archer Blade",
+    ) +
+    " " +
+    crypto.randomUUID().slice(0, 4).toUpperCase()
+  );
+}
+let alias = heroName();
+try {
+  alias = localStorage.getItem("portal-alias") || alias;
+} catch {}
+function nameControl() {
+  const button = btn("You · " + alias, () => {
+    const input = field("Display name", alias);
+    input.maxLength = 32;
+    button.replaceWith(input);
+    input.focus();
+    input.select();
+    function save() {
+      alias = input.value.trim() || heroName();
+      try {
+        localStorage.setItem("portal-alias", alias);
+      } catch {}
+      if (state?.users) post({ alias });
+      button.textContent = "You · " + alias;
+      input.replaceWith(button);
+    }
+    input.onblur = save;
+    input.onkeydown = (e) => {
+      if (e.key === "Enter") input.blur();
+    };
+  });
+  button.title = "Change display name";
+}
+const device = (x) =>
+  state?.names?.[x] ||
+  (x === state?.users?.[0] ? "Host " : "Guest ") + x.slice(0, 5);
+// Gathering is local. Only admission can release the prepared offer.
+let waitingOffer;
+function warmConnection(id) {
+  if (id && waitingOffer?.id === id) return;
+  waitingOffer?.pc.close();
+  waitingOffer = null;
+  if (!id || !window.RTCPeerConnection) return;
+  try {
+    const pc = new RTCPeerConnection({ iceServers: [] });
+    waitingOffer = { pc, id, dc: pc.createDataChannel("portal") };
+    pc.setLocalDescription().catch(() => {
+      if (waitingOffer?.pc === pc) warmConnection(null);
+    });
+  } catch {
+    warmConnection(null);
+  }
+}
+function admit(pending) {
+  const pc = waitingOffer?.pc;
+  const offer =
+    pc?.iceGatheringState === "complete" &&
+    pc.localDescription?.sdp?.length < 24000
+      ? pc.localDescription.toJSON()
+      : undefined;
+  post({ approve: pending, offer });
+}
+function reset(t) {
+  warmConnection(null);
+  reconnecting = false;
+  version++;
+  state = null;
+  sharedCopies.clear();
+  plannedEnd = undefined;
+  updateDoor();
+  for (const p of peers.values()) {
+    p.reject?.();
+    clearPointer(p);
+    p.pc.close();
+  }
+  peers.clear();
+  audience.textContent = "Private";
+  document.querySelector(".right .primary").textContent = "Invite";
+  if (
+    panel.open &&
+    ["Invite", "Join", "Sending", "Space timer", "Space closing soon"].includes(
+      heading.textContent,
+    )
+  )
+    panel.close();
+  say(t + " Your board stays here.");
+}
+function pauseRoom() {
+  version++;
+  reconnecting = true;
+  audience.textContent = "Reconnecting";
+  for (const p of peers.values()) {
+    p.reject?.();
+    clearPointer(p);
+    p.pc.close();
+  }
+  peers.clear();
+  if (panel.open && heading.textContent === "Invite") panel.close();
+  say("Space paused · reconnecting for up to 30 seconds");
+  setTimeout(() => {
+    if (reconnecting) reset("Connection timed out.");
+  }, 30000);
+}
+function connect(m) {
+  ws?.close();
+  const socket = (ws = new (window.PortalChannel || WebSocket)(
+    location.origin.replace("http", "ws"),
+  ));
+  socket.onopen = () => {
+    if (ws === socket)
+      post({ ...m, alias, auto: true, compact: true, previews: true });
+  };
+  socket.onclose = () => {
+    if (ws !== socket) return;
+    if (!state?.resume)
+      return reset("Coordinator disconnected. Open Invite or Join to retry.");
+    pauseRoom();
+    setTimeout(() => {
+      if (ws === socket && state?.resume) connect({ resume: state.resume });
+    }, 1200);
+  };
+  socket.onmessage = async (e) => {
+    if (ws !== socket) return;
+    const m = JSON.parse(e.data);
+    if (m.error) {
+      const ended = !!state?.users;
+      reset(m.error);
+      if (ended && !panel.open && items.length)
+        departure("Space closed", "Keep working", () => {});
+      return;
+    }
+    if (m.from) {
+      const p = peers.get(m.from);
+      if (!p) return;
+      if (m.box) {
+        await p.dc.accept(m);
+        return;
+      }
+      if (p.relay) return;
+      try {
+        await p.pc.setRemoteDescription(m.signal);
+        if (m.signal.type === "offer") await negotiate(p, m.from);
+      } catch {
+        requestFallback(p, m.from);
+      }
+      return;
+    }
+
+    const approved = state?.words && m.users;
+    const change = state?.users && m.users?.join() !== state.users.join();
+    const extended = state?.end && (m.end === 0 || m.end > state.end);
+    state = m;
+    if (m.applicantId) warmConnection(m.applicantId);
+    if (panel.open && heading.textContent === "Manage users" && change)
+      manageUsers();
+    if (extended) {
+      if (heading.textContent === "Space closing soon") panel.close();
+      say("Space extended");
+    }
+    if (m.paused) return pauseRoom();
+    if (reconnecting) {
+      reconnecting = false;
+      say("Space restored");
+    }
+    if (m.words) {
+      sharing();
+      return;
+    }
+    if (change) {
+      bodyPanel.dataset.generation = "";
+      version++;
+      say("Board membership updated");
+    }
+    if (m.pending && (!panel.open || heading.textContent === "Invite"))
+      sheet("Invite");
+    else if (m.pending) say("New request · open Invite");
+    if (panel.open && (approved || heading.textContent === "Join"))
+      panel.close();
+    for (const [x, p] of peers)
+      if (!m.users.includes(x)) {
+        p.reject?.();
+        peers.delete(x);
+        clearPointer(p);
+        p.pc.close();
+      }
+    for (const x of m.users)
+      if (x !== m.id && !peers.has(x)) {
+        const prepared =
+          m.resume && m.prepared?.includes(x) && waitingOffer?.id === x
+            ? waitingOffer
+            : null;
+        if (prepared) waitingOffer = null;
+        const pc = prepared
+            ? prepared.pc
+            : window.RTCPeerConnection
+              ? new RTCPeerConnection({ iceServers: [] })
+              : { close() {}, connectionState: "new" },
+          p = {
+            pc,
+            live: m.auto?.includes(x) ? new Map() : null,
+            since: serial,
+            previews: m.previews?.includes(x),
+            compact: m.compact?.includes(x),
+            inflight: new Set(),
+            receipts: new Map(),
+            incoming: new Map(),
+            existing: new Set(
+              m.users.indexOf(m.id) < m.users.indexOf(x)
+                ? items
+                    .filter((i) =>
+                      m.resume
+                        ? !i.livePeer ||
+                          ![...peers.values()].some(
+                            (t) => t.session === i.livePeer,
+                          )
+                        : peers.get(m.users[0])?.live?.has(i.id),
+                    )
+                    .map((i) => i.id)
+                : [],
+            ),
+            session: crypto.randomUUID(),
+          };
+        peers.set(x, p);
+        if (!pc.createDataChannel) {
+          requestFallback(p, x);
+          continue;
+        }
+        setTimeout(() => {
+          if (p.dc?.readyState !== "open") requestFallback(p, x);
+        }, 1500);
+        pc.onconnectionstatechange = () => {
+          if (peers.get(x) !== p) return;
+          render();
+          if (["failed", "disconnected"].includes(pc.connectionState))
+            requestFallback(p, x);
+        };
+        if (prepared) bind(p, x, prepared.dc);
+        else if (m.prepared?.includes(m.id) && x === m.users[0])
+          pc.ondatachannel = (e) => bind(p, x, e.channel);
+        else if (m.id < x) {
+          bind(p, x, pc.createDataChannel("portal"));
+          negotiate(p, x).catch(() => requestFallback(p, x));
+        } else pc.ondatachannel = (e) => bind(p, x, e.channel);
+      }
+    if (!m.applicantId) warmConnection(null);
+    for (const [id, p] of peers)
+      if (m.via?.[id] && !p.relay) await useRelay(p, id);
+    render();
+  };
+}
+function joinRoom(value = "") {
+  sheet("Join");
+  nameControl();
+  el(
+    bodyPanel,
+    "small",
+    "You’ll join the shared Board. Your existing local items stay private.",
+  );
+  const a = field("Space code or link", value);
+  a.autocomplete = "off";
+  const submit = btn(
+    "Request entry",
+    () => {
+      let v = a.value.trim();
+      if (v.includes("#")) {
+        try {
+          const url = new URL(v);
+          v = url.origin === location.origin ? url.hash.slice(1) : "";
+        } catch {
+          v = "";
+        }
+      }
+      v = v.replace(/\s/g, "");
+      if (!/^\d{6}$/.test(v)) {
+        a.setCustomValidity(
+          "Use six digits or a link from this Portal address.",
+        );
+        a.reportValidity();
+        return;
+      }
+      switchRoom({ join: v });
+    },
+    true,
+  );
+  a.oninput = () => a.setCustomValidity("");
+  a.onkeydown = (e) => {
+    if (e.key === "Enter") submit.click();
+  };
+  if (!window.PortalChannel) btn("Find local spaces", browseRooms);
+  if (window.scanPortal) {
+    const scan = btn("Scan QR code", () =>
+      window.scanPortal(bodyPanel, a, submit, scan),
+    );
+    a.before(scan);
+  }
+  if (!matchMedia("(pointer: coarse)").matches) a.focus();
+}
+function switchRoom(request) {
+  const proceed = () => {
+    if (state) {
+      post({ leave: true });
+      ws?.close();
+      ws = null;
+      reset("Left space.");
+    }
+    enter();
+    sheet("Join");
+    el(bodyPanel, "p", "Requesting entry…");
+    connect(request);
+  };
+  if (state)
+    departure(
+      state.resume ? "End current space?" : "Leave current space?",
+      "Switch spaces",
+      proceed,
+    );
+  else proceed();
+}
+function roomInfo() {
+  const out = sheet("Privacy settings");
+  if (!state) {
+    el(out, "p", "Private · Only you can see this board.");
+    btn("Invite", sharing, true);
+    return;
+  }
+  if (state.resume) {
+    if (state.discovery) el(out, "b", "Visible as " + state.discovery.alias);
+    el(
+      out,
+      "p",
+      state.discovery
+        ? "Public on this server · Approval required"
+        : state.code
+          ? "Invite only · Approval required"
+          : "Locked · New requests blocked",
+    );
+    if (state.code) {
+      btn("Lock", () => {
+        post({ lock: true });
+        panel.close();
+      });
+      if (!state.pending && !window.PortalChannel)
+        btn(state.discovery ? "Hide space" : "Show locally", () => {
+          post({ visible: !state.discovery });
+          panel.close();
+        });
+    } else if (state.users.length < 3)
+      btn(
+        "Unlock",
+        () => {
+          post({ invite: true });
+          sharing();
+        },
+        true,
+      );
+  } else el(out, "p", "The host manages access.");
+  btn("Manage users", manageUsers);
+  btn("Settings", settingsPanel);
+  const host = !!state.resume;
+
+  btn(
+    host ? "End space" : "Leave",
+    () =>
+      departure(
+        host ? "End space?" : "Leave space?",
+        host ? "End for everyone" : "Leave space",
+        () => {
+          post({ leave: true });
+          reset("Space closed.");
+        },
+      ),
+    false,
+    out,
+  );
+}
+function browseRooms() {
+  const out = sheet("Local spaces");
+  el(
+    out,
+    "p",
+    "Only spaces made visible on this Portal server appear here. Hosts must approve every request.",
+  );
+  const list = el(out, "div");
+  list.textContent = "Looking for spaces…";
+  const socket = new (window.PortalChannel || WebSocket)(
+    location.origin.replace("http", "ws"),
+  );
+  socket.onopen = () => socket.send(JSON.stringify({ browse: true }));
+  socket.onmessage = (e) => {
+    const { available } = JSON.parse(e.data);
+    socket.close();
+    list.replaceChildren();
+    if (!available.length)
+      list.textContent =
+        "No spaces visible. Ask the host to choose Settings → Privacy → Show locally.";
+    for (const entry of available)
+      btn(
+        "Request " + entry.alias,
+        () => {
+          switchRoom({ local: entry.id });
+        },
+        true,
+        list,
+      );
+  };
+  socket.onerror = () =>
+    (list.textContent = "Could not reach this Portal server.");
+  btn("Refresh", browseRooms);
+  btn("Use a code", () => joinRoom());
+}
+function shareInvite(code) {
+  navigator
+    .share({
+      title: "Join my Portal space",
+      text: "Request access to my temporary space",
+      url: location.origin + "/#" + code,
+    })
+    .catch((e) => {
+      if (e.name !== "AbortError") copy(location.origin + "/#" + code);
+    });
+}
+
+function render() {
+  updateDoor();
+  document.querySelector(".right .primary").textContent = state
+    ? "Invite"
+    : "Invite";
+  if (reconnecting) return;
+  audience.textContent = state?.words
+    ? "Pending"
+    : peers.size
+      ? [...peers.values()].every(
+          (p) =>
+            p.live &&
+            p.dc?.readyState === "open" &&
+            (p.relay || p.pc.connectionState === "connected"),
+        )
+        ? "Live"
+        : [...peers.values()].some(
+              (p) =>
+                ["disconnected", "failed", "closed"].includes(
+                  p.pc.connectionState,
+                ) || p.dc?.readyState === "closed",
+            )
+          ? "Offline"
+          : [...peers.values()].some((p) => !p.live)
+            ? "Paused"
+            : "Connecting"
+      : state?.pending
+        ? "Request"
+        : "Private";
+  if (panel.open && heading.textContent === "Invite") sharing();
+}
+function sharing() {
+  if (reconnecting) {
+    say("Space paused · reconnecting");
+    return;
+  }
+  if (!state) {
+    sheet("Invite");
+    el(bodyPanel, "p", "Opening a temporary space…");
+    connect({ create: true, end: plannedEnd });
+    return;
+  }
+  const room = sheet("Invite");
+  room.dataset.generation = version;
+  room.dataset.kind = "room";
+  if (state.words) {
+    el(room, "h3", "◈ " + state.words);
+    el(room, "p", "Compare with the host. Waiting for approval…");
+    btn("Cancel request", () => post({ leave: true }));
+    return;
+  }
+  const { users, id, pending, code, qr, until, end } = state,
+    host = users[0] === id;
+
+  nameControl();
+  el(
+    room,
+    "small",
+    "Everyone you admit can see and edit this Board. Sync uses an encrypted relay if a direct connection fails.",
+  );
+  if (pending) {
+    el(room, "b", state.applicant || "New device");
+    el(room, "h3", "◈ " + pending);
+    el(room, "p", "Compare with the other device before approving.");
+    btn("Admit", () => admit(pending), true);
+    btn("Decline", () => post({ lock: true }));
+  } else if (code) {
+    const reachable =
+      qr &&
+      location.protocol === "https:" &&
+      !/^(localhost|127\.|\[::1\])/.test(location.hostname);
+    if (qr) {
+      const image = el(room, "img");
+      image.src = qr;
+      image.alt = reachable ? "Scan to request entry" : "Space PIN";
+      if (!reachable)
+        el(room, "small", "PIN only · This preview runs on one computer.");
+    } else
+      el(
+        room,
+        "small",
+        "This computer only · QR requires a reachable HTTPS address.",
+      );
+    const link = location.origin + "/#" + code;
+    for (const [label, value] of [
+      ["code", code],
+      ["link", link],
+    ]) {
+      const row = el(room, "div");
+      row.className = "copyrow";
+      const v = el(
+        row,
+        label === "code" ? "strong" : "span",
+        label === "code" ? code.slice(0, 3) + " " + code.slice(3) : link,
+      );
+      if (label === "code") v.id = "invite";
+      const b = btn(
+        "",
+        () => {
+          copy(value);
+          b.title = "Copied";
+        },
+        false,
+        row,
+      );
+      b.title = "Copy " + label;
+      b.setAttribute("aria-label", b.title);
+      b.innerHTML = glyph("Copy");
+    }
+    el(room, "small", "Valid until " + new Date(until).toLocaleTimeString());
+    btn("Regenerate", () => post({ invite: true }));
+    if (reachable && navigator.share)
+      btn("Send link…", () => shareInvite(code));
+  } else if (host) {
+    if (users.length < 3)
+      btn(
+        users.length === 1 ? "New invite" : "Invite another",
+        () => post({ invite: true }),
+        true,
+      );
+    else el(room, "small", "Space full · 3 devices");
+  }
+  for (const [id, p] of peers) {
+    const row = el(room, "div");
+    row.className = "accessRow";
+    el(row, "b", device(id));
+    const online =
+      p.dc?.readyState === "open" &&
+      (p.relay || p.pc.connectionState === "connected");
+    el(
+      row,
+      "span",
+      online && p.live
+        ? p.relay
+          ? "Live · encrypted relay"
+          : "Live · direct"
+        : ["failed", "disconnected", "closed"].includes(p.pc.connectionState) ||
+            !p.live
+          ? "Disconnected"
+          : "Connecting…",
+    );
+  }
+}
+function manageUsers() {
+  if (!state?.users) return settingsPanel();
+  const out = sheet("Manage users");
+  const changes = new Map();
+  el(
+    out,
+    "p",
+    "Editors can move, change and delete shared items. Everyone can contribute new items.",
+  );
+  for (const id of state.users) {
+    const row = el(out, "div");
+    row.className = "accessRow";
+    el(row, "b", device(id) + (state.id === id ? " · You" : ""));
+    const role = state.roles?.[id] || "View";
+    if (!state.resume || id === state.id) {
+      el(row, "span", id === state.users[0] ? "Host" : role);
+      continue;
+    }
+    const pick = el(row, "select");
+    pick.setAttribute("aria-label", "Access for " + device(id));
+    for (const name of ["View", "Comment", "Edit"]) el(pick, "option", name);
+    pick.value = role;
+    pick.onchange = () => changes.set(id, pick.value);
+    const remove = btn(
+      "Remove",
+      () => {
+        pick.disabled = !pick.disabled;
+        remove.textContent = pick.disabled ? "Undo" : "Remove";
+        changes.set(id, pick.disabled ? "Remove" : pick.value);
+      },
+      false,
+      row,
+    );
+  }
+  if (state.resume)
+    btn(
+      "Save",
+      () => {
+        if (changes.size) post({ access: Object.fromEntries(changes) });
+        panel.close();
+      },
+      true,
+    );
+  else btn("Done", () => panel.close(), true);
+}
+function settingsPanel() {
+  const advanced = sheet("Settings");
+  advanced.className = "spaceSettings";
+  function section(title) {
+    el(advanced, "h3", title);
+  }
+  section("Space");
+  btn("Privacy", roomInfo);
+  btn("Space timer", timeOptions);
+  if (state?.users) btn("Manage users", manageUsers);
+  section("Board");
+  btn("Canvas", patterns);
+  btn("Shortcuts", keyGuide);
+
+  icons(advanced);
+}
+const received = new Set();
+let renderFrame = 0,
+  fitReceived = false;
+function paintReceived() {
+  if (renderFrame) return;
+  renderFrame = requestAnimationFrame(() => {
+    renderFrame = 0;
+    if (editing) {
+      paint(true);
+      editing.addEventListener("blur", paintReceived, { once: true });
+      return;
+    }
+    if (fitReceived && !listing && !gesture && !drawing) focusItems(items);
+    else paint();
+    fitReceived = false;
+  });
+}
+function receive(value, m, x) {
+  const key = x + ":" + m.layout?.key;
+  if (m.layout?.key && received.has(key)) return;
+  if (m.layout?.key) received.add(key);
+  if (m.layout?.strokeId && peers.get(x)?.preview?.id === m.layout.strokeId)
+    clearPointer(peers.get(x));
+  const a = m.layout || {},
+    i = make(value, 0, 0);
+  for (const key of ["x", "y", "w", "h"])
+    if (Number.isFinite(a[key]))
+      i[key] = crop(a[key], key === "x" || key === "y" ? -1e6 : 150, 1e6);
+  if (a.ink && i.file?.type === "image/png") {
+    i.ink = true;
+    i.w = crop(+a.w || 1, 0.1, 1e6);
+    i.h = crop(+a.h || 1, 0.1, 1e6);
+  }
+  if (typeof a.name === "string") i.name = a.name;
+  i.from = device(x);
+  if (x === state?.users?.[0]) {
+    i.source = x;
+    i.reference = a.key;
+  }
+  if (a.live && typeof a.live === "string") {
+    const peer = peers.get(x);
+    peer.incoming.set(a.live, { sig: itemState(i) });
+    const old = items.find(
+      (t) => t.livePeer === peers.get(x).session && t.liveKey === a.live,
+    );
+    if (old) {
+      Object.assign(old, {
+        text: i.text,
+        name: i.name,
+        x: i.x,
+        y: i.y,
+        w: i.w,
+        h: i.h,
+        reference: i.reference,
+      });
+      if (!editing) paint();
+      return;
+    }
+    i.livePeer = peers.get(x).session;
+    i.liveKey = a.live;
+  }
+  items.push(i);
+  if (i.liveKey && !listing && !gesture && !editing && !drawing) {
+    const left = ox + i.x * z,
+      top = oy + i.y * z;
+    if (
+      left < 0 ||
+      left + i.w * z > innerWidth ||
+      top < 90 ||
+      top + i.h * z > innerHeight - 90
+    ) {
+      fitReceived = true;
+    }
+  }
+  for (const stack of [past, future])
+    for (const snapshot of stack) snapshot.push({ ...i });
+  paintReceived();
+  latest.hidden = !!i.ink || listing;
+  latest.textContent = i.ink
+    ? "Show latest drawing ↗"
+    : "Show " + i.name.slice(0, 28) + " ↗";
+  clearTimeout(latest.hideTimer);
+  latest.hideTimer = setTimeout(() => (latest.hidden = true), 3200);
+  latest.onclick = () => {
+    latest.hidden = true;
+    if (items.includes(i)) {
+      select([i]);
+      focusItems([i]);
+    }
+  };
+}
+
+if (/^#\d{6}$/.test(location.hash)) {
+  const v = location.hash.slice(1);
+  history.replaceState({}, "", "/board");
+  route();
+  joinRoom(v);
+}
+
+if (location.hash === "#join") {
+  history.replaceState({}, "", "/board");
+  joinRoom();
+}
+
+const sharedCopies = new Map();
+function itemDiscussion(i) {
+  const host = state?.users?.[0],
+    role = state?.roles?.[state.id];
+  if (!host) return;
+  if (state.resume && i.comments?.length)
+    btn("Comments", () => {
+      sheet("Comments");
+      for (const line of i.comments) el(bodyPanel, "p", line);
+    });
+  if (i.source !== host || !i.reference || !["Comment", "Edit"].includes(role))
+    return;
+  function send(kind, value) {
+    const dc = peers.get(host)?.dc;
+    if (dc?.readyState !== "open") return say("Reconnect to the host");
+    dc.send(JSON.stringify({ discussion: kind, ref: i.reference, value }));
+    panel.close();
+    say("Sent to host");
+  }
+  btn("Comment", () => {
+    sheet("Comment to host");
+    const f = el(bodyPanel, "textarea");
+    f.maxLength = 2000;
+    btn(
+      "Send comment",
+      () => {
+        if (f.value.trim()) send("comment", f.value.trim());
+      },
+      true,
+    );
+  });
+  if (role === "Edit")
+    btn("Edit shared item", () => {
+      sheet(i.file ? "Edit shared title" : "Edit shared note");
+      const f = el(bodyPanel, "textarea");
+      f.value = i.file ? i.name : i.text;
+      btn(
+        "Apply to host",
+        () => {
+          if (!f.value || new Blob([f.value]).size > 12000)
+            return say("Send longer edits as a new item");
+          send("edit", f.value);
+          if (i.file) i.name = f.value;
+          else i.text = f.value;
+          paint();
+        },
+        true,
+      );
+    });
+}
+function discussion(x, m) {
+  if (
+    !state?.resume ||
+    typeof m.value !== "string" ||
+    new Blob([m.value]).size > 12000
+  )
+    return;
+  const rec = sharedCopies.get(m.ref),
+    role = state.roles?.[x];
+  if (!rec || rec.x !== x || !["Comment", "Edit"].includes(role)) return;
+  const i = items.find((t) => t.id === rec.id);
+  if (!i) return;
+  if (m.discussion === "comment") {
+    i.comments = [...(i.comments || []), device(x) + " · " + m.value];
+    say("New comment · " + i.name);
+    return;
+  }
+  if (
+    m.discussion === "edit" &&
+    role === "Edit" &&
+    rec.original === i.text &&
+    rec.title === i.name &&
+    !editing
+  ) {
+    commit();
+    if (i.file) i.name = rec.title = m.value;
+    else i.text = rec.original = m.value;
+    paint();
+    say(device(x) + " edited " + i.name);
+  }
+}
+
+const itemState = ({ name, x, y, w, h, text }) => ({ name, x, y, w, h, text });
+const unchanged = (a, b) =>
+  a &&
+  a.text === b.text &&
+  a.name === b.name &&
+  a.x === b.x &&
+  a.y === b.y &&
+  a.w === b.w &&
+  a.h === b.h;
+function canRevise(id) {
+  return id === state?.users?.[0] || state?.roles?.[id] === "Edit";
+}
+function reviseShared(p, x, m) {
+  if (!p.live || !canRevise(x)) return;
+  const record = [...p.live].find(([, r]) => r.key === m.revise);
+  if (!record) return;
+  const i = items.find((t) => t.id === record[0]);
+  if (!i) return;
+  if (m.remove === true) {
+    items = items.filter((t) => t !== i);
+  } else {
+    const { name, text, x, y, w, h } = m;
+    if (
+      typeof name !== "string" ||
+      typeof text !== "string" ||
+      ![x, y, w, h].every((n) => Number.isFinite(n) && Math.abs(n) <= 1e6) ||
+      w <= 0 ||
+      h <= 0
+    )
+      return;
+    Object.assign(i, { name: name.slice(0, 200), x, y, w, h });
+    if (!i.file) i.text = text;
+  }
+  if (!editing) paint();
+}
+function sendRevisions(p) {
+  if (!canRevise(state.id) || !p.incoming.size) return;
+  const incoming = new Map();
+  for (const item of items)
+    if (item.livePeer === p.session) incoming.set(item.liveKey, item);
+  for (const [key, rec] of p.incoming) {
+    const i = incoming.get(key);
+    if (!i) {
+      p.dc.send(JSON.stringify({ revise: key, remove: true }));
+      p.incoming.delete(key);
+      continue;
+    }
+    if (unchanged(rec.sig, i)) continue;
+    const sig = itemState(i);
+    const { name, text, x, y, w, h } = i;
+    const message = JSON.stringify({ revise: key, name, text, x, y, w, h });
+    if (new Blob([message]).size < 60000) p.dc.send(message);
+    else say("Edit too large to sync. Add a new note instead.");
+    rec.sig = sig;
+  }
+}
+let syncing = 0;
+function syncBoards() {
+  if (reconnecting || !state?.users || ws?.readyState !== 1) return;
+  for (const [x, p] of peers) syncPeer(x, p);
+}
+async function syncPeer(x, p) {
+  const live = p.live;
+  if (!live || p.dc?.readyState !== "open" || p.retryAfter > Date.now()) return;
+  sendRevisions(p);
+  const ids = new Set(items.map((i) => i.id));
+  for (const [id, rec] of live) {
+    if (!ids.has(id)) {
+      p.dc.send(JSON.stringify({ eraseStroke: rec.key }));
+      live.delete(id);
+    }
+  }
+  for (const i of items) {
+    if (p.inflight.has(i.id) || editing?.itemId === i.id) continue;
+    if (
+      !p.existing.has(i.id) &&
+      (i.liveKey || i.from || i.restored || i.id <= p.since)
+    )
+      continue;
+    const prior = live.get(i.id);
+    if (unchanged(prior?.sig, i)) continue;
+    const sig = itemState(i);
+    const compact =
+      p.compact &&
+      (i.file ? i.file.size : i.text.length * 3) <= 10500 &&
+      !(prior && i.file);
+    if (
+      compact
+        ? p.inflight.size >= 24 || p.dc.bufferedAmount > 220000
+        : p.sending
+    )
+      continue;
+    const key =
+      prior?.key ||
+      (p.pendingKeys ??= new Map()).get(i.id) ||
+      crypto.randomUUID();
+    (p.pendingKeys ??= new Map()).set(i.id, key);
+    const layout = {
+      live: key,
+      strokeId: i.strokeId,
+      key: crypto.randomUUID(),
+      name: i.name.slice(0, 200),
+      x: i.x,
+      y: i.y,
+      w: i.w,
+      h: i.h,
+      ink: !!i.ink,
+    };
+    const original = i.text,
+      title = i.name;
+    p.inflight.add(i.id);
+    if (!compact) p.sending = true;
+    syncing++;
+    async function deliver() {
+      try {
+        if (prior && i.file) {
+          p.dc.send(JSON.stringify({ moveCopy: layout }));
+        } else {
+          if (compact) await sendCompact(p, blob(i), layout);
+          else await transfer(p, blob(i), version, layout, null);
+        }
+        if (p.live === live) {
+          p.pendingKeys.delete(i.id);
+          p.failures = 0;
+          p.retryAfter = 0;
+          live.set(i.id, { sig, key, ink: i.ink });
+          i.sent = true;
+          i.delivered = [...new Set([...(i.delivered || []), device(x)])];
+          refreshCaption(i);
+          if (state?.resume)
+            sharedCopies.set(layout.key, { x, id: i.id, original, title });
+        }
+      } catch {
+        if (!compact && p.dc?.readyState === "open")
+          p.dc.send(JSON.stringify({ stop: true }));
+        if (p.live !== live || peers.get(x) !== p) return;
+        if (!p.relay && p.dc?.readyState !== "open" && state?.keys?.[x]) {
+          requestFallback(p, x);
+          return;
+        }
+        if (p.dc?.readyState === "open" && peers.get(x) === p) {
+          p.failures = (p.failures || 0) + 1;
+          p.retryAfter =
+            Date.now() + Math.min(15000, 500 * 2 ** Math.min(5, p.failures));
+          say("Connection interrupted · retrying automatically");
+          return;
+        }
+        p.live = null;
+        render();
+        say("Connection lost. Rejoin the Space.");
+      } finally {
+        p.inflight.delete(i.id);
+        if (!compact) p.sending = false;
+        syncing--;
+        if (peers.get(x) === p && p.live === live && !p.retryAfter)
+          setTimeout(syncBoards, 0);
+      }
+    }
+    deliver();
+  }
+}
+setInterval(syncBoards, 100);

@@ -1,0 +1,320 @@
+const ttl = 90000;
+const newId = () => crypto.randomUUID();
+const pin = () =>
+  String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(
+    6,
+    "0",
+  );
+const fail = (error) => ({ error });
+const digest = async (s) =>
+  Array.from(
+    new Uint8Array(
+      await crypto.subtle.digest("SHA-256", new TextEncoder().encode(s)),
+    ),
+    (b) => b.toString(16).padStart(2, "0"),
+  ).join("");
+export async function signal(request, DB) {
+  if (
+    request.method !== "POST" ||
+    request.headers.get("origin") !== new URL(request.url).origin ||
+    request.headers.get("content-type") !== "application/json"
+  )
+    return fail("Invalid origin.");
+  const raw = await request.text();
+  if (raw.length > 135000) return fail("Invalid request.");
+  const { id, secret, action: m = {}, ack } = JSON.parse(raw);
+  if (!/^[a-f0-9-]{36}$/.test(secret) || typeof secret !== "string")
+    return fail("Invalid session.");
+  const key = await digest(secret),
+    now = Date.now();
+  const run = (sql, ...v) => DB.prepare(sql).bind(...v);
+  const valid = (t) =>
+    t === 0 || (Number.isSafeInteger(t) && t > now && t < 8640000000000000);
+  const alias =
+    typeof m.alias === "string"
+      ? m.alias
+          .replace(/[\x00-\x1f\u202a-\u202e\u2066-\u2069]/g, "")
+          .trim()
+          .slice(0, 32)
+      : "";
+  const member = () => ({
+    pub: typeof m.pub === "string" && m.pub.length === 88 ? m.pub : null,
+    alias,
+    previews: m.previews === true,
+    compact: m.compact === true,
+    auto: m.auto === true,
+    key,
+    id: newId(),
+    seen: now,
+    role: "View",
+    queue: [],
+  });
+  const stale = "Space closed or disconnected.";
+  if (!id) {
+    if (!m.create && !/^\d{6}$/.test(m.join))
+      return fail("Use a six-digit invitation.");
+    const rate = await digest(
+      (request.headers.get("cf-connecting-ip") || "local") +
+        Math.floor(now / 60000),
+    );
+    const count = await run(
+      "INSERT INTO attempts(id,hits,expires) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET hits=hits+1 RETURNING hits",
+      rate,
+      now + 60000,
+    ).first();
+    if (count.hits > 30) return fail("Try again in a minute.");
+    await DB.batch([
+      run("DELETE FROM spaces WHERE expires<=?", now),
+      run("DELETE FROM attempts WHERE expires<=?", now),
+    ]);
+  }
+  for (let tries = 0; tries < 6; tries++) {
+    let row,
+      s,
+      user,
+      changed = false,
+      backpressure = false;
+    if (!id && m.create) {
+      user = member();
+      user.role = "Host";
+      s = {
+        users: [user],
+        code: pin(),
+        until: now + 300000,
+        end: valid(m.end) ? m.end : now + 3600000,
+      };
+      row = { id: newId(), rev: -1 };
+      changed = true;
+    } else {
+      row = await run(
+        id
+          ? "SELECT * FROM spaces WHERE id=?"
+          : "SELECT * FROM spaces WHERE pin=?",
+        id || m.join,
+      ).first();
+      if (!row || row.expires <= now)
+        return fail(id ? stale : "Invitation unavailable.");
+      s = JSON.parse(row.value);
+      if ((s.end && s.end <= now) || s.users[0].seen + ttl <= now)
+        return fail(stale);
+      const lock = () => {
+        s.code = null;
+        s.pending = null;
+        changed = true;
+      };
+      if (
+        (s.code && s.until <= now) ||
+        (s.pending && s.pending.seen + 60000 < now)
+      )
+        lock();
+      s.users = s.users.filter((p) => {
+        if (p.seen + ttl <= now) {
+          changed = true;
+          return false;
+        }
+        return true;
+      });
+      if (!id) {
+        if (!s.code || s.pending || s.users.length >= 3)
+          return fail("Invitation unavailable or busy.");
+        user = member();
+        user.words = "Taro " + pin();
+        s.pending = user;
+        changed = true;
+      } else {
+        user = s.users.find((p) => p.key === key);
+        if (!user && s.pending?.key === key) user = s.pending;
+        if (!user) return fail(stale);
+        if (alias && user.alias !== alias) {
+          user.alias = alias;
+          changed = true;
+        }
+        const host = user === s.users[0];
+        if (now - user.seen > 12000) {
+          user.seen = now;
+          changed = true;
+        }
+        if (ack && user.queue[0]?.mid === ack) {
+          user.queue.shift();
+          changed = true;
+        }
+        if (m.leave) {
+          if (host) {
+            await run("DELETE FROM spaces WHERE id=?", id).run();
+            return fail("Space ended.");
+          }
+          if (user === s.pending) lock();
+          else s.users = s.users.filter((p) => p !== user);
+          changed = true;
+        }
+        const peer = s.users.find((p) => p.id === m.to);
+        if (
+          user !== s.pending &&
+          peer &&
+          m.signal &&
+          ["offer", "answer"].includes(m.signal.type) &&
+          typeof m.signal.sdp === "string" &&
+          m.signal.sdp.length < 24000 &&
+          peer.queue.length < 4
+        ) {
+          peer.queue.push({
+            mid: newId(),
+            from: user.id,
+            signal: { type: m.signal.type, sdp: m.signal.sdp },
+          });
+          changed = true;
+        }
+        if (
+          s.users.includes(user) &&
+          peer &&
+          peer !== user &&
+          peer.pub &&
+          user.pub
+        ) {
+          if (m.fallback === true) {
+            user.via ??= {};
+            peer.via ??= {};
+            if (!user.via[peer.id]) {
+              user.via[peer.id] = true;
+              peer.via[user.id] = true;
+              changed = true;
+            }
+          }
+          if (
+            user.via?.[peer.id] &&
+            typeof m.box === "string" &&
+            m.box.length <= 130000 &&
+            Number.isSafeInteger(m.seq)
+          ) {
+            user.sent ??= {};
+            if (m.seq === (user.sent[peer.id] || 0) + 1) {
+              if (peer.queue.length >= 3) backpressure = true;
+              else {
+                peer.queue.push({
+                  mid: newId(),
+                  from: user.id,
+                  seq: m.seq,
+                  box: m.box,
+                });
+                user.sent[peer.id] = m.seq;
+                changed = true;
+              }
+            }
+          }
+        }
+        if (host) {
+          if (m.lock) lock();
+          if (m.invite && s.users.length < 3) {
+            lock();
+            s.code = pin();
+            s.until = now + 300000;
+          }
+          if (valid(m.end)) {
+            s.end = m.end;
+            changed = true;
+          }
+          if (s.pending && m.approve === s.pending.words) {
+            if (
+              m.offer?.type === "offer" &&
+              typeof m.offer.sdp === "string" &&
+              m.offer.sdp.length < 24000
+            ) {
+              s.pending.prepared = true;
+              s.pending.queue.push({
+                mid: newId(),
+                from: user.id,
+                signal: { type: "offer", sdp: m.offer.sdp },
+              });
+            }
+            s.pending.role = "Edit";
+            s.users.push(s.pending);
+            lock();
+          }
+          if (m.access && typeof m.access === "object") {
+            for (const target of s.users.slice(1)) {
+              const role = m.access[target.id];
+              if (["View", "Comment", "Edit"].includes(role)) {
+                target.role = role;
+                changed = true;
+              }
+              if (role === "Remove") {
+                s.users = s.users.filter((t) => t !== target);
+                changed = true;
+              }
+            }
+          }
+          if (peer && !Object.is(peer, user)) {
+            if (m.remove) {
+              s.users = s.users.filter((p) => p !== peer);
+              changed = true;
+            }
+            if (["View", "Comment", "Edit"].includes(m.role)) {
+              peer.role = m.role;
+              changed = true;
+            }
+          }
+        }
+      }
+    }
+    if (changed) {
+      const expiry = Math.min(
+        s.end || Number.MAX_SAFE_INTEGER,
+        s.users[0].seen + ttl,
+      );
+      const result = await (
+        row.rev === -1
+          ? run(
+              "INSERT OR IGNORE INTO spaces(id,pin,value,expires,rev) VALUES(?,?,?,?,0)",
+              row.id,
+              s.code,
+              JSON.stringify(s),
+              expiry,
+            )
+          : run(
+              "UPDATE OR IGNORE spaces SET pin=?,value=?,expires=?,rev=rev+1 WHERE id=? AND rev=?",
+              s.code,
+              JSON.stringify(s),
+              expiry,
+              row.id,
+              row.rev,
+            )
+      ).run();
+      if (!result.meta.changes) continue;
+    }
+    if (m.leave) return fail("Left space.");
+    const state =
+      user === s.pending
+        ? { words: user.words }
+        : {
+            users: s.users.map((p) => p.id),
+            prepared: s.users.filter((p) => p.prepared).map((p) => p.id),
+            via: user.via || {},
+            keys: Object.fromEntries(s.users.map((p) => [p.id, p.pub])),
+            names: Object.fromEntries(s.users.map((p) => [p.id, p.alias])),
+            previews: s.users.filter((p) => p.previews).map((p) => p.id),
+            compact: s.users.filter((p) => p.compact).map((p) => p.id),
+            auto: s.users.filter((p) => p.auto).map((p) => p.id),
+            roles: Object.fromEntries(s.users.map((p) => [p.id, p.role])),
+            id: user.id,
+            end: s.end,
+            ...(user === s.users[0]
+              ? {
+                  resume: true,
+                  code: s.code,
+                  until: s.until,
+                  applicantId: s.pending?.id,
+                  applicant: s.pending?.alias,
+                  pending: s.pending?.words || "",
+                }
+              : {}),
+          };
+    return {
+      id: row.id,
+      state,
+      backpressure,
+      message: user.queue[0],
+      more: user.queue.length > 1,
+    };
+  }
+  return fail("Space busy. Retry shortly.");
+}

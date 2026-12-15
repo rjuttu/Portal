@@ -1,0 +1,127 @@
+import QR from "qrcode";
+class PortalChannel {
+  readyState = 0;
+  secret = crypto.randomUUID();
+  out = [];
+  last = "";
+  active = false;
+  constructor() {
+    this.keys = crypto.subtle.generateKey(
+      { name: "ECDH", namedCurve: "P-256" },
+      false,
+      ["deriveKey"],
+    );
+    setTimeout(() => {
+      this.readyState = 1;
+      this.onopen?.();
+    }, 0);
+  }
+  send(text) {
+    this.out.push(JSON.parse(text));
+    this.poll();
+  }
+  close() {
+    this.readyState = 3;
+    clearTimeout(this.timer);
+  }
+  nextDelay() {
+    if (this.failures) return Math.min(2000, this.failures * 400);
+    if (this.blocked) return 95;
+    if (this.out.length || this.fast) return 0;
+    const now = Date.now();
+    if (now < this.handshakeUntil) return 45;
+    if (now < this.until) return 95;
+    if (now < this.waitUntil) return 200;
+    return this.relayActive && !document.hidden ? 380 : 1200;
+  }
+  async poll() {
+    if (this.active || this.readyState !== 1) return;
+    this.active = true;
+    clearTimeout(this.timer);
+    const action = this.out.shift();
+    try {
+      if (!this.id && action)
+        action.pub = btoa(
+          String.fromCharCode(
+            ...new Uint8Array(
+              await crypto.subtle.exportKey("raw", (await this.keys).publicKey),
+            ),
+          ),
+        );
+      const res = await fetch("/signal", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          secret: this.secret,
+          id: this.id,
+          action,
+          ack: this.ack,
+        }),
+        signal: AbortSignal.timeout(12000),
+      });
+      if (!res.ok) throw Error();
+      const data = await res.json();
+      if (this.readyState !== 1) return;
+      if (data.error) {
+        this.close();
+        return this.onmessage({ data: JSON.stringify({ error: data.error }) });
+      }
+      this.relayActive = data.state.users?.some((id) => data.state.via?.[id]);
+      this.blocked = data.backpressure;
+      if (data.backpressure) this.out.push(action);
+      else if (action?.sent) {
+        action.sent();
+        delete action.sent;
+      }
+      // Burst only during admission, negotiation and active delivery.
+      if (action?.join || action?.create || action?.invite)
+        this.waitUntil = Date.now() + 15000;
+      if (
+        action?.approve ||
+        action?.fallback ||
+        data.message?.signal ||
+        (data.state.users?.length > 1 &&
+          data.state.users.join() !== this.members)
+      ) {
+        this.handshakeUntil = Date.now() + 2500;
+        this.waitUntil = 0;
+      }
+      this.members = data.state.users?.join();
+      if (data.message || action?.box) this.until = Date.now() + 3500;
+      this.fast = data.more;
+      this.id = data.id;
+      const state = JSON.stringify(data.state);
+      if (state !== this.last) {
+        this.last = state;
+        if (data.state.code)
+          data.state.qr = await QR.toDataURL(
+            location.origin + "/#" + data.state.code,
+            { scale: 5 },
+          );
+        await this.onmessage({ data: JSON.stringify(data.state) });
+      }
+      if (data.message && data.message.mid !== this.ack) {
+        await this.onmessage({ data: JSON.stringify(data.message) });
+        this.ack = data.message.mid;
+      }
+      this.failures = 0;
+    } catch {
+      this.failures = (this.failures || 0) + 1;
+      if (this.failures > 3 || !this.id) {
+        this.close();
+        return this.onmessage({
+          data: JSON.stringify({
+            error: "Connection interrupted. Rejoin to retry.",
+          }),
+        });
+      }
+      if (action) this.out.unshift(action);
+    } finally {
+      this.active = false;
+      if (this.readyState === 1)
+        this.timer = setTimeout(() => this.poll(), this.nextDelay());
+    }
+  }
+}
+window.PortalChannel = PortalChannel;
+import "./scan.js";
