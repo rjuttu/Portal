@@ -2471,3 +2471,79 @@ dialog.settings {
 .quickFind b,.quickFind small{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .quickFind small{margin-top:4px;color:var(--muted)}
 #panel .quickFind button{border:0;box-shadow:none} #panel .quickFind:has(button:hover) button.current:not(:hover){background:transparent}
+
+/* Compact, readable handoff steps stay aligned on narrow screens. */
+@media (max-width: 760px) {
+  #home #how .story {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 9px;
+    align-items: stretch;
+  }
+  #home #how .story > div {
+    display: grid;
+    grid-template-columns: 34px minmax(0, 1fr);
+    grid-template-rows: 36px auto;
+    align-content: start;
+    gap: 7px 4px;
+    min-width: 0;
+    padding: 9px 7px 10px;
+    border: 1px solid var(--line);
+    border-radius: 15px;
+    background: var(--panel);
+  }
+  #home #how .story .illustrate {
+    grid-column: 1;
+    grid-row: 1;
+    width: 34px;
+    height: 34px;
+    margin: 0;
+    border-radius: 11px;
+  }
+  #home #how .story .illustrate svg {
+    width: 22px;
+    height: 22px;
+  }
+  #home #how .story h3 {
+    grid-column: 2;
+    grid-row: 1;
+    align-self: center;
+    margin: 0;
+    font-size: clamp(11px, 3.3vw, 14px);
+    line-height: 1.15;
+    letter-spacing: -0.035em;
+    overflow-wrap: anywhere;
+  }
+  #home #how .story p {
+    grid-column: 1 / -1;
+    grid-row: 2;
+    align-self: start;
+    margin: 0;
+    font-size: clamp(11px, 3vw, 13px);
+    line-height: 1.42;
+    overflow-wrap: anywhere;
+  }
+  #home #privacy {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "label"
+      "title"
+      "copy"
+      "visual";
+  }
+  #home #privacy > small { grid-area: label; }
+  #home #privacy > h2 {
+    grid-area: title;
+    clear: none;
+    padding-top: 0;
+  }
+  #home #privacy > p { grid-area: copy; }
+  #home #privacy svg.entryStory {
+    grid-area: visual;
+    float: none;
+    justify-self: center;
+    width: min(100%, 248px);
+    height: auto;
+    margin: 18px 0 0;
+  }
+}

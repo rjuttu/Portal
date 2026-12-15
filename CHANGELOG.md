@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+- Keep Drop, Invite and Pick up visible together on narrow phone screens.
+- Enlarge the landing-page privacy illustration and place it beneath its copy on phones.
+- Add responsive layout regression checks at 320px and 390px.
+
 ## 0.1.0 · Web preview
 
 First GitHub source release.

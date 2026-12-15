@@ -306,6 +306,39 @@ test("Quick actions, tile hit testing, reading, clipboard, downloads and access 
   await p.waitForFunction(() => state.roles[state.id] === "Comment");
   await p.evaluate(() => settingsPanel());
 });
+
+test("Mobile landing keeps the handoff steps in one row and the privacy visual legible", async (t) => {
+  const makePage = await setup(t);
+  const page = await makePage({ viewport: { width: 390, height: 844 } });
+  const origin = new URL(page.url()).origin;
+  await page.goto(origin + "/");
+
+  for (const width of [320, 390]) {
+    await page.setViewportSize({ width, height: 844 });
+    const layout = await page.evaluate(() => {
+      const story = document.querySelector("#home #how .story");
+      const icons = [...story.querySelectorAll(".illustrate")].map((el) =>
+        el.getBoundingClientRect(),
+      );
+      const privacy = document.querySelector("#home #privacy svg.entryStory");
+      const privacyCopy = document.querySelector("#home #privacy > p");
+      return {
+        columns: getComputedStyle(story).gridTemplateColumns.split(" ").length,
+        iconTops: icons.map((box) => Math.round(box.top)),
+        privacyWidth: Math.round(privacy.getBoundingClientRect().width),
+        privacyTop: Math.round(privacy.getBoundingClientRect().top),
+        privacyCopyBottom: Math.round(privacyCopy.getBoundingClientRect().bottom),
+        pageWidth: document.documentElement.scrollWidth,
+        viewportWidth: innerWidth,
+      };
+    });
+    assert.equal(layout.columns, 3, `handoff should be one row at ${width}px`);
+    assert.equal(new Set(layout.iconTops).size, 1, "handoff icons should align");
+    assert.ok(layout.privacyWidth >= 240, "privacy illustration should stay large");
+    assert.ok(layout.privacyTop > layout.privacyCopyBottom, "privacy illustration should follow the copy");
+    assert.ok(layout.pageWidth <= layout.viewportWidth, "page should not overflow");
+  }
+});
 test("ZIP export preserves bytes and resolves duplicate filenames", { timeout: 90000 }, async (t) => {
   const page = await setup(t),
     q = await page();
