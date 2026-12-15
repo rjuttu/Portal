@@ -6,15 +6,16 @@ import { unzipSync } from "fflate";
 import { start } from "./server.mjs";
 
 async function setup(t, stall = false) {
-  const origin = await start(t);
   const browser = await chromium.launch({
     channel: process.env.PORTAL_BROWSER || undefined,
   });
   const errors = [];
+  t.signal.addEventListener("abort", () => void browser.close(), {once:true});
   t.after(async () => {
     await browser.close();
     assert.deepEqual(errors, []);
   });
+  const origin = await start(t);
   async function page(options) {
     const q = await browser.newPage(options);
     q.on("pageerror", (error) => errors.push(error.message));
@@ -87,7 +88,7 @@ async function pair(page) {
 
   return { a, p, click, wait, close };
 }
-test("Encrypted relay, late admission, simultaneous drawing, edits and file integrity", async (t) => {
+test("Encrypted relay, late admission, simultaneous drawing, edits and file integrity", { timeout: 90000 }, async (t) => {
   const page = await setup(t, true);
   const { a, p, click, wait, close } = await pair(page);
   assert.ok(
@@ -209,7 +210,7 @@ test("Encrypted relay, late admission, simultaneous drawing, edits and file inte
       ),
     );
 });
-test("Quick actions, tile hit testing, reading, clipboard, downloads and access settings", async (t) => {
+test("Quick actions, tile hit testing, reading, clipboard, downloads and access settings", { timeout: 90000 }, async (t) => {
   const { a, p, click } = await pair(await setup(t));
   await a.keyboard.press("Control+k");
   await a.keyboard.type("fit all");
@@ -305,7 +306,7 @@ test("Quick actions, tile hit testing, reading, clipboard, downloads and access 
   await p.waitForFunction(() => state.roles[state.id] === "Comment");
   await p.evaluate(() => settingsPanel());
 });
-test("ZIP export preserves bytes and resolves duplicate filenames", async (t) => {
+test("ZIP export preserves bytes and resolves duplicate filenames", { timeout: 90000 }, async (t) => {
   const page = await setup(t),
     q = await page();
   await q.evaluate(() => {
