@@ -20,13 +20,28 @@ class PortalChannel {
     this.out.push(JSON.parse(text));
     this.poll();
   }
+  async relayRequest(action, bytes = new Uint8Array()) {
+    const meta = new TextEncoder().encode(JSON.stringify({ secret: this.secret, id: this.id, action }));
+    const size = new DataView(new ArrayBuffer(4));
+    size.setUint32(0, meta.length);
+    return fetch("/relay", {
+      method: "POST", headers: { "Content-Type": "application/octet-stream" },
+      body: new Blob([size.buffer, meta, bytes]), signal: AbortSignal.timeout(12000),
+    });
+  }
   // Relay frames independently of the control poll. Sequence numbers preserve
   // ordering even when HTTP responses arrive out of order.
   async sendBox(action, isOpen, fastRelay = false) {
     let attempt = 0;
     while (this.readyState === 1 && isOpen()) {
       try {
-        const response = await fetch("/signal", {
+        let response;
+        if (fastRelay) {
+          const { box, ...head } = action;
+          const bytes = Uint8Array.from(atob(box), c => c.charCodeAt(0));
+          response = await this.relayRequest(head, bytes);
+        }
+        if (!response || response.status === 404) response = await fetch("/signal", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({ secret: this.secret, id: this.id, action, relayOnly: true, fastRelay }),
@@ -47,7 +62,20 @@ class PortalChannel {
     throw Error("Relay closed");
   }
   async pullBoxes(from, ackSeq) {
-    const response = await fetch("/signal", {
+    const action = { pull: true, from, ackSeq };
+    let response = await this.relayRequest(action);
+    if (response.ok && response.headers.get("content-type")?.startsWith("application/octet-stream")) {
+      const bytes = await response.arrayBuffer(), view = new DataView(bytes), frames = [];
+      for (let at = 0; at < bytes.byteLength;) {
+        if (at + 8 > bytes.byteLength) throw Error("Invalid relay response");
+        const seq = view.getUint32(at), size = view.getUint32(at + 4);
+        if (size > 530000 || at + 8 + size > bytes.byteLength) throw Error("Invalid relay response");
+        frames.push({ seq, box: bytes.slice(at + 8, at + 8 + size) });
+        at += 8 + size;
+      }
+      return frames;
+    }
+    if (response.status === 404) response = await fetch("/signal", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ secret: this.secret, id: this.id, fastRelay: true,

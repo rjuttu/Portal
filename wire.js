@@ -334,7 +334,7 @@ async function useRelay(p, x) {
     async accept(m) {
       if (m.seq <= seen) return;
       if (m.seq !== seen + 1) throw Error("Missing frame");
-      const sealed = decode64(m.box);
+      const sealed = typeof m.box === "string" ? decode64(m.box) : new Uint8Array(m.box);
       const buffer = await crypto.subtle.decrypt(
         params(x, own, m.seq, sealed.subarray(0, 12)),
         key,
