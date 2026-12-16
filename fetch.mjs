@@ -24,23 +24,36 @@ async function binaryRelay(request, db, headers) {
     request.headers.get("content-type") !== "application/octet-stream")
     return Response.json({ error: "Invalid origin." }, { status: 403, headers });
   const raw = new Uint8Array(await request.arrayBuffer());
-  if (raw.length < 4 || raw.length > 532052) throw Error("Invalid frame");
+  if (raw.length < 4 || raw.length > 2122052) throw Error("Invalid frame");
   const length = new DataView(raw.buffer).getUint32(0);
-  if (length > 2048 || length + 4 > raw.length || raw.length - length - 4 > 530000)
+  if (length > 2048 || length + 4 > raw.length)
     throw Error("Invalid frame");
   const meta = JSON.parse(new TextDecoder().decode(raw.subarray(4, 4 + length)));
   const payload = raw.subarray(4 + length), action = meta.action || {};
-  if (action.pull === true) {
+  let binaryFrames = null;
+  if (Array.isArray(action.batch)) {
+    if (!Array.isArray(action.sizes) || action.sizes.length !== action.batch.length ||
+      !action.sizes.length || action.sizes.length > 4) throw Error("Invalid batch");
+    binaryFrames = [];
+    let at = 0;
+    for (const size of action.sizes) {
+      if (!Number.isSafeInteger(size) || size < 1 || size > 530000 || at + size > payload.length)
+        throw Error("Invalid batch size");
+      binaryFrames.push(payload.subarray(at, at + size));
+      at += size;
+    }
+    if (at !== payload.length) throw Error("Invalid batch length");
+  } else if (action.pull === true) {
     if (payload.length) throw Error("Unexpected payload");
   } else {
-    if (!payload.length) throw Error("Missing payload");
+    if (!payload.length || payload.length > 530000) throw Error("Missing or oversized payload");
     action.box = relayBase64(payload);
   }
   const internal = new Request(request.url, {
     method: "POST", headers: { origin, "content-type": "application/json" },
     body: JSON.stringify({ id: meta.id, secret: meta.secret, action, fastRelay: true }),
   });
-  const result = await signal(internal, db);
+  const result = await signal(internal, db, binaryFrames);
   if (!Array.isArray(result.frames)) return Response.json(result, { headers });
   const frames = result.frames.map(f => ({ seq: f.seq, bytes: relayBytes(f.box) }));
   const out = new Uint8Array(frames.reduce((n, f) => n + 8 + f.bytes.length, 0));

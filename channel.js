@@ -32,6 +32,45 @@ class PortalChannel {
   // Relay frames independently of the control poll. Sequence numbers preserve
   // ordering even when HTTP responses arrive out of order.
   async sendBox(action, isOpen, fastRelay = false) {
+    if (fastRelay && this.batchRelay && action.box instanceof Uint8Array && action.box.byteLength > 16384) {
+      return new Promise((resolve, reject) => {
+        this.batches ??= new Map();
+        let batch = this.batches.get(action.to);
+        if (!batch) {
+          batch = [];
+          this.batches.set(action.to, batch);
+          batch.timer = setTimeout(() => this.flushBatch(action.to, batch), 3);
+        }
+        batch.push({ action, isOpen, resolve, reject });
+        if (batch.length === 4) this.flushBatch(action.to, batch);
+      });
+    }
+    return this.sendBoxSingle(action, isOpen, fastRelay);
+  }
+  async flushBatch(to, batch) {
+    if (this.batches.get(to) !== batch) return;
+    clearTimeout(batch.timer);
+    this.batches.delete(to);
+    const active = batch.filter(item => item.isOpen() && this.readyState === 1);
+    for (const item of batch) if (!active.includes(item)) item.reject(Error("Relay closed"));
+    if (!active.length) return;
+    if (active.length > 1) {
+      try {
+        const frames = active.map(item => item.action.box);
+        const response = await this.relayRequest({
+          to, batch: active.map(item => item.action.seq), sizes: frames.map(frame => frame.byteLength),
+        }, new Blob(frames));
+        if (response.ok && (await response.json()).accepted) {
+          for (const item of active) item.resolve();
+          return;
+        }
+      } catch {}
+    }
+    // Retry individually on an older server, backpressure or a network error.
+    for (const item of active)
+      this.sendBoxSingle(item.action, item.isOpen, true).then(item.resolve, item.reject);
+  }
+  async sendBoxSingle(action, isOpen, fastRelay = false) {
     let attempt = 0;
     while (this.readyState === 1 && isOpen()) {
       try {
@@ -144,6 +183,7 @@ class PortalChannel {
         return this.onmessage({ data: JSON.stringify({ error: data.error }) });
       }
       this.relayActive = data.state.users?.some((id) => data.state.via?.[id]);
+      this.batchRelay = data.state.batchRelay === true;
       this.blocked = data.backpressure;
       if (data.backpressure) this.out.push(action);
       else if (action?.sent) {

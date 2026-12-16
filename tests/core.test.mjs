@@ -1,6 +1,49 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { start } from "./server.mjs";
+test("Binary relay batches preserve order and enforce recipient access", async (t) => {
+  const base = await start(t);
+  function peer() {
+    const secret = crypto.randomUUID();
+    let id;
+    return {
+      async signal(action = {}) {
+        const r = await fetch(base + "/signal", {method:"POST",
+          headers:{"content-type":"application/json", origin:base},
+          body:JSON.stringify({secret,id,action})});
+        const data = await r.json(); if (data.id) id = data.id; return data;
+      },
+      async relay(action, payload = new Uint8Array()) {
+        const meta = new TextEncoder().encode(JSON.stringify({secret,id,action}));
+        const head = new DataView(new ArrayBuffer(4)); head.setUint32(0,meta.length);
+        const r = await fetch(base + "/relay", {method:"POST",
+          headers:{"content-type":"application/octet-stream",origin:base},
+          body:new Blob([head.buffer,meta,payload])});
+        if (r.headers.get("content-type")?.startsWith("application/octet-stream")) {
+          const raw = new Uint8Array(await r.arrayBuffer()), view = new DataView(raw.buffer), frames = [];
+          for (let at=0;at<raw.length;) {
+            const seq=view.getUint32(at), size=view.getUint32(at+4);
+            frames.push({seq,bytes:[...raw.slice(at+8,at+8+size)]}); at+=8+size;
+          }
+          return frames;
+        }
+        return r.json();
+      }
+    };
+  }
+  const host=peer(), guest=peer(), stranger=peer(), pub="A".repeat(88);
+  const {state}=await host.signal({create:true,pub,fastRelay:true});
+  const pending=await guest.signal({join:state.code,pub,fastRelay:true});
+  const admitted=await host.signal({approve:pending.state.words});
+  const [owner,id]=admitted.state.users;
+  assert.equal(admitted.state.batchRelay,true);
+  await host.signal({to:id,fallback:true});
+  assert.equal((await host.relay({to:id,batch:[2,1],sizes:[2,2]},new Uint8Array([3,4,1,2]))).accepted,true);
+  assert.deepEqual(await guest.relay({pull:true,from:owner,ackSeq:0}),
+    [{seq:1,bytes:[1,2]},{seq:2,bytes:[3,4]}]);
+  assert.ok((await stranger.relay({pull:true,from:owner,ackSeq:0})).error);
+  assert.deepEqual(await guest.relay({pull:true,from:owner,ackSeq:2}),[]);
+});
 function client(origin) {
   const secret = crypto.randomUUID();
   let id;

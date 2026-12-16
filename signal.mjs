@@ -13,7 +13,7 @@ const digest = async (s) =>
     ),
     (b) => b.toString(16).padStart(2, "0"),
   ).join("");
-export async function signal(request, DB) {
+export async function signal(request, DB, binaryFrames = null) {
   if (
     request.method !== "POST" ||
     request.headers.get("origin") !== new URL(request.url).origin ||
@@ -72,6 +72,23 @@ export async function signal(request, DB) {
     const ackId = prefix + "ack";
     const saved = await run("SELECT value FROM spaces WHERE id=?", ackId).first();
     let received = saved ? Number(saved.value) : 0;
+    if (binaryFrames && Array.isArray(m.batch) && !m.pull) {
+      if (!binaryFrames.length || binaryFrames.length > 4 || m.batch.length !== binaryFrames.length)
+        return fail("Invalid relay batch.");
+      const writes = [];
+      for (let i = 0; i < binaryFrames.length; i++) {
+        const seq = m.batch[i], bytes = binaryFrames[i];
+        if (!Number.isSafeInteger(seq) || seq < 1 || seq > 1000000000 ||
+          !bytes.length || bytes.length > 530000) return fail("Invalid relay frame.");
+        if (seq > received + 8) return { backpressure: true };
+        if (seq <= received) continue;
+        const box = relayBase64(bytes);
+        writes.push(run("INSERT OR IGNORE INTO spaces(id,pin,value,expires,rev) VALUES(?,NULL,?,?,0)",
+          prefix + seq, JSON.stringify({seq, box}), now + 120000));
+      }
+      if (writes.length) await DB.batch(writes);
+      return { accepted: true };
+    }
     if (m.pull === true) {
       if (!Number.isSafeInteger(m.ackSeq) || m.ackSeq < 0 || m.ackSeq > received + 8)
         return fail("Invalid relay acknowledgment.");
@@ -367,6 +384,7 @@ export async function signal(request, DB) {
             compact: s.users.filter((p) => p.compact).map((p) => p.id),
             pipeline: s.users.filter((p) => p.pipeline).map((p) => p.id),
             fastRelay: s.users.filter((p) => p.fastRelay).map((p) => p.id),
+            batchRelay: true,
             instant: s.users.filter((p) => p.instant).map((p) => p.id),
             auto: s.users.filter((p) => p.auto).map((p) => p.id),
             roles: Object.fromEntries(s.users.map((p) => [p.id, p.role])),
