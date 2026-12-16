@@ -5,6 +5,34 @@ import { readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { start } from "./server.mjs";
 
+test("Incoming files appear before their originals finish transferring", { timeout: 90000 }, async (t) => {
+  const { a, p } = await pair(await setup(t, true));
+  let release;
+  const gate = new Promise(resolve => { release = resolve; });
+  await a.route("**/relay", async route => {
+    if ((route.request().postDataBuffer()?.length || 0) > 100000) await gate;
+    await route.continue();
+  });
+  try {
+    await a.evaluate(() => add([
+      new File([new Uint8Array(2 * 1024 * 1024).fill(17)], "first-large.bin"),
+      new File([new Uint8Array(2 * 1024 * 1024).fill(29)], "second-large.bin"),
+    ]));
+    await p.waitForFunction(() => document.querySelectorAll(".incomingTile").length === 2, null, {timeout: 15000});
+    assert.equal(await p.evaluate(() => items.filter(i => i.name.endsWith("-large.bin")).length), 0);
+  } finally { release(); }
+  await p.waitForFunction(() => items.filter(i => i.name.endsWith("-large.bin")).length === 2, null, {timeout: 60000});
+  assert.equal(await p.evaluate(() => document.querySelectorAll(".incomingTile").length), 0);
+  assert.ok(await p.evaluate(async () => {
+    for (const i of items.filter(i => i.name.endsWith("-large.bin"))) {
+      const expected = i.name.startsWith("first") ? 17 : 29;
+      if (!new Uint8Array(await i.file.arrayBuffer()).every(v => v === expected)) return false;
+    }
+    return true;
+  }));
+});
+
+
 test("Pipelined relay preserves large and medium originals in both directions", { timeout: 90000 }, async (t) => {
   const { a, p } = await pair(await setup(t, true));
   const size = 3 * 1024 * 1024 + 137;

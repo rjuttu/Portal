@@ -161,6 +161,10 @@ function view() {
   world.style.transform = listing
     ? "none"
     : "translate(" + ox + "px," + oy + "px) scale(" + z + ")";
+  if (window.portalIncomingLayer) {
+    portalIncomingLayer.style.transform = world.style.transform;
+    portalIncomingLayer.hidden = listing;
+  }
   let step = 24 * z;
   while (step < 12) step *= 2;
   surface.style.backgroundSize = step + "px " + step + "px";

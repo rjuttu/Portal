@@ -38,15 +38,24 @@ class PortalChannel {
         let response;
         if (fastRelay) {
           const { box, ...head } = action;
-          const bytes = Uint8Array.from(atob(box), c => c.charCodeAt(0));
+          const bytes = typeof box === "string" ? Uint8Array.from(atob(box), c => c.charCodeAt(0)) : box;
           response = await this.relayRequest(head, bytes);
         }
-        if (!response || response.status === 404) response = await fetch("/signal", {
+        if (!response || response.status === 404) {
+          let box = action.box;
+          if (typeof box !== "string") {
+            let text = "";
+            for (let i = 0; i < box.length; i += 8192)
+              text += String.fromCharCode(...box.subarray(i, i + 8192));
+            box = btoa(text);
+          }
+          response = await fetch("/signal", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ secret: this.secret, id: this.id, action, relayOnly: true, fastRelay }),
+          body: JSON.stringify({ secret: this.secret, id: this.id, action: {...action, box}, relayOnly: true, fastRelay }),
           signal: AbortSignal.timeout(12000),
-        });
+          });
+        }
         if (response.ok) {
           const data = await response.json();
           if (data.accepted && !data.backpressure) return;

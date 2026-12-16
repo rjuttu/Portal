@@ -87,9 +87,10 @@ function reset(t) {
   sharedCopies.clear();
   plannedEnd = undefined;
   updateDoor();
-  for (const p of peers.values()) {
+  for (const [x, p] of peers) {
     p.reject?.();
     clearPointer(p);
+    clearIncoming(x);
     p.pc.close();
   }
   peers.clear();
@@ -108,9 +109,10 @@ function pauseRoom() {
   version++;
   reconnecting = true;
   audience.textContent = "Reconnecting";
-  for (const p of peers.values()) {
+  for (const [x, p] of peers) {
     p.reject?.();
     clearPointer(p);
+    clearIncoming(x);
     p.pc.close();
   }
   peers.clear();
@@ -127,7 +129,7 @@ function connect(m) {
   ));
   socket.onopen = () => {
     if (ws === socket)
-      post({ ...m, alias, auto: true, compact: true, previews: true, pipeline: true, fastRelay: true });
+      post({ ...m, alias, auto: true, compact: true, previews: true, pipeline: true, fastRelay: true, instant: true });
   };
   socket.onclose = () => {
     if (ws !== socket) return;
@@ -200,6 +202,7 @@ function connect(m) {
         p.reject?.();
         peers.delete(x);
         clearPointer(p);
+        clearIncoming(x);
         p.pc.close();
       }
     for (const x of m.users)
@@ -222,6 +225,7 @@ function connect(m) {
             compact: m.compact?.includes(x),
             pipeline: m.pipeline?.includes(x),
             fastRelay: m.fastRelay?.includes(x),
+            instant: m.instant?.includes(x),
             inflight: new Set(),
             receipts: new Map(),
             incoming: new Map(),
@@ -897,6 +901,13 @@ async function syncPeer(x, p) {
   if (!live || p.dc?.readyState !== "open" || p.retryAfter > Date.now()) return;
   sendRevisions(p);
   const ids = new Set(items.map((i) => i.id));
+  for (const [id, key] of p.announced || []) {
+    if (!ids.has(id)) {
+      p.dc.send(JSON.stringify({ cancelAnnounce: key }));
+      p.announced.delete(id);
+      p.pendingKeys?.delete(id);
+    }
+  }
   for (const [id, rec] of live) {
     if (!ids.has(id)) {
       p.dc.send(JSON.stringify({ eraseStroke: rec.key }));
@@ -920,12 +931,6 @@ async function syncPeer(x, p) {
       p.compact &&
       (i.file ? i.file.size : i.text.length * 3) <= compactLimit &&
       !(prior && i.file);
-    if (
-      compact
-        ? p.inflight.size >= 24 || p.dc.bufferedAmount > (p.pipeline ? 4194304 : 220000)
-        : p.sending
-    )
-      continue;
     const key =
       prior?.key ||
       (p.pendingKeys ??= new Map()).get(i.id) ||
@@ -942,6 +947,18 @@ async function syncPeer(x, p) {
       h: i.h,
       ink: !!i.ink,
     };
+    if (p.instant && i.file && !i.ink && !prior && !p.announced?.has(i.id)) {
+      try {
+        p.dc.send(JSON.stringify({ announce: layout, size: i.file.size }));
+        (p.announced ??= new Map()).set(i.id, key);
+      } catch {}
+    }
+    if (
+      compact
+        ? p.inflight.size >= 24 || p.dc.bufferedAmount > (p.pipeline ? 8388608 : 220000)
+        : p.sending
+    )
+      continue;
     const original = i.text,
       title = i.name;
     p.inflight.add(i.id);
@@ -957,6 +974,7 @@ async function syncPeer(x, p) {
         }
         if (p.live === live) {
           p.pendingKeys.delete(i.id);
+          p.announced?.delete(i.id);
           p.failures = 0;
           p.retryAfter = 0;
           live.set(i.id, { sig, key, ink: i.ink });

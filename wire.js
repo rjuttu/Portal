@@ -13,6 +13,46 @@ const hashBytes = async (bytes) =>
   ).join("-");
 const hash = async (b) => hashBytes(await b.arrayBuffer());
 const blockSize = 1024 * 1024;
+// Announced files are visible while their verified originals are still arriving.
+const incomingTiles = new Map();
+function showIncoming(x, layout, size, completed = 0) {
+  if (!layout?.live || typeof layout.live !== "string" ||
+    typeof layout.name !== "string" || !Number.isSafeInteger(size) || size < 0 ||
+    ![layout.x, layout.y, layout.w, layout.h].every(n => Number.isFinite(n) && Math.abs(n) <= 1e6) ||
+    layout.w <= 0 || layout.h <= 0) return;
+  const key = x + ":" + layout.live;
+  let tile = incomingTiles.get(key);
+  if (!tile) {
+    if (incomingTiles.size >= 200) return;
+    let layer = window.portalIncomingLayer;
+    if (!layer) {
+      layer = window.portalIncomingLayer = document.createElement("div");
+      layer.className = "incomingLayer";
+      layer.style.transform = world.style.transform;
+      layer.hidden = listing;
+      surface.append(layer);
+    }
+    const node = el(layer, "article");
+    node.className = "incomingTile";
+    el(node, "b", layout.name.slice(0, 200));
+    const status = el(node, "small", "Receiving · " + bytes(size));
+    const bar = el(node, "progress");
+    bar.max = Math.max(1, size);
+    tile = { node, status, bar, size, peer: x };
+    incomingTiles.set(key, tile);
+  }
+  position(tile.node, {x: layout.x, y: layout.y, w: Math.max(150, layout.w), h: Math.max(100, layout.h)});
+  tile.bar.value = Math.min(tile.bar.max, completed);
+  tile.status.textContent = "Receiving · " + bytes(completed) + " / " + bytes(size);
+}
+function removeIncoming(x, live) {
+  const key = x + ":" + live, tile = incomingTiles.get(key);
+  if (tile) { tile.node.remove(); incomingTiles.delete(key); }
+}
+function clearIncoming(x) {
+  for (const [key, tile] of incomingTiles)
+    if (tile.peer === x) { tile.node.remove(); incomingTiles.delete(key); }
+}
 function bind(p, x, d) {
   p.dc = d;
   d.binaryType = "arraybuffer";
@@ -36,6 +76,7 @@ function bind(p, x, d) {
     if (!p.relay && state?.keys?.[x]) requestFallback(p, x);
     else p.live = null;
     clear();
+    clearIncoming(x);
     for (const finish of p.receipts.values()) finish(false);
     p.reject?.();
     if (peers.get(x) === p)
@@ -60,6 +101,14 @@ function bind(p, x, d) {
         return;
       }
       const m = JSON.parse(data);
+      if (m.announce) {
+        if (p.pipeline) showIncoming(x, m.announce, m.size);
+        return;
+      }
+      if (m.cancelAnnounce) {
+        removeIncoming(x, m.cancelAnnounce);
+        return;
+      }
       if(m.preview){if(p.previews)showPointer(p,x,m.preview);return}
       if (m.receipt) {
         p.receipts.get(m.receipt)?.(true);
@@ -73,6 +122,7 @@ function bind(p, x, d) {
         )
           throw Error();
         if (peers.get(x) !== p || p.dc !== d) return;
+        removeIncoming(x, m.layout?.live);
         receive(
           m.compact.text
             ? new TextDecoder().decode(raw)
@@ -136,6 +186,7 @@ function bind(p, x, d) {
       if (!m.done) {
         if (meta || !Number.isSafeInteger(m.size) || m.size < 0) throw Error();
         meta = m;
+        if (!m.text && p.pipeline) showIncoming(x, m.layout, m.size);
         return;
       }
       const item = meta,
@@ -153,12 +204,14 @@ function bind(p, x, d) {
       if (digest !== m.hash) throw Error();
       blocks.push(block);
       size += buffered;
+      if (!item.text && p.pipeline) showIncoming(x, item.layout, item.size, size);
       parts = [];
       buffered = 0;
       if (size === item.size) {
         const body = new Blob(blocks);
         const text = item.text ? await body.text() : "";
         if (meta !== item || peers.get(x) !== p) return;
+        removeIncoming(x, item.layout?.live);
         receive(
           item.text ? text : new File([body], item.name, { type: item.type }),
           item,
@@ -195,7 +248,7 @@ async function transfer(p, b, v, layout, progress = null) {
     : negotiated >= 65536 ? 65536
     : negotiated >= 16384 ? Math.min(32768, negotiated) : 16384;
   const highWater = 8388608;
-  const windowSize = p.pipeline ? (p.relay ? 4 : 16) : 1;
+  const windowSize = p.pipeline ? (p.relay ? (p.fastRelay ? 8 : 4) : 16) : 1;
   const pending = [], acks = new Map();
   const cancel = () => { for (const finish of [...acks.values()]) finish(false); };
   p.blockAcks = acks;
@@ -279,6 +332,7 @@ async function useRelay(p, x) {
   p.relay = true;
   const previous = p.dc;
   if (previous) {
+    clearIncoming(x);
     previous.onclose = previous.onmessage = previous.onopen = null;
     previous.close();
     for (const finish of p.receipts.values()) finish(false);
@@ -313,6 +367,7 @@ async function useRelay(p, x) {
   let seq = 0,
     seen = 0,
     queued = [],
+    priority = [],
     timer,
     pumping = false,
     inFlight = 0;
@@ -327,7 +382,9 @@ async function useRelay(p, x) {
       packet[0] = Number(str);
       new DataView(packet.buffer).setUint32(1, bytes.length);
       packet.set(bytes, 5);
-      queued.push(packet);
+      if (str && (data.startsWith('{"announce":') || data.startsWith('{"cancelAnnounce":')))
+        priority.push(packet);
+      else queued.push(packet);
       this.bufferedAmount += packet.length;
       if (!timer) timer = setTimeout(pump, 8);
     },
@@ -361,8 +418,8 @@ async function useRelay(p, x) {
   async function pump() {
     timer = null;
     if (
-      pumping || inFlight >= 3 ||
-      !queued.length ||
+      pumping || inFlight >= (p.fastRelay ? 8 : 3) ||
+      (!queued.length && !priority.length) ||
       socket !== ws ||
       peers.get(x) !== p ||
       dc.readyState !== "open"
@@ -371,15 +428,16 @@ async function useRelay(p, x) {
     pumping = true;
     let len = 0,
       n = 0;
-    while (n < queued.length && len + queued[n].length <= 530000)
-      len += queued[n++].length;
+    const source = priority.length ? priority : queued;
+    while (n < source.length && len + source[n].length <= 530000)
+      len += source[n++].length;
     if (!n) {
       dc.close();
       return;
     }
     const payload = new Uint8Array(len);
     let at = 0;
-    for (const packet of queued.splice(0, n)) {
+    for (const packet of source.splice(0, n)) {
       payload.set(packet, at);
       at += packet.length;
     }
@@ -393,7 +451,7 @@ async function useRelay(p, x) {
       const sealed = new Uint8Array(encrypted.byteLength + 12);
       sealed.set(iv);
       sealed.set(new Uint8Array(encrypted), 12);
-      const action = { to: x, seq, box: encode64(sealed) };
+      const action = { to: x, seq, box: p.fastRelay ? sealed : encode64(sealed) };
       inFlight++;
       pumping = false;
       socket.sendBox(action, () => socket === ws && peers.get(x) === p && dc.readyState === "open", p.fastRelay)
@@ -420,7 +478,7 @@ async function useRelay(p, x) {
             acknowledged = frame.seq;
           }
           idle = frames.length ? 0 : Math.min(idle + 1, 3);
-          if (idle) await new Promise(r => setTimeout(r, idle * 150));
+          if (idle) await new Promise(r => setTimeout(r, document.hidden ? 1200 : idle * 80));
         } catch {
           await new Promise(r => setTimeout(r, 500));
         }

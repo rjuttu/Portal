@@ -19,6 +19,7 @@ export function createPreview() {
         bind(...args) {
           return {
             first: () => stmt.get(...args),
+            all: () => ({ results: stmt.all(...args) }),
             run: () => ({ meta: stmt.run(...args) }),
           };
         },

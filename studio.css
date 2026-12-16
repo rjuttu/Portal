@@ -2580,3 +2580,12 @@ dialog.settings {
   background-size:100% 100%;
   background-repeat:no-repeat;
 }
+.incomingLayer {position:absolute;inset:0;transform-origin:0 0;pointer-events:none;z-index:2}
+.incomingTile {
+  position:absolute; display:flex; flex-direction:column; justify-content:center; gap:10px;
+  padding:16px; border:1px solid var(--line); border-radius:16px;
+  background:var(--panel); color:var(--ink); box-shadow:var(--shadow);
+}
+.incomingTile b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.incomingTile small {color:var(--muted)}
+.incomingTile progress {width:100%;height:6px;accent-color:var(--accent)}

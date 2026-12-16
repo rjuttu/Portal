@@ -44,6 +44,7 @@ export async function signal(request, DB) {
     compact: m.compact === true,
     pipeline: m.pipeline === true,
     fastRelay: m.fastRelay === true,
+    instant: m.instant === true,
     auto: m.auto === true,
     key,
     id: newId(),
@@ -83,14 +84,17 @@ export async function signal(request, DB) {
         ]);
         received = m.ackSeq;
       }
-      const ids = Array.from({length: 2}, (_, i) => prefix + (received + i + 1));
+      const ids = Array.from({length: 4}, (_, i) => prefix + (received + i + 1));
       const rows = await run(
-        "SELECT json_group_array(json(value)) AS frames FROM spaces WHERE id IN (?,?) AND expires>?",
+        "SELECT value FROM spaces WHERE id IN (?,?,?,?) AND expires>?",
         ...ids, now,
-      ).first();
-      const bySequence = new Map(JSON.parse(rows.frames).map(frame => [frame.seq, frame]));
+      ).all();
+      const bySequence = new Map(rows.results.map(row => {
+        const frame = JSON.parse(row.value);
+        return [frame.seq, frame];
+      }));
       const frames = [];
-      for (let i = 1; i <= 2; i++) {
+      for (let i = 1; i <= 4; i++) {
         const frame = bySequence.get(received + i);
         if (!frame) break;
         frames.push(frame);
@@ -363,6 +367,7 @@ export async function signal(request, DB) {
             compact: s.users.filter((p) => p.compact).map((p) => p.id),
             pipeline: s.users.filter((p) => p.pipeline).map((p) => p.id),
             fastRelay: s.users.filter((p) => p.fastRelay).map((p) => p.id),
+            instant: s.users.filter((p) => p.instant).map((p) => p.id),
             auto: s.users.filter((p) => p.auto).map((p) => p.id),
             roles: Object.fromEntries(s.users.map((p) => [p.id, p.role])),
             id: user.id,
