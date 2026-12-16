@@ -105,11 +105,15 @@ function glyph(name) {
     '"/></svg>'
   );
 }
-function icons(n) {
+function icons(n, iconOnly = false) {
   n.classList.add("iconMenu");
   for (const b of n.querySelectorAll("button")) {
     b.title = b.textContent;
     const action = b.textContent.trim().split(" ")[0];
+    if (iconOnly && Object.hasOwn(paths, action)) {
+      b.setAttribute("aria-label", b.textContent);
+      b.textContent = "";
+    }
     if (Object.hasOwn(paths, action))
       b.insertAdjacentHTML("afterbegin", glyph(action));
   }
@@ -429,7 +433,7 @@ const backgrounds = {
   Dots: "",
   Grid: "linear-gradient(var(--dot) 1px,transparent 1px),linear-gradient(90deg,var(--dot) 1px,transparent 1px)",
   Checks:
-    "conic-gradient(var(--soft) 25%,transparent 0 50%,var(--soft) 0 75%,transparent 0)",
+    "conic-gradient(var(--shade1) 25%,transparent 0 50%,var(--shade1) 0 75%,transparent 0)",
   Horizontal: "linear-gradient(var(--dot) 1px,transparent 1px)",
   Vertical: "linear-gradient(90deg,var(--dot) 1px,transparent 1px)",
   Triangles:

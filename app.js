@@ -1025,7 +1025,7 @@ function addMenu(anchor) {
     popup(anchor);
   } else {
     panel.classList.add("bloom");
-    icons(bodyPanel);
+    icons(bodyPanel, true);
   }
 }
 for (const input of [picker, photos, camera])

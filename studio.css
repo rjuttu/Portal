@@ -152,9 +152,6 @@
   background: #ffe7be;
   color: #935413;
 }
-.story > div:first-child .seen svg {
-  animation: bob 0.7s 0.6s;
-}
 .story > div:nth-child(2) .seen path {
   animation-delay: 0.24s;
 }
@@ -2557,9 +2554,7 @@ dialog.settings {
 
 /* The long route pauses at failures and visibly retraces its steps. */
 .shortcutMap .stepFail {opacity:0}
-.shortcutMap .routeTraveler {display:none}
 @media (prefers-reduced-motion:no-preference) {
- .shortcutMap .routeTraveler {display:block}
  .shortcutMap .step1 {animation:stepOne 14s linear infinite}
  .shortcutMap .step2 {animation:stepTwo 14s linear infinite}
  .shortcutMap .step3 {animation:stepThree 14s linear infinite}
@@ -2575,8 +2570,13 @@ dialog.settings {
 @keyframes failThree {0%,60%,88%,100%{opacity:0}61%,87%{opacity:1}}
 #panel .swatches .dots[data-paper="Checks"] {background-size:32px 32px}
 #panel .swatches .dots[data-paper="Radial"] {background-size:100% 100%;--band:2px}
-#panel .swatches .dots[data-paper="Dark"] {background-image:none;background-color:#3b2b56}
-#board .bottom #pattern[data-paper="Dark"]:before {background-image:none;background-color:#3b2b56}
-#surface[data-paper="Dark"] {background-color:#3b2b56;color:#f4efff}
+#panel .swatches .dots[data-paper="Dark"] {background-image:none;background-color:var(--shade1)}
+#board .bottom #pattern[data-paper="Dark"]:before {background-image:none;background-color:var(--shade1)}
+#surface[data-paper="Dark"] {background-color:var(--shade1);color:var(--ink)}
 #surface[data-paper="Dark"] .card {color:var(--ink)}
-#surface[data-paper="Dark"] #hint {color:#e4d9f4}
+#surface[data-paper="Dark"] #hint {color:var(--ink)}
+#board .bottom #pattern[data-paper="Radial"]:before {
+  background-image:repeating-radial-gradient(circle at center,currentColor 0 1px,transparent 1px 2.8px);
+  background-size:100% 100%;
+  background-repeat:no-repeat;
+}
