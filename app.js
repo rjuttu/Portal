@@ -126,7 +126,7 @@ function goHome(confirmed = false) {
   history.pushState({}, "", "/");
   route();
   window.scrollTo(0, 0);
-  if (items.length) say("Board kept in this tab. Open Portal to return.");
+  if (items.length) say("Board kept on this device. Open Portal to return.");
 }
 onpopstate = () => {
   if (

@@ -56,7 +56,7 @@ async function installApp() {
     "p",
     matchMedia("(display-mode:standalone)").matches
       ? "Portal is running as an app."
-      : "Use Install app in your browser menu, or Share → Add to Home Screen on iPhone and iPad. If unavailable, bookmark /board. Installation does not save your board.",
+      : "Use Install app in your browser menu, or Share → Add to Home Screen on iPhone and iPad. If unavailable, bookmark /board. Your browser saves your current Board locally.",
   );
 }
 if ("serviceWorker" in navigator)
@@ -423,7 +423,7 @@ function updateDoor() {
 updateDoor();
 setInterval(updateDoor, 1000);
 const backgrounds = {
-  Dark: "conic-gradient(var(--shade1) 25%,var(--shade2) 0 50%,var(--shade1) 0 75%,var(--shade2) 0)",
+  Dark: "none",
   Radial:
     "repeating-radial-gradient(circle,var(--soft) 0 var(--band,9px),transparent var(--band,9px) calc(2 * var(--band,9px)))",
   Dots: "",

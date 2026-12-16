@@ -5,6 +5,45 @@ import { readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { start } from "./server.mjs";
 
+test("workspace survives refresh and closing the tab with original files", { timeout: 90000 }, async (t) => {
+  const page = await setup(t);
+  const q = await page();
+  const origin = new URL(q.url()).origin;
+  await q.evaluate(() => {
+    add([new File(["original bytes"], "sample.txt"), "A saved note"]);
+    items[0].mask = document.createElement("canvas");
+    boardTitle.value = "Field notes";
+    boardTitle.dispatchEvent(new Event("input", { bubbles: true }));
+    setPaper("Radial");
+  });
+  await q.waitForFunction(async () => {
+    const id = sessionStorage.getItem("portal-current-workspace");
+    const db = await new Promise((resolve, reject) => {
+      const r = indexedDB.open("portal-workspaces", 1);
+      r.onsuccess = () => resolve(r.result);
+      r.onerror = () => reject(r.error);
+    });
+    const value = await new Promise((resolve) => {
+      const r = db.transaction("workspaces").objectStore("workspaces").get(id);
+      r.onsuccess = () => resolve(r.result);
+    });
+    db.close();
+    return value?.title === "Field notes" && value?.paper === "Radial";
+  });
+  await q.reload();
+  await q.waitForFunction(() => items.length === 2);
+  assert.deepEqual(await q.evaluate(async () => [
+    boardTitle.value, paperName, await items[0].file.text(), items[1].text
+  ]), ["Field notes", "Radial", "original bytes", "A saved note"]);
+  const context = q.context();
+  await q.close();
+  const reopened = await context.newPage();
+  await reopened.goto(origin + "/board");
+  await reopened.waitForFunction(() => items.length === 2);
+  assert.equal(await reopened.evaluate(() => boardTitle.value), "Field notes");
+});
+
+
 async function setup(t, stall = false) {
   const browser = await chromium.launch({
     channel: process.env.PORTAL_BROWSER || undefined,
@@ -17,7 +56,8 @@ async function setup(t, stall = false) {
   });
   const origin = await start(t);
   async function page(options) {
-    const q = await browser.newPage(options);
+    const context = await browser.newContext(options);
+    const q = await context.newPage();
     q.on("pageerror", (error) => errors.push(error.message));
     q.setDefaultTimeout(30000);
     if (stall)

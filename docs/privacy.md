@@ -14,7 +14,7 @@ Portal is a web preview for people who trust each other. Use sample content whil
 | Location | Data | Lifetime |
 | --- | --- | --- |
 | Browser tab | Items, drawing previews and undo history | In memory while the page is open |
-| Browser storage | Appearance, alias and cached application assets | Until cleared or replaced |
+| Browser storage | Current Board, original files, drawings, appearance, alias and cached application assets | Until replaced, cleared or evicted by the browser |
 | Coordinator | Space membership, keys for negotiation, invitation state, connection signals and rate-limit data | Temporary records with expiration and cleanup on subsequent activity |
 | Fallback queue | Encrypted delivery packets | Removed after acknowledgment or when the associated records are cleaned up |
 | Your device | Downloads, ZIP archives and local Board files | Until you delete them |
@@ -27,4 +27,4 @@ Camera frames are decoded locally. The coordinator exchanges public keys. It see
 - A host that stops contacting the service for about 90 seconds can lose the Space even with an indefinite timer. Background tabs and network changes can interrupt delivery.
 - Local ZIP export is capped at 128 MiB per archive. Browser memory and available storage constrain file handling.
 - Simultaneous changes to one object may conflict. Some formats require opening a downloaded file in another application.
-- Save valuable work before refreshing, switching Spaces or closing a tab. Treat saved files as sensitive if they contain personal information.
+- The current Board is saved locally in this browser. Reopening it does not restore an expired Space or its participants. Browser storage can be cleared or evicted, and private browsing may discard it on close. Export important work or save a `.portal` copy. Local data can be accessed by anyone using the same browser profile.

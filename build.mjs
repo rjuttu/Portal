@@ -6,6 +6,7 @@ for (const name of [
   "app.js",
   "rooms.js",
   "studio.js",
+  "persist.js",
   "wire.js",
   "style.css",
   "studio.css",

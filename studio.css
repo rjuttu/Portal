@@ -2554,3 +2554,27 @@ dialog.settings {
     margin: 18px 0 0;
   }
 }
+
+/* The long route pauses at failures and visibly retraces its steps. */
+.shortcutMap .stepFail {opacity:0}
+.shortcutMap .routeTraveler {display:none}
+@media (prefers-reduced-motion:no-preference) {
+ .shortcutMap .routeTraveler {display:block}
+ .shortcutMap .step1 {animation:stepOne 14s linear infinite}
+ .shortcutMap .step2 {animation:stepTwo 14s linear infinite}
+ .shortcutMap .step3 {animation:stepThree 14s linear infinite}
+ .shortcutMap .step4 {animation:stepFour 14s linear infinite}
+ .shortcutMap .fail2 {animation:failTwo 14s linear infinite}
+ .shortcutMap .fail3 {animation:failThree 14s linear infinite}
+}
+@keyframes stepOne {0%,9%{opacity:0}10%,98%{opacity:1}100%{opacity:0}}
+@keyframes stepTwo {0%,48%{opacity:0}49%,98%{opacity:1}100%{opacity:0}}
+@keyframes stepThree {0%,87%{opacity:0}88%,98%{opacity:1}100%{opacity:0}}
+@keyframes stepFour {0%,95%{opacity:0}96%,98%{opacity:1}100%{opacity:0}}
+@keyframes failTwo {0%,19%,39%,100%{opacity:0}20%,37%{opacity:1}}
+@keyframes failThree {0%,60%,88%,100%{opacity:0}61%,87%{opacity:1}}
+#panel .swatches .dots[data-paper="Checks"] {background-size:32px 32px}
+#panel .swatches .dots[data-paper="Radial"] {background-size:100% 100%;--band:2px}
+#panel .swatches .dots[data-paper="Dark"] {background-image:none;background-color:#3b2b56}
+#board .bottom #pattern[data-paper="Dark"]:before {background-image:none;background-color:#3b2b56}
+#surface[data-paper="Dark"] {background-color:#3b2b56;color:#f4efff}
