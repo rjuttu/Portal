@@ -4,17 +4,36 @@ import { start } from "./server.mjs";
 function client(origin) {
   const secret = crypto.randomUUID();
   let id;
-  return async (action = {}, from = origin) => {
+  return async (action = {}, from = origin, ack = undefined) => {
     const response = await fetch(origin + "/signal", {
       method: "POST",
       headers: { "content-type": "application/json", origin: from },
-      body: JSON.stringify({ secret, id, action, ack: undefined }),
+      body: JSON.stringify({ secret, id, action, ack }),
     });
     const data = await response.json();
     if (data.id) id = data.id;
     return data;
   };
 }
+
+test("Relay accepts frames in order and deduplicates retries", async (t) => {
+  const base = await start(t), host = client(base), guest = client(base);
+  const pub = "A".repeat(88);
+  const { state } = await host({ create: true, pub });
+  const pending = await guest({ join: state.code, pub });
+  const admitted = await host({ approve: pending.state.words });
+  const id = admitted.state.users[1];
+  await host({ to: id, fallback: true });
+  assert.equal((await host({ to: id, seq: 2, box: "second" })).backpressure, true);
+  await host({ to: id, seq: 1, box: "first" });
+  await host({ to: id, seq: 1, box: "first" });
+  await host({ to: id, seq: 2, box: "second" });
+  const first = (await guest()).message;
+  assert.equal(first.seq, 1);
+  const second = (await guest({}, base, first.mid)).message;
+  assert.equal(second.seq, 2);
+  assert.equal((await guest({}, base, second.mid)).message, undefined);
+});
 test("Portal shell, workspace and bundled assets", async (t) => {
   const base = await start(t);
   for (const route of ["/", "/board"]) {

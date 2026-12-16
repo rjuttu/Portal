@@ -21,8 +21,8 @@ export async function signal(request, DB) {
   )
     return fail("Invalid origin.");
   const raw = await request.text();
-  if (raw.length > 135000) return fail("Invalid request.");
-  const { id, secret, action: m = {}, ack } = JSON.parse(raw);
+  if (raw.length > 720000) return fail("Invalid request.");
+  const { id, secret, action: m = {}, ack, relayOnly } = JSON.parse(raw);
   if (!/^[a-f0-9-]{36}$/.test(secret) || typeof secret !== "string")
     return fail("Invalid session.");
   const key = await digest(secret),
@@ -42,6 +42,7 @@ export async function signal(request, DB) {
     alias,
     previews: m.previews === true,
     compact: m.compact === true,
+    pipeline: m.pipeline === true,
     auto: m.auto === true,
     key,
     id: newId(),
@@ -73,7 +74,8 @@ export async function signal(request, DB) {
       s,
       user,
       changed = false,
-      backpressure = false;
+      backpressure = false,
+      relayAccepted = false;
     if (!id && m.create) {
       user = member();
       user.role = "Host";
@@ -183,12 +185,17 @@ export async function signal(request, DB) {
           if (
             user.via?.[peer.id] &&
             typeof m.box === "string" &&
-            m.box.length <= 130000 &&
+            m.box.length <= 710000 &&
             Number.isSafeInteger(m.seq)
           ) {
             user.sent ??= {};
-            if (m.seq === (user.sent[peer.id] || 0) + 1) {
-              if (peer.queue.length >= 3) backpressure = true;
+            const next = (user.sent[peer.id] || 0) + 1;
+            if (m.seq > 0 && m.seq < next) relayAccepted = true;
+            if (m.seq > next) backpressure = true;
+            if (m.seq === next) {
+              const queuedBytes = s.users.reduce((total, member) =>
+                total + member.queue.reduce((n, message) => n + (message.box?.length || 0), 0), 0);
+              if (peer.queue.length >= 3 || queuedBytes + m.box.length > 1450000) backpressure = true;
               else {
                 peer.queue.push({
                   mid: newId(),
@@ -197,6 +204,7 @@ export async function signal(request, DB) {
                   box: m.box,
                 });
                 user.sent[peer.id] = m.seq;
+                relayAccepted = true;
                 changed = true;
               }
             }
@@ -282,6 +290,8 @@ export async function signal(request, DB) {
       if (!result.meta.changes) continue;
     }
     if (m.leave) return fail("Left space.");
+    if (relayOnly === true && typeof m.box === "string")
+      return { accepted: relayAccepted, backpressure };
     const state =
       user === s.pending
         ? { words: user.words }
@@ -293,6 +303,7 @@ export async function signal(request, DB) {
             names: Object.fromEntries(s.users.map((p) => [p.id, p.alias])),
             previews: s.users.filter((p) => p.previews).map((p) => p.id),
             compact: s.users.filter((p) => p.compact).map((p) => p.id),
+            pipeline: s.users.filter((p) => p.pipeline).map((p) => p.id),
             auto: s.users.filter((p) => p.auto).map((p) => p.id),
             roles: Object.fromEntries(s.users.map((p) => [p.id, p.role])),
             id: user.id,

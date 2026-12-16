@@ -47,7 +47,7 @@ export function createPreview() {
       let size = 0;
       for await (const chunk of req) {
         size += chunk.length;
-        if (size > 160000) {
+        if (size > 730000) {
           res.writeHead(413).end();
           return;
         }

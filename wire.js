@@ -5,12 +5,13 @@ async function negotiate({ pc }, to) {
   };
   await pc.setLocalDescription();
 }
-const hash = async (b) =>
+const hashBytes = async (bytes) =>
   Array.from(
     new Uint8Array(
-      await crypto.subtle.digest("SHA-256", await b.arrayBuffer()),
+      await crypto.subtle.digest("SHA-256", bytes),
     ),
   ).join("-");
+const hash = async (b) => hashBytes(await b.arrayBuffer());
 const blockSize = 1024 * 1024;
 function bind(p, x, d) {
   p.dc = d;
@@ -43,7 +44,8 @@ function bind(p, x, d) {
       );
     render();
   };
-  d.onmessage = async ({ data }) => {
+  const handleMessage = async ({ data }) => {
+    if (d.readyState !== "open") return;
     try {
       if (peers.get(x) !== p || reconnecting || ws.readyState !== 1) return;
       if (typeof data !== "string") {
@@ -66,7 +68,7 @@ function bind(p, x, d) {
       if (m.compact) {
         const raw = decode64(m.compact.data);
         if (
-          raw.length > 10500 ||
+          raw.length > (p.pipeline ? 262144 : 10500) ||
           (await hash(new Blob([raw]))) !== m.compact.digest
         )
           throw Error();
@@ -123,6 +125,7 @@ function bind(p, x, d) {
       }
       if (m.discussion) return discussion(x, m);
       if (m.ack) {
+        p.blockAcks?.get(m.ack)?.(true);
         if (m.ack === p.token) p.resolve();
         return;
       }
@@ -171,70 +174,92 @@ function bind(p, x, d) {
       say("Transfer interrupted. Rejoin and retry.");
     }
   };
+  let incoming = Promise.resolve();
+  d.onmessage = (event) => {
+    const next = incoming.then(() => handleMessage(event));
+    incoming = next.catch(() => {});
+    return next;
+  };
 }
 async function transfer(p, b, v, layout, progress = null) {
-  const d = p.dc,
-    stream = p.live;
+  const d = p.dc, stream = p.live;
   function check() {
-    if (
-      reconnecting ||
-      ws.readyState !== 1 ||
-      !state ||
+    if (reconnecting || ws?.readyState !== 1 || !state ||
       (state.end && Date.now() >= state.end) ||
-      (layout.live
-        ? !stream || stream !== p.live || ![...peers.values()].includes(p)
-        : v !== version) ||
-      d.readyState !== "open"
-    )
-      throw Error();
+      (layout.live ? !stream || stream !== p.live || ![...peers.values()].includes(p) : v !== version) ||
+      d.readyState !== "open") throw Error("Transfer closed");
   }
-  check();
-  d.send(
-    JSON.stringify({
-      layout,
-      name: b.name,
-      type: b.type,
-      size: b.size,
-      text: !(b instanceof File),
-    }),
-  );
-  for (let offset = 0; offset < b.size || offset === 0; offset += blockSize) {
-    const block = b.slice(offset, offset + blockSize),
-      digest = await hash(block);
-    for (let off = 0; off < block.size; off += 16384) {
-      while (d.bufferedAmount > 262144) {
-        check();
-        await new Promise((r) => setTimeout(r, 15));
-      }
-      const chunk = await block.slice(off, off + 16384).arrayBuffer();
-      check();
-      d.send(chunk);
-    }
-    check();
-    await new Promise((resolve, reject) => {
-      const token = crypto.randomUUID(),
-        timer = setTimeout(reject, p.relay ? 120000 : 30000);
-      Object.assign(p, {
-        token,
-        resolve: () => {
-          clearTimeout(timer);
-          resolve();
-        },
-        reject: () => {
-          clearTimeout(timer);
-          reject();
-        },
-      });
-      d.send(JSON.stringify({ done: true, token, hash: digest }));
+  const negotiated = p.pc?.sctp?.maxMessageSize;
+  const chunkSize = p.relay ? 524288
+    : negotiated === 0 || negotiated >= 262144 ? 262144
+    : negotiated >= 65536 ? 65536
+    : negotiated >= 16384 ? Math.min(32768, negotiated) : 16384;
+  const highWater = 8388608;
+  const windowSize = p.pipeline ? (p.relay ? 4 : 16) : 1;
+  const pending = [], acks = new Map();
+  const cancel = () => { for (const finish of [...acks.values()]) finish(false); };
+  p.blockAcks = acks;
+  p.reject = cancel;
+  function acknowledge(token) {
+    return new Promise(resolve => {
+      const finish = ok => {
+        clearTimeout(timer);
+        acks.delete(token);
+        resolve(ok);
+      };
+      const timer = setTimeout(() => finish(false), p.relay ? 120000 : 30000);
+      acks.set(token, finish);
     });
+  }
+  async function completeFirst() {
+    const { ack, end } = pending.shift();
+    if (!await ack) throw Error("Verification timed out");
     check();
-    if (!progress) continue;
-    progress.value = offset + block.size;
-    progress.previousElementSibling.style.setProperty(
-      "--done",
-      (progress.value / progress.max) * 360 + "deg",
-    );
-    progress.title = progress.value + " bytes verified";
+    if (progress) {
+      progress.value = end;
+      progress.previousElementSibling.style.setProperty("--done", (end / progress.max) * 360 + "deg");
+      progress.title = end + " bytes verified";
+    }
+  }
+  try {
+    check();
+    d.send(JSON.stringify({ layout, name: b.name, type: b.type, size: b.size, text: !(b instanceof File) }));
+    for (let offset = 0; offset < b.size || offset === 0; offset += blockSize) {
+      const block = b.slice(offset, offset + blockSize), digest = await hash(block);
+      for (let off = 0; off < block.size; off += chunkSize) {
+        while (d.bufferedAmount > highWater) {
+          check();
+          await new Promise(resolve => {
+            if (!d.addEventListener) return setTimeout(resolve, 8);
+            let timer;
+            const done = () => {
+              clearTimeout(timer);
+              d.removeEventListener("bufferedamountlow", done);
+              d.removeEventListener("close", done);
+              resolve();
+            };
+            d.bufferedAmountLowThreshold = highWater / 2;
+            d.addEventListener("bufferedamountlow", done, { once: true });
+            d.addEventListener("close", done, { once: true });
+            timer = setTimeout(done, 100);
+            if (d.bufferedAmount <= highWater / 2 || d.readyState !== "open") done();
+          });
+        }
+        const chunk = await block.slice(off, off + chunkSize).arrayBuffer();
+        check();
+        d.send(chunk);
+      }
+      check();
+      const token = crypto.randomUUID(), ack = acknowledge(token);
+      pending.push({ ack, end: offset + block.size });
+      d.send(JSON.stringify({ done: true, token, hash: digest }));
+      if (pending.length >= windowSize) await completeFirst();
+    }
+    while (pending.length) await completeFirst();
+  } finally {
+    cancel();
+    if (p.blockAcks === acks) delete p.blockAcks;
+    if (p.reject === cancel) delete p.reject;
   }
 }
 
@@ -289,7 +314,8 @@ async function useRelay(p, x) {
     seen = 0,
     queued = [],
     timer,
-    pumping = false;
+    pumping = false,
+    inFlight = 0;
   const dc = {
     readyState: "open",
     bufferedAmount: 0,
@@ -335,7 +361,7 @@ async function useRelay(p, x) {
   async function pump() {
     timer = null;
     if (
-      pumping ||
+      pumping || inFlight >= 3 ||
       !queued.length ||
       socket !== ws ||
       peers.get(x) !== p ||
@@ -345,7 +371,7 @@ async function useRelay(p, x) {
     pumping = true;
     let len = 0,
       n = 0;
-    while (n < queued.length && len + queued[n].length < 96000)
+    while (n < queued.length && len + queued[n].length <= 530000)
       len += queued[n++].length;
     if (!n) {
       dc.close();
@@ -367,17 +393,16 @@ async function useRelay(p, x) {
       const sealed = new Uint8Array(encrypted.byteLength + 12);
       sealed.set(iv);
       sealed.set(new Uint8Array(encrypted), 12);
-      socket.out.push({
-        to: x,
-        seq,
-        box: encode64(sealed),
-        sent() {
+      const action = { to: x, seq, box: encode64(sealed) };
+      inFlight++;
+      pumping = false;
+      socket.sendBox(action, () => socket === ws && peers.get(x) === p && dc.readyState === "open")
+        .then(() => {
           dc.bufferedAmount -= len;
-          pumping = false;
+          inFlight--;
           pump();
-        },
-      });
-      socket.poll();
+        }, () => dc.close());
+      pump();
     } catch {
       dc.close();
     }
@@ -393,7 +418,7 @@ function requestFallback(p, x) {
 
 async function sendCompact(p, b, layout) {
   const d = p.dc;
-  const [digest, raw] = await Promise.all([hash(b), b.arrayBuffer()]);
+  const raw = await b.arrayBuffer(), digest = await hashBytes(raw);
   if (
     p.dc !== d ||
     d.readyState !== "open" ||

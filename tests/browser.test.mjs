@@ -5,6 +5,38 @@ import { readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { start } from "./server.mjs";
 
+test("Pipelined relay preserves large and medium originals in both directions", { timeout: 90000 }, async (t) => {
+  const { a, p } = await pair(await setup(t, true));
+  const size = 3 * 1024 * 1024 + 137;
+  for (const [q, label] of [[a, "host"], [p, "guest"]]) {
+    assert.ok(await q.evaluate(() => [...peers.values()].every(peer => peer.pipeline)));
+    await q.evaluate(({size, label}) => {
+      const bytes = new Uint8Array(size);
+      for (let i = 0; i < bytes.length; i++) bytes[i] = i % 251;
+      const files = [new File([bytes], label + "-large.bin")];
+      for (let i = 0; i < 4; i++)
+        files.push(new File([new Uint8Array(65536).fill(i + 1)], label + "-" + i + ".bin"));
+      add(files);
+    }, {size, label});
+  }
+  for (const [q, label] of [[a, "guest"], [p, "host"]]) {
+    await q.waitForFunction(label => items.filter(i => i.name.startsWith(label + "-")).length === 5, label, {timeout: 60000});
+    assert.ok(await q.evaluate(async ({size, label}) => {
+      for (const i of items.filter(i => i.name.startsWith(label + "-"))) {
+        const bytes = new Uint8Array(await i.file.arrayBuffer());
+        if (i.name.endsWith("-large.bin")) {
+          if (bytes.length !== size || !bytes.every((v, n) => v === n % 251)) return false;
+        } else {
+          const value = Number(i.name.split("-")[1].split(".")[0]) + 1;
+          if (bytes.length !== 65536 || !bytes.every(v => v === value)) return false;
+        }
+      }
+      return true;
+    }, {size, label}));
+  }
+});
+
+
 test("workspace survives refresh and closing the tab with original files", { timeout: 90000 }, async (t) => {
   const page = await setup(t);
   const q = await page();

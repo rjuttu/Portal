@@ -20,19 +20,46 @@ class PortalChannel {
     this.out.push(JSON.parse(text));
     this.poll();
   }
+  // Relay frames independently of the control poll. Sequence numbers preserve
+  // ordering even when HTTP responses arrive out of order.
+  async sendBox(action, isOpen) {
+    let attempt = 0;
+    while (this.readyState === 1 && isOpen()) {
+      try {
+        const response = await fetch("/signal", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ secret: this.secret, id: this.id, action, relayOnly: true }),
+          signal: AbortSignal.timeout(12000),
+        });
+        if (response.ok) {
+          const data = await response.json();
+          if (data.accepted && !data.backpressure) return;
+          if (data.error && data.error !== "Space busy. Retry shortly.")
+            throw Error(data.error);
+        }
+      } catch (error) {
+        if (error.message === "Space closed or disconnected.") throw error;
+      }
+      const delay = Math.min(500, 20 * 2 ** Math.min(attempt++, 5));
+      await new Promise(resolve => setTimeout(resolve, delay + Math.random() * 15));
+    }
+    throw Error("Relay closed");
+  }
   close() {
     this.readyState = 3;
     clearTimeout(this.timer);
   }
   nextDelay() {
     if (this.failures) return Math.min(2000, this.failures * 400);
-    if (this.blocked) return 95;
+    if (this.blocked) return 15;
     if (this.out.length || this.fast) return 0;
     const now = Date.now();
     if (now < this.handshakeUntil) return 45;
-    if (now < this.until) return 95;
+    if (now < this.relayBusyUntil) return 10;
+    if (now < this.until) return 65;
     if (now < this.waitUntil) return 200;
-    return this.relayActive && !document.hidden ? 380 : 1200;
+    return this.relayActive && !document.hidden ? 180 : 1200;
   }
   async poll() {
     if (this.active || this.readyState !== 1) return;
@@ -88,6 +115,8 @@ class PortalChannel {
       }
       this.members = data.state.users?.join();
       if (data.message || action?.box) this.until = Date.now() + 3500;
+      if (data.message?.box || action?.box)
+        this.relayBusyUntil = Date.now() + 600;
       this.fast = data.more;
       this.id = data.id;
       const state = JSON.stringify(data.state);

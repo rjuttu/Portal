@@ -127,7 +127,7 @@ function connect(m) {
   ));
   socket.onopen = () => {
     if (ws === socket)
-      post({ ...m, alias, auto: true, compact: true, previews: true });
+      post({ ...m, alias, auto: true, compact: true, previews: true, pipeline: true });
   };
   socket.onclose = () => {
     if (ws !== socket) return;
@@ -220,6 +220,7 @@ function connect(m) {
             since: serial,
             previews: m.previews?.includes(x),
             compact: m.compact?.includes(x),
+            pipeline: m.pipeline?.includes(x),
             inflight: new Set(),
             receipts: new Map(),
             incoming: new Map(),
@@ -911,13 +912,16 @@ async function syncPeer(x, p) {
     const prior = live.get(i.id);
     if (unchanged(prior?.sig, i)) continue;
     const sig = itemState(i);
+    const compactLimit = p.pipeline
+      ? p.relay ? 262144 : p.pc?.sctp?.maxMessageSize >= 65536 ? 32768 : 10500
+      : 10500;
     const compact =
       p.compact &&
-      (i.file ? i.file.size : i.text.length * 3) <= 10500 &&
+      (i.file ? i.file.size : i.text.length * 3) <= compactLimit &&
       !(prior && i.file);
     if (
       compact
-        ? p.inflight.size >= 24 || p.dc.bufferedAmount > 220000
+        ? p.inflight.size >= 24 || p.dc.bufferedAmount > (p.pipeline ? 4194304 : 220000)
         : p.sending
     )
       continue;
