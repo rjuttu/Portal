@@ -563,12 +563,19 @@ dialog.menu .iconMenu button {
   box-shadow: var(--shadow);
 }
 .scene .folder {
+  --folder-fill: #e3e5e9;
+  --folder-edge: #c5c8d0;
   left: 8px;
   width: 283px;
-  background: var(--soft);
+  background: var(--folder-fill);
+  border-color: var(--folder-edge);
   border-radius: 6px 22px 22px;
 }
-.folder:before {
+.dark .scene .folder {
+  --folder-fill: #353841;
+  --folder-edge: #515662;
+}
+.scene .folder:before {
   content: "";
   position: absolute;
   top: -17px;
@@ -576,7 +583,7 @@ dialog.menu .iconMenu button {
   width: 106px;
   height: 18px;
   border-radius: 13px 20px 0 0;
-  background: var(--soft);
+  background: var(--folder-fill);
 }
 .scene .solo {
   left: 29px;
