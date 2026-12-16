@@ -3,7 +3,7 @@
   <h1>Portal</h1>
   <p><strong>One Board for the devices in front of you.</strong></p>
   <p>Drop a file on your laptop. Open it on your phone. Sketch the next idea together.</p>
-  <p><a href="https://portal-taro-board.burlyhumor16.chatgpt.site">Try Portal</a> · <a href="https://portal-taro-board.burlyhumor16.chatgpt.site/board">Open a Board</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="docs/architecture.md">Architecture</a></p>
+  <p><a href="https://portal-space.burlyhumor16.chatgpt.site">Try Portal</a> · <a href="https://portal-space.burlyhumor16.chatgpt.site/board">Open a Board</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="docs/architecture.md">Architecture</a></p>
 </div>
 
 [![Checks](https://github.com/rjuttu/Portal/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/rjuttu/Portal/actions/workflows/checks.yml)
@@ -14,7 +14,7 @@ Portal replaces the email-to-yourself routine with a temporary workspace. Open i
 
 ## Try a handoff
 
-1. On your laptop, [open a Board](https://portal-taro-board.burlyhumor16.chatgpt.site/board) and drop in a sample file.
+1. On your laptop, [open a Board](https://portal-space.burlyhumor16.chatgpt.site/board) and drop in a sample file.
 2. Choose **Invite**. On your phone, choose **Join → Scan QR code** or enter the six-digit code.
 3. Compare the phrase on both screens. Choose **Admit** on the host. The existing Board and new work sync automatically.
 4. Open the file on the phone, draw a line or add a note. Use **Save** for an editable local Board or **Export** for a ZIP.
