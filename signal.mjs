@@ -118,7 +118,7 @@ export async function signal(request, DB) {
         if (!s.code || s.pending || s.users.length >= 3)
           return fail("Invitation unavailable or busy.");
         user = member();
-        user.words = "Taro " + pin();
+        user.words = "Portal " + pin();
         s.pending = user;
         changed = true;
       } else {

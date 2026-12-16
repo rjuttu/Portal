@@ -38,6 +38,7 @@ test("Admission, host-only permissions, PIN reuse and removal", async (t) => {
   assert.match(state.code, /^\d{6}$/);
   const pending = await guest({ join: state.code, alias: "Ion" });
   assert.deepEqual(Object.keys(pending.state), ["words"]);
+  assert.match(pending.state.words, /^Portal \d{6}$/);
   assert.equal((await host()).state.users.length, 1);
   const admitted = await host({ approve: pending.state.words });
   const [owner, id] = admitted.state.users;
