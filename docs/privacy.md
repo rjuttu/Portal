@@ -16,7 +16,7 @@ Portal is a web preview for people who trust each other. Use sample content whil
 | Browser tab | Items, drawing previews and undo history | In memory while the page is open |
 | Browser storage | Current Board, original files, drawings, appearance, alias and cached application assets | Until replaced, cleared or evicted by the browser |
 | Coordinator | Space membership, keys for negotiation, invitation state, connection signals and rate-limit data | Temporary records with expiration and cleanup on subsequent activity |
-| Fallback queue | Encrypted delivery packets | Removed after acknowledgment or when the associated records are cleaned up |
+| Fallback queue | Encrypted delivery packets and sequence metadata | Packets are removed after acknowledgment or expire after two minutes and are cleaned up on subsequent activity. Sequence metadata can remain for up to one day. |
 | Your device | Downloads, ZIP archives and local Board files | Until you delete them |
 
 Camera frames are decoded locally. The coordinator exchanges public keys. It sees connection metadata and participates in key distribution. The fallback is encrypted in the browser and has not received an independent security audit. No claim is made about the hosting provider’s infrastructure log retention.

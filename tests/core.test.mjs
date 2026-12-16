@@ -4,17 +4,39 @@ import { start } from "./server.mjs";
 function client(origin) {
   const secret = crypto.randomUUID();
   let id;
-  return async (action = {}, from = origin, ack = undefined) => {
+  return async (action = {}, from = origin, ack = undefined, fastRelay = false) => {
     const response = await fetch(origin + "/signal", {
       method: "POST",
       headers: { "content-type": "application/json", origin: from },
-      body: JSON.stringify({ secret, id, action, ack }),
+      body: JSON.stringify({ secret, id, action, ack, fastRelay }),
     });
     const data = await response.json();
     if (data.id) id = data.id;
     return data;
   };
 }
+
+test("Fast relay isolates recipients, orders frames and deletes acknowledged data", async (t) => {
+  const base = await start(t), host = client(base), guest = client(base);
+  const pub = "A".repeat(88), capabilities = { pub, fastRelay: true };
+  const { state } = await host({ create: true, ...capabilities });
+  const pending = await guest({ join: state.code, ...capabilities });
+  const admitted = await host({ approve: pending.state.words });
+  const [owner, id] = admitted.state.users;
+  const fast = (client, action) => client(action, base, undefined, true);
+  assert.ok((await fast(guest, { pull: true, from: owner, ackSeq: 0 })).error);
+  await host({ to: id, fallback: true });
+  assert.equal((await fast(host, { to: id, seq: 2, box: "second" })).accepted, true);
+  assert.deepEqual((await fast(guest, { pull: true, from: owner, ackSeq: 0 })).frames, []);
+  assert.equal((await fast(host, { to: id, seq: 1, box: "first" })).accepted, true);
+  assert.deepEqual((await fast(guest, { pull: true, from: owner, ackSeq: 0 })).frames,
+    [{ seq: 1, box: "first" }, { seq: 2, box: "second" }]);
+  assert.deepEqual((await fast(guest, { pull: true, from: owner, ackSeq: 2 })).frames, []);
+  assert.equal((await fast(host, { to: id, seq: 1, box: "first" })).accepted, true);
+  assert.deepEqual((await fast(guest, { pull: true, from: owner, ackSeq: 2 })).frames, []);
+  await host({ access: { [id]: "Remove" } });
+  assert.ok((await fast(guest, { pull: true, from: owner, ackSeq: 2 })).error);
+});
 
 test("Relay accepts frames in order and deduplicates retries", async (t) => {
   const base = await start(t), host = client(base), guest = client(base);

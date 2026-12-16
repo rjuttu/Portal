@@ -22,7 +22,7 @@ export async function signal(request, DB) {
     return fail("Invalid origin.");
   const raw = await request.text();
   if (raw.length > 720000) return fail("Invalid request.");
-  const { id, secret, action: m = {}, ack, relayOnly } = JSON.parse(raw);
+  const { id, secret, action: m = {}, ack, relayOnly, fastRelay } = JSON.parse(raw);
   if (!/^[a-f0-9-]{36}$/.test(secret) || typeof secret !== "string")
     return fail("Invalid session.");
   const key = await digest(secret),
@@ -43,6 +43,7 @@ export async function signal(request, DB) {
     previews: m.previews === true,
     compact: m.compact === true,
     pipeline: m.pipeline === true,
+    fastRelay: m.fastRelay === true,
     auto: m.auto === true,
     key,
     id: newId(),
@@ -51,6 +52,60 @@ export async function signal(request, DB) {
     queue: [],
   });
   const stale = "Space closed or disconnected.";
+  // Store sealed data frames separately from the small Space control record.
+  // Every read and write is authorized against current Space membership.
+  if (fastRelay === true) {
+    if (typeof id !== "string" || !/^[a-f0-9-]{36}$/.test(id)) return fail(stale);
+    const row = await run("SELECT value,expires FROM spaces WHERE id=?", id).first();
+    if (!row || row.expires <= now) return fail(stale);
+    const s = JSON.parse(row.value);
+    if (!s.users || (s.end && s.end <= now) || s.users[0].seen + ttl <= now)
+      return fail(stale);
+    const user = s.users.find(p => p.key === key && p.seen + ttl > now);
+    const peer = s.users.find(p => p.id === (m.pull ? m.from : m.to) && p.seen + ttl > now);
+    if (!user || !peer || user === peer || !user.via?.[peer.id] ||
+      !user.fastRelay || !peer.fastRelay) return fail(stale);
+    const sender = m.pull ? peer.id : user.id;
+    const recipient = m.pull ? user.id : peer.id;
+    const prefix = "relay:" + id + ":" + sender + ":" + recipient + ":";
+    const ackId = prefix + "ack";
+    const saved = await run("SELECT value FROM spaces WHERE id=?", ackId).first();
+    let received = saved ? Number(saved.value) : 0;
+    if (m.pull === true) {
+      if (!Number.isSafeInteger(m.ackSeq) || m.ackSeq < 0 || m.ackSeq > received + 8)
+        return fail("Invalid relay acknowledgment.");
+      if (m.ackSeq > received) {
+        const ids = Array.from({length: m.ackSeq - received}, (_, i) => prefix + (received + i + 1));
+        await DB.batch([
+          run("INSERT INTO spaces(id,pin,value,expires,rev) VALUES(?,NULL,?,?,0) ON CONFLICT(id) DO UPDATE SET value=excluded.value,expires=excluded.expires",
+            ackId, String(m.ackSeq), now + 86400000),
+          run("DELETE FROM spaces WHERE id IN (" + ids.map(() => "?").join(",") + ")", ...ids),
+        ]);
+        received = m.ackSeq;
+      }
+      const ids = Array.from({length: 2}, (_, i) => prefix + (received + i + 1));
+      const rows = await run(
+        "SELECT json_group_array(json(value)) AS frames FROM spaces WHERE id IN (?,?) AND expires>?",
+        ...ids, now,
+      ).first();
+      const bySequence = new Map(JSON.parse(rows.frames).map(frame => [frame.seq, frame]));
+      const frames = [];
+      for (let i = 1; i <= 2; i++) {
+        const frame = bySequence.get(received + i);
+        if (!frame) break;
+        frames.push(frame);
+      }
+      return { frames };
+    }
+    if (!Number.isSafeInteger(m.seq) || m.seq < 1 || m.seq > 1000000000 ||
+      typeof m.box !== "string" || m.box.length > 710000)
+      return fail("Invalid relay frame.");
+    if (m.seq <= received) return { accepted: true };
+    if (m.seq > received + 8) return { backpressure: true };
+    await run("INSERT OR IGNORE INTO spaces(id,pin,value,expires,rev) VALUES(?,NULL,?,?,0)",
+      prefix + m.seq, JSON.stringify({seq: m.seq, box: m.box}), now + 120000).run();
+    return { accepted: true };
+  }
   if (!id) {
     if (!m.create && !/^\d{6}$/.test(m.join))
       return fail("Use a six-digit invitation.");
@@ -142,7 +197,10 @@ export async function signal(request, DB) {
         }
         if (m.leave) {
           if (host) {
-            await run("DELETE FROM spaces WHERE id=?", id).run();
+            await DB.batch([
+              run("DELETE FROM spaces WHERE id=?", id),
+              run("DELETE FROM spaces WHERE id LIKE ?", "relay:" + id + ":%"),
+            ]);
             return fail("Space ended.");
           }
           if (user === s.pending) lock();
@@ -304,6 +362,7 @@ export async function signal(request, DB) {
             previews: s.users.filter((p) => p.previews).map((p) => p.id),
             compact: s.users.filter((p) => p.compact).map((p) => p.id),
             pipeline: s.users.filter((p) => p.pipeline).map((p) => p.id),
+            fastRelay: s.users.filter((p) => p.fastRelay).map((p) => p.id),
             auto: s.users.filter((p) => p.auto).map((p) => p.id),
             roles: Object.fromEntries(s.users.map((p) => [p.id, p.role])),
             id: user.id,

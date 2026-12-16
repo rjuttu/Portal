@@ -22,14 +22,14 @@ class PortalChannel {
   }
   // Relay frames independently of the control poll. Sequence numbers preserve
   // ordering even when HTTP responses arrive out of order.
-  async sendBox(action, isOpen) {
+  async sendBox(action, isOpen, fastRelay = false) {
     let attempt = 0;
     while (this.readyState === 1 && isOpen()) {
       try {
         const response = await fetch("/signal", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ secret: this.secret, id: this.id, action, relayOnly: true }),
+          body: JSON.stringify({ secret: this.secret, id: this.id, action, relayOnly: true, fastRelay }),
           signal: AbortSignal.timeout(12000),
         });
         if (response.ok) {
@@ -45,6 +45,19 @@ class PortalChannel {
       await new Promise(resolve => setTimeout(resolve, delay + Math.random() * 15));
     }
     throw Error("Relay closed");
+  }
+  async pullBoxes(from, ackSeq) {
+    const response = await fetch("/signal", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ secret: this.secret, id: this.id, fastRelay: true,
+        action: { pull: true, from, ackSeq } }),
+      signal: AbortSignal.timeout(12000),
+    });
+    if (!response.ok) throw Error("Relay unavailable");
+    const data = await response.json();
+    if (data.error) throw Error(data.error);
+    return data.frames;
   }
   close() {
     this.readyState = 3;

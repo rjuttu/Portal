@@ -396,7 +396,7 @@ async function useRelay(p, x) {
       const action = { to: x, seq, box: encode64(sealed) };
       inFlight++;
       pumping = false;
-      socket.sendBox(action, () => socket === ws && peers.get(x) === p && dc.readyState === "open")
+      socket.sendBox(action, () => socket === ws && peers.get(x) === p && dc.readyState === "open", p.fastRelay)
         .then(() => {
           dc.bufferedAmount -= len;
           inFlight--;
@@ -408,6 +408,25 @@ async function useRelay(p, x) {
     }
   }
   bind(p, x, dc);
+  if (p.fastRelay && socket.pullBoxes) {
+    (async () => {
+      let acknowledged = 0, idle = 0;
+      while (socket === ws && peers.get(x) === p && dc.readyState === "open") {
+        try {
+          const frames = await socket.pullBoxes(x, acknowledged);
+          for (const frame of frames) {
+            if (dc.readyState !== "open") return;
+            await dc.accept({ ...frame, from: x });
+            acknowledged = frame.seq;
+          }
+          idle = frames.length ? 0 : Math.min(idle + 1, 3);
+          if (idle) await new Promise(r => setTimeout(r, idle * 150));
+        } catch {
+          await new Promise(r => setTimeout(r, 500));
+        }
+      }
+    })();
+  }
   render();
   syncBoards();
 }

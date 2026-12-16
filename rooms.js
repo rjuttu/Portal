@@ -127,7 +127,7 @@ function connect(m) {
   ));
   socket.onopen = () => {
     if (ws === socket)
-      post({ ...m, alias, auto: true, compact: true, previews: true, pipeline: true });
+      post({ ...m, alias, auto: true, compact: true, previews: true, pipeline: true, fastRelay: true });
   };
   socket.onclose = () => {
     if (ws !== socket) return;
@@ -221,6 +221,7 @@ function connect(m) {
             previews: m.previews?.includes(x),
             compact: m.compact?.includes(x),
             pipeline: m.pipeline?.includes(x),
+            fastRelay: m.fastRelay?.includes(x),
             inflight: new Set(),
             receipts: new Map(),
             incoming: new Map(),
