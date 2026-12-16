@@ -2578,3 +2578,5 @@ dialog.settings {
 #panel .swatches .dots[data-paper="Dark"] {background-image:none;background-color:#3b2b56}
 #board .bottom #pattern[data-paper="Dark"]:before {background-image:none;background-color:#3b2b56}
 #surface[data-paper="Dark"] {background-color:#3b2b56;color:#f4efff}
+#surface[data-paper="Dark"] .card {color:var(--ink)}
+#surface[data-paper="Dark"] #hint {color:#e4d9f4}
