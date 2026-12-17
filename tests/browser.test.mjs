@@ -5,6 +5,32 @@ import { readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { start } from "./server.mjs";
 
+test("Note reuse, link confirmation and Join profile return", async t => {
+  const q = await (await setup(t))({viewport:{width:390,height:844}});
+  const shot = async name => {
+    if (!process.env.PORTAL_SHOTS) return;
+    await q.waitForTimeout(350);
+    await q.locator("dialog").screenshot({path:process.env.PORTAL_SHOTS+"/"+name+".png"});
+  };
+  assert.deepEqual(await q.evaluate(()=>{
+    add(["first"]); remove(); add(["again","second","https://example.org/read"]);
+    return items.map(i=>i.name);
+  }),["Note 1","Note 2","Link"]);
+  assert.equal(await q.locator(".card header b").count(),0);
+  q.once("dialog", d=>d.dismiss());
+  await q.locator(".webCard").click();
+  await q.evaluate(()=>joinRoom("123456"));
+  await shot("joining");
+  await q.locator(".profileLink").click();
+  await shot("choosing");
+  await q.getByRole("button",{name:"Green",exact:true}).click();
+  await q.getByText("Save profile",{exact:true}).click();
+  assert.equal(await q.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--accent").trim()),"#08775e");
+  assert.equal(await q.getByLabel("Space code or link").inputValue(),"123456");
+  await q.evaluate(()=>timeOptions());
+  await shot("timing");
+});
+
 test("Tile actions, private send and triangle material", {timeout:120000}, async t => {
   const page = await setup(t, true);
   const {a,p,click,wait,close} = await pair(page);

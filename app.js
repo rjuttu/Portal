@@ -293,10 +293,28 @@ const bytes = (n) =>
       : n + " B";
 const blob = (i) =>
   i.file || new Blob([i.text], { type: "text/plain;charset=utf-8" });
-const safeLink = (t) => /^https?:\/\/[^\s]+$/i.test(t);
+function safeLink(t) {
+  if (!/^https?:\/\/[^\s]+$/i.test(t)) return false;
+  try { return !new URL(t).username && !new URL(t).password; } catch { return false; }
+}
+function visitLink(text) {
+  const url = new URL(text);
+  if (confirm("Open " + url.hostname + " in a new tab?\n\n" + url.href))
+    window.open(url.href, "_blank", "noopener,noreferrer");
+}
 const media = new Map();
 function preview(n, i, large = false) {
   if (!i.file) {
+    if (safeLink(i.text)) {
+      const url = new URL(i.text);
+      const card = btn("", () => visitLink(i.text), false, n);
+      card.className = "webCard";
+      card.title = url.href;
+      card.innerHTML = glyph("Link");
+      el(card, "strong", url.hostname);
+      el(card, "span", large ? url.href : url.pathname + url.search + url.hash);
+      return;
+    }
     el(n, "p", large ? i.text : i.text.slice(0, 500));
     return;
   }
@@ -360,7 +378,7 @@ function preview(n, i, large = false) {
     m.src = media.get(i.file);
     m.draggable = false;
     m.controls = large;
-  } else el(n, "p", i.file.name + " · " + bytes(i.file.size));
+  } else el(n, "p", (i.file.type || "File") + " · " + bytes(i.file.size));
 }
 function caption(i) {
   const shared = i.from
@@ -416,7 +434,7 @@ function paint(preserveEditor = false) {
     if (!listing) position(n, i);
     if (i.ink && !listing) n.classList.add("ink");
     const top = el(n, "header");
-    el(top, "b", i.name);
+    if (listing) el(top, "b", i.name);
     if (i.file)
       btn("Download", () => download(i), false, top).title =
         "Download original";
@@ -448,7 +466,7 @@ function paint(preserveEditor = false) {
     n.ondblclick = (e) => {
       if (e.target.closest("button,textarea")) return;
       select([i]);
-      i.file ? openItem(i) : edit(i);
+      i.file || !canModifyBoard() ? openItem(i) : edit(i);
     };
     n.onfocus = () => {
       if (!listing) {
@@ -496,7 +514,14 @@ function toggle(i, add) {
   else sel.add(i.id);
   controls();
 }
-function make(value, x, y) {
+function nextNoteName(used) {
+  let number = 1;
+  while (used.has("Note " + number)) number++;
+  const name = "Note " + number;
+  used.add(name);
+  return name;
+}
+function make(value, x, y, used) {
   const file = value instanceof File ? value : null,
     text = file ? "" : value;
   return {
@@ -507,7 +532,7 @@ function make(value, x, y) {
     h: 192,
     file,
     text,
-    name: file ? file.name : safeLink(text) ? "Link" : "Note " + serial,
+    name: file ? file.name : safeLink(text) ? "Link" : nextNoteName(used || new Set(items.map(t => t.name))),
     time: new Date().toLocaleTimeString([], {
       hour: "2-digit",
       minute: "2-digit",
@@ -524,8 +549,9 @@ function add(values, at, write = false) {
   commit();
   const [x, y] = point(at || last || center()),
     cols = Math.max(1, Math.floor((innerWidth - 32) / (265 * z)));
+  const used = new Set(items.map(t => t.name));
   const group = values.map((v, k) =>
-    make(v, x - 122 + (k % cols) * 265, y - 96 + Math.floor(k / cols) * 212),
+    make(v, x - 122 + (k % cols) * 265, y - 96 + Math.floor(k / cols) * 212, used),
   );
   if (!at)
     while (
@@ -663,20 +689,6 @@ function duplicateTiles(group) {
   items.push(...copies);
   panel.close(); paint(); select(copies); syncBoards();
 }
-function positionTile(i) {
-  if (!requireBoardEdit()) return;
-  sheet("Position & size");
-  const inputs = ["x", "y", "w", "h"].map((key, k) => {
-    el(bodyPanel, "small", ["Left", "Top", "Width", "Height"][k]);
-    const n = field(key, Math.round(i[key])); n.type = "number"; return n;
-  });
-  btn("Apply", () => {
-    commit();
-    [i.x, i.y, i.w, i.h] = inputs.map((n,k) =>
-      crop(+n.value, k < 2 ? -1e6 : k === 2 ? 190 : 150, 1e6));
-    panel.close(); paint(); syncBoards();
-  }, true);
-}
 function copyTileFile(i) {
   copiedFile = i.file;
   panel.close();
@@ -727,10 +739,7 @@ function openItem(i) {
   const out = sheet(i.name);
   preview(out, i, true);
   if (i.delivered?.length) el(out, "p", "Receipt confirmed · " + i.delivered.join(", "));
-  if (!i.file && safeLink(i.text)) {
-    const a = el(out, "a", "Open link ↗");
-    a.href = i.text; a.target = "_blank"; a.rel = "noopener noreferrer";
-  }
+
   if (canModifyBoard()) {
     const manage = el(out, "div"); manage.className = "tileViewerManage";
     btn("Rename", () => renameTile(i), false, manage);
@@ -765,8 +774,7 @@ function actions(anchor) {
     const organize = section("Organize");
     if (group.length === 1) addAction(organize, "Rename", () => renameTile(i));
     addAction(organize, "Assign", () => assignTiles(group));
-    if (group.length === 1) addAction(organize, "Position & size", () => positionTile(i));
-    else addAction(organize, "Tidy selection", tidy);
+    if (group.length > 1) addAction(organize, "Tidy selection", tidy);
   }
   const share = section("Copy and export");
   if (group.length === 1) {

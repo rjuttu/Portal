@@ -101,7 +101,7 @@
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: #6735c5;
+  background: var(--deep,#6735c5);
   color: white;
   font-size: 13px;
   font-weight: 700;
@@ -1186,7 +1186,7 @@ dialog.choice {
   transition: translate 0.2s;
 }
 .choice #bodyPanel button:first-child {
-  background: #6332c8;
+  background: var(--deep,#6332c8);
   color: white;
 }
 .choice #bodyPanel button:hover {
@@ -1326,7 +1326,7 @@ dialog.bloom.menu #bodyPanel button {
 .bloom .row button {
   left: 0;
   bottom: 0;
-  background: #6735c5;
+  background: var(--deep,#6735c5);
   color: white;
   width: 56px;
   height: 56px;
@@ -2306,7 +2306,7 @@ dialog.settings {
 }
 #panel .timeEntry [aria-pressed="true"] {
   color: white;
-  background: #6735c5;
+  background: var(--deep,#6735c5);
 }
 #panel .timeEntry :disabled {
   opacity: 0.45;
@@ -2699,3 +2699,42 @@ body.readOnlySpace #pad {pointer-events:none}
   transform:translate(-50%,-50%);background:currentColor;pointer-events:none;
   mask:var(--triangle-mesh) center / 9px 15.588px repeat;
 }
+
+:root.personal {
+  --accent:var(--deep); --soft:color-mix(in srgb,var(--profile) 14%,white);
+  --bg:color-mix(in srgb,var(--profile) 4%,white); --line:color-mix(in srgb,var(--deep) 16%,white);
+  --dot:color-mix(in srgb,var(--deep) 30%,white); --ink:#191b20; --muted:#565961;
+}
+:root.personal.dark {
+  --accent:color-mix(in srgb,var(--profile) 42%,white); --soft:color-mix(in srgb,var(--profile) 18%,#17181c);
+  --panel:color-mix(in srgb,var(--profile) 6%,#191a20); --bg:#131419;
+  --line:#393c43; --dot:#464951; --ink:#fafafa; --muted:#c2c5cc;
+}
+.personal #rim stop:nth-child(1){stop-color:color-mix(in srgb,var(--profile) 28%,white)}
+.personal #rim stop:nth-child(2){stop-color:color-mix(in srgb,var(--profile) 70%,white)}
+.personal #rim stop:nth-child(3){stop-color:var(--deep)}
+.personal #rim stop:nth-child(4){stop-color:color-mix(in srgb,var(--deep) 65%,black)}
+#world .card header {justify-content:flex-end}
+#world .card .webCard,#panel .webCard {display:grid;gap:6px;text-align:left;max-width:100%;width:100%;padding:10px;border:none;background:var(--soft);color:var(--ink);overflow-wrap:anywhere}
+.webCard svg {width:20px;height:20px;color:var(--accent)}
+.webCard span {font-size:13px;color:var(--muted);white-space:normal}
+#panel .profileLink {display:flex;align-items:center;width:100%;gap:10px;padding:10px 12px;margin:0 0 12px;background:var(--soft);color:var(--ink);border:none}
+#panel .profileLink strong {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.profileLink .personAvatar {flex:none}
+.profileLink .personAvatar i {display:none}
+.peoplePanel .personRow .roleTag {margin-left:0;background:var(--soft);flex:none;padding:3px 6px}
+#panel .peoplePanel .personRow {gap:6px}
+.personal .primary,.personal #plus {background:var(--deep);box-shadow:0 5px 16px color-mix(in srgb,var(--deep) 18%,transparent)}
+.personal .personAvatar {border:1px solid #8886}
+.roleTag {margin-left:auto;font-size:12px;font-weight:600;padding:4px 9px;border-radius:20px;background:var(--panel);color:var(--accent)}
+#panel .joinPanel {display:grid;gap:10px}
+#panel .joinPanel > * {width:100%;min-width:0;margin:0}
+#panel .joinPanel small {color:var(--muted);font-size:14px}
+#panel .profilePanel .personSwatches {grid-template-columns:repeat(10,minmax(0,1fr));gap:8px 2px}
+#panel .profilePanel .personSwatches button {width:min(28px,85%);height:auto;aspect-ratio:1;min-height:0;min-width:0;border-color:#80808066}
+#panel .timeEntry {max-width:316px;flex-wrap:wrap;justify-content:center}
+#panel .timeEntry input {flex:1 1 62%;max-width:218px}
+#panel .timeEntry [aria-label="Indefinite"] {width:auto;padding:0 14px;font:600 14px system-ui}
+#panel .timeEntry [aria-label="Indefinite"]::first-letter {font-size:19px}
+#panel .personStatus[data-status="Idle"]::before,.personAvatar[data-status="Idle"] i {background:#db9715}
+#panel .personStatus[data-status="Disconnected"]::before,.personAvatar[data-status="Disconnected"] i {background:#cf4356}

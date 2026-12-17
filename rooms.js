@@ -24,14 +24,27 @@ function heroName() {
   );
 }
 let alias = heroName();
-const personPalette = ["#7545d3","#c45c13","#08775e","#2765c4","#b52c68","#657321","#087e91","#9850a4","#5c4ac7","#8b39d1","#aa398f","#d04762","#b74330","#b35b20","#946218","#76651a","#4c792d","#23834e","#087867","#087f83","#08719e","#2861a8","#4053b9","#6549a5","#774994","#874d78","#93534e","#735d42","#50687c","#426f69","#5b6585","#535366"];
-const personColorNames = ["Violet","Tangerine","Emerald","Blue","Berry","Olive","Teal","Orchid","Iris","Grape","Magenta","Rose","Coral","Amber","Ochre","Mustard","Leaf","Jade","Pine","Lagoon","Ocean","Azure","Indigo","Amethyst","Plum","Mulberry","Clay","Walnut","Slate","Eucalyptus","Periwinkle","Graphite"];
+const personPalette = ["#111111","#47505e","#804729","#ba490c","#bd2532","#b32670","#7545d3","#2765c4","#007782","#08775e",
+  "#ffffff","#cbd0d7","#d2a181","#ffac55","#ff8386","#ffa5d2","#c3a1ff","#8cbaff","#66dce3","#7edca1"];
+const personColorNames = ["Black","Dark gray","Brown","Orange","Red","Pink","Purple","Blue","Aqua","Green",
+  "White","Light gray","Sand","Apricot","Coral","Blush","Lavender","Sky","Ice","Mint"];
+function applyProfileColor(color) {
+  if (!/^#[0-9a-f]{6}$/i.test(color)) return;
+  const root = document.documentElement;
+  root.style.setProperty("--profile", color);
+  root.style.setProperty("--deep", personPalette[personPalette.indexOf(color) % 10] || "#474952");
+  root.classList.add("personal");
+}
+function accessLabel(role) {
+  return ({ Edit:"Editor", Comment:"Commenter", View:"Viewer" })[role] || "Editor";
+}
 let chosenPresenceColor = "";
 try {
   alias = localStorage.getItem("portal-alias") || alias;
   const color = localStorage.getItem("portal-person-color") || "";
   if (/^#[0-9a-f]{6}$/i.test(color)) chosenPresenceColor = color;
 } catch {}
+applyProfileColor(chosenPresenceColor);
 const presenceDock = el(board, "button");
 presenceDock.id = "presenceDock";
 presenceDock.hidden = true;
@@ -75,7 +88,7 @@ function renderPresence() {
   const users = state?.users || [];
   presenceDock.hidden = !users.length;
   const statuses = users.map(personStatus);
-  const signature = JSON.stringify([users, state?.names, state?.colors, statuses]);
+  const signature = JSON.stringify([users, state?.names, state?.colors, state?.roles, statuses]);
   if (signature === presenceSignature) return;
   presenceSignature = signature;
   presenceDock.replaceChildren();
@@ -92,6 +105,8 @@ function renderPresence() {
       const avatar = row.querySelector(".personAvatar");
       if (avatar) avatar.replaceWith(personAvatar(id, personColor(id), personStatus(id)));
       const name = row.querySelector(".personName");
+        const tag = row.querySelector(".roleTag");
+        if (tag) tag.textContent = id === users[0] ? "Host" : accessLabel(state.roles?.[id]);
       if (name) name.textContent = device(id) + (id === state.id ? " · You" : "");
     }
     if (bodyPanel.querySelectorAll("[data-person]").length !== users.length) presencePanel();
@@ -116,13 +131,15 @@ function presencePanel() {
       edit.setAttribute("aria-label", edit.title);
       edit.innerHTML = glyph("Pencil");
     }
+    name.title = device(id);
+    el(row, "span", state.users[0] === id ? "Host" : accessLabel(state.roles?.[id])).className = "roleTag";
     row.append(statusBadge(id));
   }
 }
 function profilePanel(returnTo = presencePanel) {
   const out = sheet("Your profile");
   out.className = "profilePanel";
-  let color = state?.id ? personColor(state.id) : chosenPresenceColor || personPalette[0];
+  let color = state?.id ? personColor(state.id) : chosenPresenceColor || personPalette[6];
   const preview = el(out, "div"); preview.className = "profilePreview";
   preview.append(personAvatar(state?.id || "you", color, "Active"));
   const name = field("Username", alias);
@@ -144,6 +161,7 @@ function profilePanel(returnTo = presencePanel) {
   btn("Save profile", () => {
     alias = name.value.trim() || alias;
     chosenPresenceColor = color;
+    applyProfileColor(color);
     try {
       localStorage.setItem("portal-alias", alias);
       localStorage.setItem("portal-person-color", color);
@@ -208,11 +226,13 @@ document.addEventListener("visibilitychange", () => {
   updatePresence();
 });
 setInterval(updatePresence, 10000);
-function nameControl() {
-  const button = btn("You · " + alias, () => profilePanel(sharing));
+function nameControl(back = sharing, joining = false) {
+  const button = btn("", () => profilePanel(back));
   button.className = "profileLink";
   button.title = "Edit your profile";
-  button.insertAdjacentHTML("afterbegin", glyph("Pencil"));
+  button.append(personAvatar(state?.id || "you", chosenPresenceColor || (state?.id ? personColor(state.id) : personPalette[6]), "Active"));
+  el(button, "strong", alias);
+  el(button, "span", joining ? "Editor" : state?.resume ? "Host" : accessLabel(state?.roles?.[state?.id])).className = "roleTag";
 }
 const device = (x) =>
   state?.names?.[x] ||
@@ -442,11 +462,12 @@ function connect(m) {
 }
 function joinRoom(value = "") {
   sheet("Join");
-  nameControl();
+  bodyPanel.className = "joinPanel";
+  nameControl(() => joinRoom(a.value), true);
   el(
     bodyPanel,
     "small",
-    "Joining opens the other space’s Board. Your current board will be kept on this device.",
+    "Your current Board stays saved on this device.",
   );
   const a = field("Space code or link", value);
   a.autocomplete = "off";
@@ -667,7 +688,7 @@ function shareInvite(code) {
 function render() {
   updateDoor();
   renderPresence();
-    if (!canModifyBoard() && !document.body.classList.contains("readOnlySpace")) stopPen();
+  if (!canModifyBoard() && !document.body.classList.contains("readOnlySpace")) stopPen();
   document.body.classList.toggle("readOnlySpace", !canModifyBoard());
   document.querySelector(".right .primary").textContent = state
     ? "Invite"

@@ -121,7 +121,7 @@ function icons(n, iconOnly = false) {
 const scene = demo.querySelector(".scene"),
   ring = scene.querySelector(".orbit");
 paths.Create = "M13 3h8v18h-8M3 12h12M9 6v12";
-paths.Copy = "M9 9h12v12H9zM15 6V3H3v12h3";
+paths.Copy = "M9 5H6a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2h-3M9 3h6v4H9zM8 12h8M8 16h6";
 paths.Import = "M4 13v7h16v-7M12 16V3m-5 5 5-5 5 5";
 paths.Person = "M16 8a4 4 0 1 1-8 0 4 4 0 0 1 8 0M4 21a8 7 0 0 1 16 0";
 document
@@ -145,7 +145,7 @@ Object.assign(paths, {
   Write: paths.Pencil,
   Delete: paths.Clear,
   Rename: paths.Text,
-  Duplicate: paths.Copy,
+  Duplicate: "M9 9h12v12H9zM15 6V3H3v12h3",
   Assign: paths.Person,
   Save: "M4 3h13l4 4v14H4zM8 3v6h8V3M8 21v-8h9v8",
   Open: paths.Arrow,
@@ -1305,7 +1305,7 @@ function timeOptions() {
   const more = btn("+", () => shift(1), false, row);
   less.title = "Subtract five minutes";
   more.title = "Add five minutes";
-  const forever = btn("∞", () => toggle(!input.disabled), false, row);
+  const forever = btn("∞  Indefinite", () => toggle(!input.disabled), false, row);
   forever.setAttribute("aria-label", "Indefinite");
   forever.title = "Indefinite";
   function toggle(on) {

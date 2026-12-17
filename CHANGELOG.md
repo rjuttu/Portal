@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+- Reuse available note numbers and simplify Board tiles. List view retains names.
+- Preview link destinations locally and ask before opening an external page.
+- Keep the Join code during profile changes, pair light and dark colors, and apply profile accents immediately.
+- Show participant roles and label the indefinite timer option.
+
 - Restore the animated privacy illustration and keep the long-route line moving.
 - Refresh People and profile controls with a wider color palette, clearer presence and access management.
 - Enforce view and comment access in the workspace and add a browser regression test.

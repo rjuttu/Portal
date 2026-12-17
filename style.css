@@ -93,7 +93,7 @@ a:hover {
 }
 .primary,
 #plus {
-  background: #6735c5;
+  background: var(--deep,#6735c5);
   color: white;
   border-color: transparent;
 }
@@ -413,7 +413,7 @@ dialog {
 }
 #plus {
   left: 18px;
-  background: #6735c5;
+  background: var(--deep,#6735c5);
   border-radius: 50%;
   width: 56px;
   height: 56px;
