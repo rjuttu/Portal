@@ -150,6 +150,7 @@ function commit() {
   future = [];
 }
 function historyStep(from, to) {
+  if (!requireBoardEdit()) return;
   latest.hidden = true;
   if (!from.length) return;
   to.push(snapshot());
@@ -514,6 +515,7 @@ function make(value, x, y) {
   };
 }
 function add(values, at, write = false) {
+  if (!requireBoardEdit()) return;
   pulse(document.querySelector(".left svg"));
   if (editing) editing.blur();
   if (!values.length) return;
@@ -556,6 +558,7 @@ function add(values, at, write = false) {
   if (write) edit(group[0], true);
 }
 function edit(i, fresh = false) {
+  if (!requireBoardEdit()) return;
   panel.close();
   const n = world.querySelector('[data-id="' + i.id + '"]'),
     inside = n.querySelector(".preview");
@@ -595,6 +598,7 @@ function edit(i, fresh = false) {
   };
 }
 function remove() {
+  if (!requireBoardEdit()) return;
   latest.hidden = true;
   commit();
   items = items.filter((i) => !sel.has(i.id));
@@ -603,6 +607,7 @@ function remove() {
   say("Removed · Undo to restore");
 }
 function tidy() {
+  if (!requireBoardEdit()) return;
   const g = sel.size ? chosen() : items;
   if (!g.length) {
     panel.close();
@@ -621,6 +626,7 @@ function tidy() {
   focusItems(g);
 }
 function renameTile(i) {
+  if (!requireBoardEdit()) return;
   sheet("Rename");
   const name = field("Name", i.name);
   name.maxLength = 200;
@@ -635,6 +641,7 @@ function renameTile(i) {
   name.select();
 }
 function assignTiles(group) {
+  if (!requireBoardEdit()) return;
   sheet("Assign");
   const name = field("Assignee", group.length === 1 ? group[0].assignee || "" : "");
   if (state?.id) btn("Me", () => { name.value = device(state.id); });
@@ -646,6 +653,7 @@ function assignTiles(group) {
   }, true);
 }
 function duplicateTiles(group) {
+  if (!requireBoardEdit()) return;
   commit();
   const copies = group.map(t => ({
     ...t, id: ++serial, x: t.x + 32, y: t.y + 32, liveKey: null, livePeer: null,
@@ -656,6 +664,7 @@ function duplicateTiles(group) {
   panel.close(); paint(); select(copies); syncBoards();
 }
 function positionTile(i) {
+  if (!requireBoardEdit()) return;
   sheet("Position & size");
   const inputs = ["x", "y", "w", "h"].map((key, k) => {
     el(bodyPanel, "small", ["Left", "Top", "Width", "Height"][k]);
@@ -722,14 +731,17 @@ function openItem(i) {
     const a = el(out, "a", "Open link ↗");
     a.href = i.text; a.target = "_blank"; a.rel = "noopener noreferrer";
   }
-  const manage = el(out, "div"); manage.className = "tileViewerManage";
-  btn("Rename", () => renameTile(i), false, manage);
-  btn("Assign", () => assignTiles([i]), false, manage);
-  if (!i.file) btn("Edit", () => edit(i), false, manage);
+  if (canModifyBoard()) {
+    const manage = el(out, "div"); manage.className = "tileViewerManage";
+    btn("Rename", () => renameTile(i), false, manage);
+    btn("Assign", () => assignTiles([i]), false, manage);
+    if (!i.file) btn("Edit", () => edit(i), false, manage);
+  }
   const share = el(out, "div"); share.className = "tileViewerShare";
   btn(i.file ? "Copy file" : "Copy text", () => copyTile(i), false, share);
   btn("Send", () => sendTile(i), false, share);
   btn("Download", () => download(i), false, share);
+  itemDiscussion(i);
 }
 let copiedFile;
 function actions(anchor) {
@@ -747,27 +759,31 @@ function actions(anchor) {
   if (group.length === 1) {
     const view = section("View");
     addAction(view, "Open", () => openItem(i));
-    if (!i.file) addAction(view, "Edit", () => edit(i));
+    if (!i.file && canModifyBoard()) addAction(view, "Edit", () => edit(i));
   }
-  const organize = section("Organize");
-  if (group.length === 1) addAction(organize, "Rename", () => renameTile(i));
-  addAction(organize, "Assign", () => assignTiles(group));
-  if (group.length === 1) addAction(organize, "Position & size", () => positionTile(i));
-  else addAction(organize, "Tidy selection", tidy);
+  if (canModifyBoard()) {
+    const organize = section("Organize");
+    if (group.length === 1) addAction(organize, "Rename", () => renameTile(i));
+    addAction(organize, "Assign", () => assignTiles(group));
+    if (group.length === 1) addAction(organize, "Position & size", () => positionTile(i));
+    else addAction(organize, "Tidy selection", tidy);
+  }
   const share = section("Copy and export");
   if (group.length === 1) {
     addAction(share, "Copy", () => copyTile(i));
-    addAction(share, "Duplicate", () => duplicateTiles(group));
+    if (canModifyBoard()) addAction(share, "Duplicate", () => duplicateTiles(group));
     addAction(share, "Send", () => sendTile(i));
     addAction(share, "Download", () => download(i));
     itemDiscussion(i);
   } else {
-    addAction(share, "Duplicate", () => duplicateTiles(group));
+    if (canModifyBoard()) addAction(share, "Duplicate", () => duplicateTiles(group));
     addAction(share, "Export", exportsPanel);
   }
-  const danger = section("Remove");
-  const del = addAction(danger, "Delete", () => { panel.close(); remove(); });
-  del.className = "tileDelete";
+  if (canModifyBoard()) {
+    const danger = section("Remove");
+    const del = addAction(danger, "Delete", () => { panel.close(); remove(); });
+    del.className = "tileDelete";
+  }
   popup(anchor);
 }
 function popup(anchor) {
@@ -1130,7 +1146,12 @@ surface.onpointerdown = (e) => {
         : e.pointerType === "touch"
           ? "pan"
           : "box";
-  if (i && type !== "pan" && (!sel.has(i.id) || e.shiftKey))
+    if (["move", "size"].includes(type) && !canModifyBoard()) {
+      touches.delete(e.pointerId);
+      if (i) toggle(i, e.shiftKey);
+      return;
+    }
+    if (i && type !== "pan" && (!sel.has(i.id) || e.shiftKey))
     toggle(i, e.shiftKey);
   gesture = {
     x,
@@ -1315,6 +1336,7 @@ onkeydown = (e) => {
   }
   if (k.startsWith("arrow") && sel.size) {
     e.preventDefault();
+    if (!requireBoardEdit()) return;
     commit();
     const d = e.shiftKey ? 20 : 2;
     for (const i of chosen()) {

@@ -2620,58 +2620,53 @@ dialog.settings {
   #presenceDock .peopleMobile {display:inline}
 }
 
-/* The route moves continuously while the privacy scene waits for approval. */
+/* The long route flows continuously. */
 #why .shortcutMap #longRoute {stroke-linecap:round;stroke-dasharray:5 7}
-#home #privacy {
-  display:grid;
-  grid-template-columns:minmax(0,1fr) minmax(300px,43%);
-  grid-template-areas:"label visual" "title visual" "copy visual";
-  column-gap:clamp(24px,5vw,72px);
-  align-items:start;
-}
-#home #privacy > small {grid-area:label}
-#home #privacy > h2 {grid-area:title}
-#home #privacy > p {grid-area:copy}
-#home #privacy svg.entryStory {
-  grid-area:visual; float:none; align-self:center; justify-self:end;
-  width:100%; height:auto; margin:0; overflow:visible;
-}
-.entryStory .privacyLabel {
-  fill:var(--muted); text-anchor:middle; font:600 13px system-ui;
-}
-.entryStory .privacyApproved {opacity:0}
 @media(prefers-reduced-motion:no-preference) {
   #why .shortcutMap #longRoute {animation:longRouteFlow 1.2s linear infinite}
-  .entryStory .privacyRequest {animation:privacyRequestFlow 1s linear infinite}
-  .entryStory .privacyGuest {animation:privacyGuestEnter 7s ease-in-out infinite}
-  .entryStory .privacyShackle {animation:privacyUnlock 7s ease-in-out infinite;transform-origin:0 -4px}
-  .entryStory .privacyApproved {animation:privacyApprove 7s ease-in-out infinite}
 }
 @keyframes longRouteFlow {to {stroke-dashoffset:-24}}
-@keyframes privacyRequestFlow {to {stroke-dashoffset:-20}}
-@keyframes privacyGuestEnter {
-  0%,27% {transform:translateX(0);opacity:1}
-  55%,79% {transform:translateX(-120px);opacity:1}
-  87% {transform:translateX(-120px);opacity:0}
-  88% {transform:translateX(0);opacity:0}
-  96%,100% {transform:translateX(0);opacity:1}
+
+/* People and profile controls */
+#panel .peoplePanel .personRow {
+  display:flex;align-items:center;justify-content:flex-start;gap:9px;
+  padding:10px 0;border-top:1px solid var(--line);border-bottom:0;
 }
-@keyframes privacyUnlock {
-  0%,20%,90%,100% {transform:none}
-  29%,79% {transform:translateY(-4px) rotate(-22deg)}
+#panel .peoplePanel .personName {
+  min-width:0;width:auto;margin:0;padding:6px 0;border:0;background:transparent;
+  color:var(--ink);font-weight:650;text-align:left;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
-@keyframes privacyApprove {
-  0%,22%,90%,100% {opacity:0}
-  29%,79% {opacity:1}
+#panel .peoplePanel .personEdit {
+  width:28px;min-width:28px;height:28px;margin:0;padding:5px;border-radius:50%;
 }
-@media(max-width:760px) {
-  #home #privacy {
-    grid-template-columns:minmax(0,1fr);
-    grid-template-areas:"label" "title" "copy" "visual";
-    column-gap:0;
-  }
-  #home #privacy svg.entryStory {width:min(100%,360px);justify-self:center;margin:18px 0 0}
+#panel .personEdit svg {width:16px;height:16px}
+#panel .peoplePanel .personAvatar i, #panel .profilePreview .personAvatar i {display:none}
+#panel .personStatus {
+  display:inline-flex;align-items:center;gap:6px;margin-left:auto;flex:none;
+  color:var(--muted);font-size:12px;white-space:nowrap;
 }
+#panel .personStatus::before {
+  content:"";width:7px;height:7px;border-radius:50%;background:#89909a;
+}
+#panel .personStatus[data-status="Active"]::before {background:#159368}
+#panel .personStatus[data-status="Connecting"]::before {background:#c98216}
+#panel .profilePreview {display:flex;justify-content:center;margin:4px 0 14px}
+#panel .profilePreview .personAvatar {width:52px;height:52px}
+#panel .profilePanel .personSwatches {
+  display:grid;grid-template-columns:repeat(8,minmax(0,1fr));justify-items:center;gap:10px;margin:12px 0 18px;
+}
+#panel .profilePanel .personSwatches button {
+  width:30px;height:30px;margin:0;padding:0;background:var(--swatch);
+  border:1px solid var(--line);border-radius:50%;
+}
+#panel .profilePanel .personSwatches button[aria-pressed="true"] {
+  outline:2px solid var(--ink);outline-offset:2px;
+}
+@media(max-width:360px) {
+  #panel .profilePanel .personSwatches {grid-template-columns:repeat(6,minmax(0,1fr))}
+}
+body.readOnlySpace #plus, body.readOnlySpace #artbar {display:none}
+body.readOnlySpace #pad {pointer-events:none}
 
 /* Compact tile actions follow the same order in the menu and viewer. */
 #panel.tileActions #bodyPanel {display:flex;flex-direction:column;gap:0}

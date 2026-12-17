@@ -93,9 +93,12 @@ test("Switching spaces isolates boards, preserves the old board and shows people
   assert.ok(await a.evaluate(() => items.some(i => i.text === "first space work")));
   await close(p);
   await p.getByRole("button",{name:"People in this space"}).click();
-  await p.getByLabel("Your presence color").fill("#123abc");
-  await click(p,"Save color");
-  await other.waitForFunction(() => Object.values(state.colors).includes("#123abc"));
+  await p.getByRole("button",{name:"Edit your profile"}).click();
+  await p.getByLabel("Username").fill("Test Voyager");
+  await p.getByRole("button",{name:"Blue",exact:true}).click();
+  await click(p,"Save profile");
+  await other.waitForFunction(() => Object.values(state.colors).includes("#2765c4") &&
+    Object.values(state.names).includes("Test Voyager"));
   await p.evaluate(() => recentBoards());
   await p.getByRole("button",{name:/My space ·/}).first().click();
   await click(p,"Open board");
@@ -557,4 +560,31 @@ test("ZIP export preserves bytes and resolves duplicate filenames", { timeout: 9
       .sort(),
     ["alpha", "beta"],
   );
+});
+
+test("People access settings protect the shared board and restore editing", { timeout: 90000 }, async (t) => {
+  const { a, p, click, close } = await pair(await setup(t));
+  await a.getByRole("button", { name: "People in this space" }).click();
+  await a.locator(".personName").filter({ hasNotText: "You" }).first().click();
+  await a.locator("dialog select").selectOption("View");
+  await click(a, "Save access");
+  await p.waitForFunction(() => state.roles[state.id] === "View");
+  const before = await p.evaluate(() => items.length);
+  await p.evaluate(() => add(["blocked edit"]));
+  assert.equal(await p.evaluate(() => items.length), before);
+  assert.equal(await p.locator("body").evaluate(el => el.classList.contains("readOnlySpace")), true);
+  await a.evaluate(() => add(["host update"]));
+  await p.waitForFunction(() => items.some(i => i.text === "host update"));
+  await a.evaluate(() => post({ access: { [state.users[1]]: "Comment" } }));
+  await p.waitForFunction(() => state.roles[state.id] === "Comment");
+  await p.evaluate(() => openItem(items.find(i => i.text === "host update")));
+  await click(p, "Comment");
+  await p.locator("dialog textarea").fill("Looks good");
+  await click(p, "Send comment");
+  await a.waitForFunction(() => items.find(i => i.text === "host update")?.comments?.length === 1);
+  await a.evaluate(() => post({ access: { [state.users[1]]: "Edit" } }));
+  await p.waitForFunction(() => state.roles[state.id] === "Edit");
+  await close(p);
+  await p.evaluate(() => add(["editor update"]));
+  await a.waitForFunction(() => items.some(i => i.text === "editor update"));
 });

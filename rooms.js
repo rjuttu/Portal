@@ -24,7 +24,8 @@ function heroName() {
   );
 }
 let alias = heroName();
-const personPalette = ["#7545d3","#c45c13","#08775e","#2765c4","#b52c68","#657321","#087e91","#9850a4"];
+const personPalette = ["#7545d3","#c45c13","#08775e","#2765c4","#b52c68","#657321","#087e91","#9850a4","#5c4ac7","#8b39d1","#aa398f","#d04762","#b74330","#b35b20","#946218","#76651a","#4c792d","#23834e","#087867","#087f83","#08719e","#2861a8","#4053b9","#6549a5","#774994","#874d78","#93534e","#735d42","#50687c","#426f69","#5b6585","#535366"];
+const personColorNames = ["Violet","Tangerine","Emerald","Blue","Berry","Olive","Teal","Orchid","Iris","Grape","Magenta","Rose","Coral","Amber","Ochre","Mustard","Leaf","Jade","Pine","Lagoon","Ocean","Azure","Indigo","Amethyst","Plum","Mulberry","Clay","Walnut","Slate","Eucalyptus","Periwinkle","Graphite"];
 let chosenPresenceColor = "";
 try {
   alias = localStorage.getItem("portal-alias") || alias;
@@ -41,63 +42,152 @@ function personAvatar(id, color, status) {
   const node = document.createElement("span");
   node.className = "personAvatar";
   node.style.setProperty("--person-color", color);
-  const rgb = color.match(/[0-9a-f]{2}/gi)?.map(v => parseInt(v, 16)) || [117,69,211];
-  const light = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000;
-  node.style.setProperty("--person-ink", light > 155 ? "#16121c" : "#fff");
+  const rgb = color.match(/[0-9a-f]{2}/gi)?.map(v => parseInt(v, 16) / 255) || [0.46,0.27,0.83];
+  const lum = rgb.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+    .reduce((n,v,i) => n + v * [.2126,.7152,.0722][i], 0);
+  node.style.setProperty("--person-ink", lum > .179 ? "#16121c" : "#fff");
   node.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8" fill="currentColor"/></svg><i></i>';
   node.dataset.status = status;
   node.title = device(id) + " · " + status;
+  node.setAttribute("aria-hidden", "true");
   return node;
+}
+function personStatus(id) {
+  if (reconnecting) return "Disconnected";
+  if (id === state?.id) return document.hidden || Date.now() - activityAt >= 60000 ? "Idle" : "Active";
+  const p = peers.get(id);
+  if (p?.dc?.readyState === "open" && p.live) return state?.presence?.[id] || "Active";
+  if (p?.dc?.readyState === "closed" || ["failed","disconnected","closed"].includes(p?.pc?.connectionState))
+    return "Disconnected";
+  return "Connecting";
+}
+function statusBadge(id, status = personStatus(id)) {
+  const badge = document.createElement("span");
+  badge.className = "personStatus";
+  badge.dataset.status = status;
+  badge.textContent = status;
+  return badge;
+}
+function personColor(id) {
+  return state?.colors?.[id] || personPalette[Math.max(0, state?.users?.indexOf(id) || 0) % personPalette.length];
 }
 function renderPresence() {
   const users = state?.users || [];
   presenceDock.hidden = !users.length;
-  const signature = JSON.stringify([users, state?.names, state?.colors, state?.presence]);
+  const statuses = users.map(personStatus);
+  const signature = JSON.stringify([users, state?.names, state?.colors, statuses]);
   if (signature === presenceSignature) return;
   presenceSignature = signature;
   presenceDock.replaceChildren();
-  for (const [i, id] of users.slice(0, 3).entries())
-    presenceDock.append(personAvatar(id, state.colors?.[id] || personPalette[i % personPalette.length], state.presence?.[id] || "Active"));
+  for (const id of users.slice(0, 3)) presenceDock.append(personAvatar(id, personColor(id), personStatus(id)));
   if (users.length > 3) el(presenceDock, "span", "+" + (users.length - 3)).className = "peopleExtra peopleDesktop";
   if (users.length > 2) el(presenceDock, "span", "+" + (users.length - 2)).className = "peopleExtra peopleMobile";
   presenceDock.title = users.length + " people · View people";
-  if (panel.open && heading.textContent === "People")
+  if (panel.open && heading.textContent === "People") {
     for (const row of bodyPanel.querySelectorAll("[data-person]")) {
+      const id = row.dataset.person;
+      if (!users.includes(id)) { presencePanel(); return; }
       const status = row.querySelector(".personStatus");
-      if (status) status.textContent = state?.presence?.[row.dataset.person] || "Active";
+      if (status) { status.textContent = personStatus(id); status.dataset.status = personStatus(id); }
+      const avatar = row.querySelector(".personAvatar");
+      if (avatar) avatar.replaceWith(personAvatar(id, personColor(id), personStatus(id)));
+      const name = row.querySelector(".personName");
+      if (name) name.textContent = device(id) + (id === state.id ? " · You" : "");
     }
+    if (bodyPanel.querySelectorAll("[data-person]").length !== users.length) presencePanel();
+  }
 }
 function presencePanel() {
   if (!state?.users) return;
   const out = sheet("People");
-  for (const [i, id] of state.users.entries()) {
+  out.className = "peoplePanel";
+  for (const id of state.users) {
     const row = el(out, "div");
     row.className = "personRow";
     row.dataset.person = id;
-    row.append(personAvatar(id, state.colors?.[id] || personPalette[i % personPalette.length], state.presence?.[id] || "Active"));
-    const label = el(row, "div");
-    el(label, "b", device(id) + (id === state.id ? " · You" : ""));
-    el(label, "small", state.presence?.[id] || "Active").className = "personStatus";
+    row.append(personAvatar(id, personColor(id), personStatus(id)));
+    const name = btn(device(id) + (id === state.id ? " · You" : ""), () =>
+      id === state.id ? profilePanel() : personDetails(id), false, row);
+    name.className = "personName";
+    if (id === state.id) {
+      const edit = btn("", () => profilePanel(), false, row);
+      edit.className = "personEdit";
+      edit.title = "Edit your profile";
+      edit.setAttribute("aria-label", edit.title);
+      edit.innerHTML = glyph("Pencil");
+    }
+    row.append(statusBadge(id));
   }
-  el(out, "h3", "Your color");
-  const swatches = el(out, "div");
-  swatches.className = "personSwatches";
-  const color = el(out, "input");
-  color.type = "color";
-  color.setAttribute("aria-label", "Your presence color");
-  color.value = state.colors?.[state.id] || personPalette[0];
-  for (const c of personPalette) {
-    const swatch = btn("", () => { color.value = c; }, false, swatches);
-    swatch.style.backgroundColor = c;
-    swatch.title = c;
-    swatch.setAttribute("aria-label", "Choose " + c);
+}
+function profilePanel(returnTo = presencePanel) {
+  const out = sheet("Your profile");
+  out.className = "profilePanel";
+  let color = state?.id ? personColor(state.id) : chosenPresenceColor || personPalette[0];
+  const preview = el(out, "div"); preview.className = "profilePreview";
+  preview.append(personAvatar(state?.id || "you", color, "Active"));
+  const name = field("Username", alias);
+  name.maxLength = 32;
+  const caption = el(out, "h3", "Profile color");
+  const palette = el(out, "div"); palette.className = "personSwatches";
+  palette.setAttribute("role", "group"); palette.setAttribute("aria-label", "Profile color");
+  for (const [i, c] of personPalette.entries()) {
+    const swatch = btn("", () => {
+      color = c;
+      preview.replaceChildren(personAvatar(state?.id || "you", color, "Active"));
+      for (const b of palette.children) b.setAttribute("aria-pressed", b === swatch);
+    }, false, palette);
+    swatch.style.setProperty("--swatch", c);
+    swatch.title = personColorNames[i];
+    swatch.setAttribute("aria-label", personColorNames[i]);
+    swatch.setAttribute("aria-pressed", color === c);
   }
-  btn("Save color", () => {
-    chosenPresenceColor = color.value;
-    try { localStorage.setItem("portal-person-color", chosenPresenceColor); } catch {}
-    post({color: chosenPresenceColor});
-    panel.close();
+  btn("Save profile", () => {
+    alias = name.value.trim() || alias;
+    chosenPresenceColor = color;
+    try {
+      localStorage.setItem("portal-alias", alias);
+      localStorage.setItem("portal-person-color", color);
+    } catch {}
+    if (state?.users) post({alias, color});
+    returnTo?.();
+    say("Profile saved");
   }, true);
+  btn("Cancel", () => returnTo ? returnTo() : panel.close());
+}
+function personDetails(id) {
+  if (!state?.users?.includes(id)) return presencePanel();
+  const out = sheet("Person details");
+  out.className = "peoplePanel";
+  const row = el(out, "div"); row.className = "personRow";
+  row.append(personAvatar(id, personColor(id), personStatus(id)));
+  el(row, "b", device(id));
+  row.append(statusBadge(id));
+  const role = state.roles?.[id] || "View";
+  if (!state.resume || id === state.id) {
+    el(out, "p", id === state.users[0] ? "Host" : "Access · " + role);
+    btn("Back to people", presencePanel);
+    return;
+  }
+  el(out, "h3", "Access");
+  const pick = el(out, "select");
+  pick.setAttribute("aria-label", "Access for " + device(id));
+  for (const r of ["View","Comment","Edit"]) el(pick, "option", r);
+  pick.value = role;
+  btn("Save access", () => {
+    post({access:{[id]:pick.value}});
+    presencePanel(); say("Access update requested");
+  }, true);
+  btn("Remove from space", () => {
+    sheet("Remove " + device(id) + "?");
+    el(bodyPanel, "p", "They will lose access to this space.");
+    const remove = btn("Remove", () => {
+      post({access:{[id]:"Remove"}});
+      panel.close(); say("Removal requested");
+    }, true);
+    remove.classList.add("dangerAction");
+    btn("Cancel", () => personDetails(id));
+  });
+  btn("Back to people", presencePanel);
 }
 function updatePresence() {
   if (!state?.users) return;
@@ -119,27 +209,10 @@ document.addEventListener("visibilitychange", () => {
 });
 setInterval(updatePresence, 10000);
 function nameControl() {
-  const button = btn("You · " + alias, () => {
-    const input = field("Display name", alias);
-    input.maxLength = 32;
-    button.replaceWith(input);
-    input.focus();
-    input.select();
-    function save() {
-      alias = input.value.trim() || heroName();
-      try {
-        localStorage.setItem("portal-alias", alias);
-      } catch {}
-      if (state?.users) post({ alias });
-      button.textContent = "You · " + alias;
-      input.replaceWith(button);
-    }
-    input.onblur = save;
-    input.onkeydown = (e) => {
-      if (e.key === "Enter") input.blur();
-    };
-  });
-  button.title = "Change display name";
+  const button = btn("You · " + alias, () => profilePanel(sharing));
+  button.className = "profileLink";
+  button.title = "Edit your profile";
+  button.insertAdjacentHTML("afterbegin", glyph("Pencil"));
 }
 const device = (x) =>
   state?.names?.[x] ||
@@ -175,6 +248,7 @@ function reset(t) {
   reconnecting = false;
   version++;
   state = null;
+  document.body.classList.remove("readOnlySpace");
   lastPresence = "";
   sharedCopies.clear();
   plannedEnd = undefined;
@@ -593,6 +667,8 @@ function shareInvite(code) {
 function render() {
   updateDoor();
   renderPresence();
+    if (!canModifyBoard() && !document.body.classList.contains("readOnlySpace")) stopPen();
+  document.body.classList.toggle("readOnlySpace", !canModifyBoard());
   document.querySelector(".right .primary").textContent = state
     ? "Invite"
     : "Invite";
@@ -741,7 +817,7 @@ function manageUsers() {
   el(
     out,
     "p",
-    "Editors can move, change and delete shared items. Everyone can contribute new items.",
+      "View can read, Comment can leave feedback, and Edit can change the shared Board.",
   );
   for (const id of state.users) {
     const row = el(out, "div");
@@ -813,6 +889,7 @@ function paintReceived() {
   });
 }
 function receive(value, m, x) {
+  if (m.layout?.live && !canRevise(x)) return;
   const key = x + ":" + m.layout?.key;
   if (m.layout?.key && received.has(key)) return;
   if (m.layout?.key) received.add(key);
@@ -993,6 +1070,16 @@ const unchanged = (a, b) =>
 function canRevise(id) {
   return id === state?.users?.[0] || state?.roles?.[id] === "Edit";
 }
+function canModifyBoard() {
+  return !state?.users || canRevise(state.id);
+}
+function requireBoardEdit() {
+  if (canModifyBoard()) return true;
+  say(state?.roles?.[state.id] === "Comment"
+    ? "Comment access · Ask the host for Edit access."
+    : "View-only space · Ask the host for Edit access.");
+  return false;
+}
 function reviseShared(p, x, m) {
   if (!p.live || !canRevise(x)) return;
   const record = [...p.live].find(([, r]) => r.key === m.revise);
@@ -1044,7 +1131,7 @@ function syncBoards() {
 }
 async function syncPeer(x, p) {
   const live = p.live;
-  if (!live || p.dc?.readyState !== "open" || p.retryAfter > Date.now()) return;
+  if (!live || !canModifyBoard() || p.dc?.readyState !== "open" || p.retryAfter > Date.now()) return;
   sendRevisions(p);
   const ids = new Set(items.map((i) => i.id));
   for (const [id, key] of p.announced || []) {

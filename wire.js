@@ -16,6 +16,7 @@ const blockSize = 1024 * 1024;
 // Announced files are visible while their verified originals are still arriving.
 const incomingTiles = new Map();
 function showIncoming(x, layout, size, completed = 0) {
+  if (layout?.live && !canRevise(x)) return;
   if (!layout?.live || typeof layout.live !== "string" ||
     typeof layout.name !== "string" || !Number.isSafeInteger(size) || size < 0 ||
     ![layout.x, layout.y, layout.w, layout.h].every(n => Number.isFinite(n) && Math.abs(n) <= 1e6) ||
@@ -73,6 +74,7 @@ function bind(p, x, d) {
     size = buffered = 0;
   }
   d.onclose = () => {
+    renderPresence();
     if (!p.relay && state?.keys?.[x]) requestFallback(p, x);
     else p.live = null;
     clear();
@@ -109,7 +111,7 @@ function bind(p, x, d) {
         removeIncoming(x, m.cancelAnnounce);
         return;
       }
-      if(m.preview){if(p.previews)showPointer(p,x,m.preview);return}
+      if(m.preview){if(p.previews && canRevise(x))showPointer(p,x,m.preview);return}
       if (m.receipt) {
         p.receipts.get(m.receipt)?.(true);
         return;
@@ -135,6 +137,7 @@ function bind(p, x, d) {
       }
       if (typeof m.revise === "string") return reviseShared(p, x, m);
       if (typeof m.eraseStroke === "string") {
+        if (!canRevise(x)) return;
         const match = (t) =>
           t.livePeer === p.session && t.liveKey === m.eraseStroke;
         p.incoming.delete(m.eraseStroke);
@@ -148,6 +151,7 @@ function bind(p, x, d) {
         return;
       }
       if (m.moveCopy) {
+        if (!canRevise(x)) return;
         const a = m.moveCopy;
         const i = items.find(
           (t) => t.file && t.livePeer === p.session && t.liveKey === a.live,

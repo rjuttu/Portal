@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- Restore the animated privacy illustration and keep the long-route line moving.
+- Refresh People and profile controls with a wider color palette, clearer presence and access management.
+- Enforce view and comment access in the workspace and add a browser regression test.
+
 - Use Portal in the invitation confirmation label.
 
 - Keep Drop, Invite and Pick up visible together on narrow phone screens.

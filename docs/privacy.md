@@ -7,6 +7,7 @@ Portal is a web preview for people who trust each other. Use sample content whil
 - Check the comparison phrase on both devices. Display names and generated aliases are self-selected, not proof of identity.
 - Admission gives the new participant edit access and shares the existing host Board. Start a fresh Board if any items should stay private. The joining browser’s previous local items are excluded from automatic sharing.
 - Use **Settings → Manage users** to change access or remove someone, then press **Save**. Locking stops new requests. Existing participants keep access until removed or the Space ends.
+- The host can also select a participant in **People** and save their access. View permits reading and exporting, Comment adds feedback to host items, and Edit permits board changes.
 - A recipient can retain received material. Revoking access cannot recall a download or screenshot.
 
 ## Data lifecycle

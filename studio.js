@@ -935,6 +935,7 @@ function trace(ctx, s) {
   ctx.restore();
 }
 function commitInk(s) {
+  if (!requireBoardEdit()) return;
   const scale = Math.min(devicePixelRatio || 1, 2),
     c = document.createElement("canvas");
   // Rasterize only the stroke bounds, with room for square caps and arrows.
@@ -1045,6 +1046,7 @@ function eraseAt([x, y]) {
 }
 pad.onpointerdown = (e) => {
   e.stopPropagation();
+  if (!requireBoardEdit()) return;
   if (e.button !== 0 || drawing) return;
   const p = drawPoint(e),
     s = { ...pens[active], tool: active, clip: ruleCorners(), points: [p] };

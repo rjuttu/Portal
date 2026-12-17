@@ -1,6 +1,6 @@
 const ttl = 90000;
 const maxSpaceMembers = 32;
-const presenceColors = ["#7545d3","#c45c13","#08775e","#2765c4","#b52c68","#657321","#087e91","#9850a4"];
+const presenceColors = ["#7545d3","#c45c13","#08775e","#2765c4","#b52c68","#657321","#087e91","#9850a4","#5c4ac7","#8b39d1","#aa398f","#d04762","#b74330","#b35b20","#946218","#76651a","#4c792d","#23834e","#087867","#087f83","#08719e","#2861a8","#4053b9","#6549a5","#774994","#874d78","#93534e","#735d42","#50687c","#426f69","#5b6585","#535366"];
 const validColor = color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color);
 const newId = () => crypto.randomUUID();
 const pin = () =>
