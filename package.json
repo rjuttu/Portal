@@ -30,7 +30,7 @@
     "type": "git",
     "url": "git+https://github.com/rjuttu/Portal.git"
   },
-  "homepage": "https://portal-space.burlyhumor16.chatgpt.site",
+  "homepage": "https://portal.burlyhumor16.chatgpt.site",
   "overrides": {
     "@esbuild-kit/core-utils": {
       "esbuild": "$esbuild"
