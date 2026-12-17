@@ -5,6 +5,40 @@ import { readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { start } from "./server.mjs";
 
+test("Tile actions, private send and triangle material", {timeout:120000}, async t => {
+  const page = await setup(t, true);
+  const {a,p,click,wait,close} = await pair(page);
+  await a.evaluate(() => post({invite:true}));
+  await a.waitForFunction(() => state?.code);
+  const third = await page();
+  await third.evaluate(code => joinRoom(code), await a.evaluate(() => state.code));
+  await click(third,"Request entry"); await click(a,"Admit");
+  for (const q of [a,p,third]) { await wait(q,2); await close(q); }
+  await a.evaluate(() => {
+    const i = make(new File(["original bytes"],"sample.txt",{type:"text/plain"}),100,200);
+    i.restored = true; items.push(i); paint(); select([i]);
+    actions({clientX:100,clientY:180});
+  });
+  assert.deepEqual(await a.locator(".tileActionGroup").count(),4);
+  await click(a,"Open");
+  await click(a,"Rename");
+  await a.getByLabel("Name",{exact:true}).fill("renamed");
+  await click(a,"Apply");
+  await a.evaluate(() => openItem(items.find(i => i.name === "renamed")));
+  await click(a,"Assign");
+  await a.getByLabel("Assignee").fill("Reviewer"); await click(a,"Apply");
+  await a.evaluate(() => openItem(items.find(i => i.name === "renamed")));
+  await click(a,"Send");
+  const recipient = await a.evaluate(() => device([...peers.keys()][0]));
+  await click(a,recipient);
+  await p.waitForFunction(() => items.some(i => i.name === "renamed"));
+  assert.equal(await p.evaluate(async () => items.find(i => i.name === "renamed").file.text()),"original bytes");
+  assert.equal(await third.evaluate(() => items.some(i => i.name === "renamed")),false);
+  assert.equal(await a.evaluate(() => filename(items.find(i => i.name === "renamed"))),"renamed.txt");
+  await a.evaluate(() => {setPaper("Triangles"); patterns()});
+  assert.ok(await a.locator('#panel .swatches [data-paper="Triangles"]').evaluate(e => getComputedStyle(e,"::before").maskImage.includes("data:image/svg+xml")));
+});
+
 test("Four independent devices sync and display participant presence", {timeout:120000}, async t => {
   const page = await setup(t, true);
   const {a,p,click,wait,close} = await pair(page);

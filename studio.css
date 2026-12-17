@@ -2672,3 +2672,35 @@ dialog.settings {
   }
   #home #privacy svg.entryStory {width:min(100%,360px);justify-self:center;margin:18px 0 0}
 }
+
+/* Compact tile actions follow the same order in the menu and viewer. */
+#panel.tileActions #bodyPanel {display:flex;flex-direction:column;gap:0}
+#panel.tileActions .tileActionGroup {display:flex;flex-direction:column;padding:4px 0}
+#panel.tileActions .tileActionGroup + .tileActionGroup {border-top:1px solid var(--line)}
+#panel.tileActions #bodyPanel button {
+  display:flex;align-items:center;gap:10px;width:100%;min-height:34px;
+  padding:7px 10px;margin:0;border:0;border-radius:8px;text-align:left;
+  color:var(--ink);background:transparent;
+}
+#panel.tileActions #bodyPanel button:hover {background:var(--soft)}
+#panel.tileActions #bodyPanel button svg {width:17px;height:17px;color:var(--muted)}
+#panel.tileActions #bodyPanel button.tileDelete, #panel.tileActions #bodyPanel button.tileDelete svg {color:#c43c58}
+#panel .tileViewerManage, #panel .tileViewerShare {
+  display:flex;flex-wrap:wrap;align-items:center;gap:7px;margin-top:12px;
+}
+#panel .tileViewerShare {border-top:1px solid var(--line);padding-top:12px}
+#panel .tileViewerManage button, #panel .tileViewerShare button {width:auto;min-height:36px;padding:8px 12px;margin:0}
+/* Use a seamless triangular mesh for the material preview and toolbar icon. */
+:root {--triangle-mesh:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20viewBox%3D%220%200%2024%2041.569%22%3E%3Cpath%20d%3D%22M0%200H24M0%2020.784H24M0%2041.569H24M0%200L12%2020.784%2024%200M0%2041.569L12%2020.784%2024%2041.569%22%20fill%3D%22none%22%20stroke%3D%22white%22%20stroke-width%3D%221.7%22%2F%3E%3C%2Fsvg%3E")}
+#panel .swatches .dots[data-paper="Triangles"] {background-image:none!important;position:relative}
+#panel .swatches .dots[data-paper="Triangles"]:before {
+  content:"";position:absolute;inset:0;background:var(--accent);opacity:.72;
+  mask:var(--triangle-mesh) center / 16px 27.712px repeat;
+}
+#board .bottom #pattern[data-paper="Triangles"] {position:relative}
+#board .bottom #pattern[data-paper="Triangles"]:before {background-image:none}
+#board .bottom #pattern[data-paper="Triangles"]:after {
+  content:"";position:absolute;left:50%;top:50%;width:15px;height:15px;
+  transform:translate(-50%,-50%);background:currentColor;pointer-events:none;
+  mask:var(--triangle-mesh) center / 9px 15.588px repeat;
+}

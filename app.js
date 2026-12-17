@@ -296,7 +296,7 @@ const safeLink = (t) => /^https?:\/\/[^\s]+$/i.test(t);
 const media = new Map();
 function preview(n, i, large = false) {
   if (!i.file) {
-    el(n, "p", i.text);
+    el(n, "p", large ? i.text : i.text.slice(0, 500));
     return;
   }
   if (
@@ -308,9 +308,12 @@ function preview(n, i, large = false) {
   ) {
     const content = el(n, "pre", "Reading…");
     content.className = "reader";
-    const copyText = btn("Copy text", () => copy(content.textContent));
+    const previewLimit = 262144;
+    const copyText = btn("Copy text", () => {
+      i.file.text().then(copy, () => say("Could not read this file."));
+    });
     copyText.disabled = true;
-    i.file
+    i.file.slice(0, previewLimit)
       .text()
       .then((text) => {
         content.textContent = text;
@@ -321,6 +324,8 @@ function preview(n, i, large = false) {
           (content.textContent =
             "Preview unavailable. Download the original file."),
       );
+    if (i.file.size > previewLimit)
+      el(n, "small", "Showing the first " + bytes(previewLimit) + ". Copy or download for the full file.");
     return;
   }
   if (large && i.file.type === "application/pdf") {
@@ -349,10 +354,11 @@ function preview(n, i, large = false) {
         i.mask = c;
       };
     m.alt = i.name;
+    if (type === "image" && !i.ink && !large) m.loading = "lazy";
+    if (type !== "image") m.preload = large ? "metadata" : "none";
     m.src = media.get(i.file);
     m.draggable = false;
     m.controls = large;
-    m.preload = "metadata";
   } else el(n, "p", i.file.name + " · " + bytes(i.file.size));
 }
 function caption(i) {
@@ -614,132 +620,154 @@ function tidy() {
   panel.close();
   focusItems(g);
 }
-function openItem(i) {
-  preview(sheet(i.name), i, true);
-  if (i.delivered)
-    el(bodyPanel, "p", "Receipt confirmed · " + i.delivered.join(", "));
-  if (!i.file) {
-    btn("Copy", () => {
-      copiedFile = null;
-      copy(i.text);
-    });
-    btn("Edit", () => edit(i));
-    if (safeLink(i.text)) {
-      const a = el(bodyPanel, "a", "Open link ↗");
-      a.href = i.text;
-      a.target = "_blank";
-      a.rel = "noopener noreferrer";
-    }
-  }
-  if (i.file) btn("Copy file", () => copyTileFile(i));
-  if (i.file && navigator.canShare?.({ files: [i.file] }))
-    btn("Send via device", () =>
-      navigator.share({ files: [i.file] }).catch(() => {}),
-    );
-  btn("Download", () => download(i));
+function renameTile(i) {
+  sheet("Rename");
+  const name = field("Name", i.name);
+  name.maxLength = 200;
+  const apply = () => {
+    const value = name.value.trim();
+    if (!value) return name.focus();
+    if (value !== i.name) { commit(); i.name = value; paint(); syncBoards(); }
+    panel.close();
+  };
+  btn("Apply", apply, true);
+  name.onkeydown = e => { if (e.key === "Enter") apply(); };
+  name.select();
 }
-let copiedFile;
+function assignTiles(group) {
+  sheet("Assign");
+  const name = field("Assignee", group.length === 1 ? group[0].assignee || "" : "");
+  if (state?.id) btn("Me", () => { name.value = device(state.id); });
+  for (const id of peers.keys()) btn(device(id), () => { name.value = device(id); });
+  btn("Apply", () => {
+    commit();
+    group.forEach(i => { i.assignee = name.value.trim(); });
+    panel.close(); paint();
+  }, true);
+}
+function duplicateTiles(group) {
+  commit();
+  const copies = group.map(t => ({
+    ...t, id: ++serial, x: t.x + 32, y: t.y + 32, liveKey: null, livePeer: null,
+    source: null, reference: null, from: null, restored: false, sent: false,
+    delivered: [], name: t.name + " copy",
+  }));
+  items.push(...copies);
+  panel.close(); paint(); select(copies); syncBoards();
+}
+function positionTile(i) {
+  sheet("Position & size");
+  const inputs = ["x", "y", "w", "h"].map((key, k) => {
+    el(bodyPanel, "small", ["Left", "Top", "Width", "Height"][k]);
+    const n = field(key, Math.round(i[key])); n.type = "number"; return n;
+  });
+  btn("Apply", () => {
+    commit();
+    [i.x, i.y, i.w, i.h] = inputs.map((n,k) =>
+      crop(+n.value, k < 2 ? -1e6 : k === 2 ? 190 : 150, 1e6));
+    panel.close(); paint(); syncBoards();
+  }, true);
+}
 function copyTileFile(i) {
   copiedFile = i.file;
   panel.close();
   say("File copied · Choose Paste on this Board");
 }
-function actions(anchor) {
-  const g = chosen(),
-    i = g[0];
-  if (!i) return;
-  sheet(g.length === 1 ? i.name : g.length + " items");
-  if (g.length === 1) {
-    btn("Open", () => openItem(i));
-    itemDiscussion(i);
-    if (i.file)
-      btn("Copy", () => {
-        copiedFile = i.file;
-        panel.close();
-        say("Copied on this board · Choose Paste to place a copy");
-      });
-    btn("Download", () => download(i));
-    if (!i.file) {
-      btn("Edit", () => edit(i));
-      btn("Copy", () => {
-        copiedFile = null;
-        panel.close();
-        copy(i.text);
-      });
-    }
-    btn("Rename", () => {
-      sheet("Display name");
-      const a = field("Name", i.name);
-      btn("Apply", () => {
-        commit();
-        i.name = a.value.trim() || i.name;
-        panel.close();
-        paint();
-      });
-      a.select();
-    });
-    btn("Position & size", () => {
-      sheet("Position & size");
-      const inputs = ["x", "y", "w", "h"].map((key, k) => {
-        el(bodyPanel, "small", ["Left", "Top", "Width", "Height"][k]);
-        const n = field(key, Math.round(i[key]));
-        n.type = "number";
-        return n;
-      });
-      btn("Apply", () => {
-        commit();
-        [i.x, i.y, i.w, i.h] = inputs.map((n, k) =>
-          crop(+n.value, k < 2 ? -1e6 : k === 2 ? 190 : 150, 1e6),
-        );
-        panel.close();
-        paint();
-      });
-    });
+function copyTile(i) {
+  if (i.file) return copyTileFile(i);
+  copiedFile = null; panel.close(); copy(i.text);
+}
+async function sendToPerson(i, id) {
+  const p = peers.get(id);
+  if (!p?.live || p.dc?.readyState !== "open" || p.sending) throw Error("Person is busy or disconnected");
+  const layout = {key:crypto.randomUUID(), name:i.name, x:i.x, y:i.y, w:i.w, h:i.h, ink:!!i.ink};
+  const b = blob(i);
+  const limit = p.pipeline ? (p.relay ? 262144 : 32768) : 10500;
+  if (p.compact && b.size <= limit) await sendCompact(p, b, layout);
+  else {
+    p.sending = true;
+    try { await transfer(p, b, version, layout); }
+    finally { p.sending = false; syncBoards(); }
   }
-  if (g.length > 1) btn("Tidy selection", tidy);
-  btn("Export", exportsPanel);
-  btn("Assign", () => {
-    sheet("Assign locally");
-    el(bodyPanel, "p", "Label these items on your Board.");
-    const name = field("Assignee", i.assignee || "");
-    for (const id of peers.keys())
-      btn(device(id), () => (name.value = device(id)));
-    btn(
-      "Apply",
-      () => {
-        commit();
-        g.forEach((t) => (t.assignee = name.value.trim()));
-        panel.close();
-        paint();
-      },
-      true,
-    );
-  });
-  btn("Duplicate", () => {
-    commit();
-    const copies = g.map((t) => ({
-      ...t,
-      id: ++serial,
-      x: t.x + 32,
-      y: t.y + 32,
-      liveKey: null,
-      livePeer: null,
-      source: null,
-      reference: null,
-      from: null,
-      sent: false,
-      delivered: [],
-      name: t.name + " copy",
-    }));
-    items.push(...copies);
-    panel.close();
-    paint();
-    select(copies);
-  });
-  btn("Delete", () => {
-    panel.close();
-    remove();
-  });
+}
+function sendTile(i) {
+  const out = sheet("Send " + i.name);
+  const available = [...peers].filter(([,p]) => p.live && p.dc?.readyState === "open");
+  if (available.length) {
+    el(out, "small", "Choose a recipient in this space.");
+    const status = el(out, "p");
+    status.setAttribute("role", "status");
+    for (const [id] of available) btn(device(id), async () => {
+      const buttons = [...out.querySelectorAll("button")];
+      buttons.forEach(b => b.disabled = true);
+      status.textContent = "Sending…";
+      try {
+        await sendToPerson(i, id);
+        panel.close(); say("Sent to " + device(id));
+      } catch {
+        status.textContent = "Could not send. Check the connection and retry.";
+        buttons.forEach(b => b.disabled = false);
+      }
+    }, false, out);
+  } else el(out, "p", "No connected people in this space.");
+  const data = i.file ? {files:[i.file]} : {text:i.text};
+  if (navigator.share && (!navigator.canShare || navigator.canShare(data)))
+    btn("Share via device", () => navigator.share(data).catch(() => {}), false, out);
+}
+function openItem(i) {
+  const out = sheet(i.name);
+  preview(out, i, true);
+  if (i.delivered?.length) el(out, "p", "Receipt confirmed · " + i.delivered.join(", "));
+  if (!i.file && safeLink(i.text)) {
+    const a = el(out, "a", "Open link ↗");
+    a.href = i.text; a.target = "_blank"; a.rel = "noopener noreferrer";
+  }
+  const manage = el(out, "div"); manage.className = "tileViewerManage";
+  btn("Rename", () => renameTile(i), false, manage);
+  btn("Assign", () => assignTiles([i]), false, manage);
+  if (!i.file) btn("Edit", () => edit(i), false, manage);
+  const share = el(out, "div"); share.className = "tileViewerShare";
+  btn(i.file ? "Copy file" : "Copy text", () => copyTile(i), false, share);
+  btn("Send", () => sendTile(i), false, share);
+  btn("Download", () => download(i), false, share);
+}
+let copiedFile;
+function actions(anchor) {
+  const group = chosen(), i = group[0];
+  if (!i) return;
+  sheet(group.length === 1 ? i.name : group.length + " items");
+  panel.classList.add("tileActions");
+  function section(label) {
+    const row = el(bodyPanel, "div");
+    row.className = "tileActionGroup";
+    row.setAttribute("role", "group"); row.setAttribute("aria-label", label);
+    return row;
+  }
+  const addAction = (row, label, fn) => btn(label, fn, false, row);
+  if (group.length === 1) {
+    const view = section("View");
+    addAction(view, "Open", () => openItem(i));
+    if (!i.file) addAction(view, "Edit", () => edit(i));
+  }
+  const organize = section("Organize");
+  if (group.length === 1) addAction(organize, "Rename", () => renameTile(i));
+  addAction(organize, "Assign", () => assignTiles(group));
+  if (group.length === 1) addAction(organize, "Position & size", () => positionTile(i));
+  else addAction(organize, "Tidy selection", tidy);
+  const share = section("Copy and export");
+  if (group.length === 1) {
+    addAction(share, "Copy", () => copyTile(i));
+    addAction(share, "Duplicate", () => duplicateTiles(group));
+    addAction(share, "Send", () => sendTile(i));
+    addAction(share, "Download", () => download(i));
+    itemDiscussion(i);
+  } else {
+    addAction(share, "Duplicate", () => duplicateTiles(group));
+    addAction(share, "Export", exportsPanel);
+  }
+  const danger = section("Remove");
+  const del = addAction(danger, "Delete", () => { panel.close(); remove(); });
+  del.className = "tileDelete";
   popup(anchor);
 }
 function popup(anchor) {
@@ -1304,8 +1332,11 @@ function saveAs(b, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 60000);
 }
 function filename(i) {
+  let name = i.file ? i.name || i.file.name : (i.name || "Note") + ".txt";
+  const extension = i.file?.name.match(/\.[a-z0-9]{1,12}$/i)?.[0];
+  if (extension && !/\.[a-z0-9]{1,12}$/i.test(name)) name += extension;
   return (
-    (i.file?.name || i.name + ".txt")
+    name
       .replace(/[\\/:*?"<>|\x00-\x1f]/g, "_")
       .replace(/^\.+|[. ]+$/g, "_") || "item"
   );
