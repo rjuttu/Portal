@@ -4,6 +4,7 @@
   "type": "module",
   "scripts": {
     "build": "node build.mjs",
+    "verify:live": "npm run build && node tests/verify-live.mjs",
     "db:generate": "drizzle-kit generate",
     "start": "npm run build && node preview.mjs",
     "test": "npm run build && node --test tests/core.test.mjs",

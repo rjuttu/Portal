@@ -14,9 +14,16 @@ On Linux, Playwright may also need its system dependencies. CI runs `npx playwri
 ## What is automated
 
 - The core suite checks the application shell, asset allowlist, request origin, admission boundary, PIN reuse, host role changes and removal.
-- The browser suite creates isolated contexts against a loopback server with an empty SQLite database. It exercises a synthetic QR camera, forces stalled WebRTC negotiation, checks three-client convergence, and compares file contents.
+- The browser suite uses isolated browser contexts and a loopback SQLite server. It checks four-client sync, participant presence, synthetic QR scanning, stalled WebRTC negotiation and encrypted relay transfers in both directions.
+- Recovery checks reopen a Board after a refresh and tab closure, then verify Space isolation and restoration from Recent boards.
+- Profile and access tests check that changing colors preserves the Join code, viewers cannot add items, commenters can send feedback to the host and restored editors can contribute again.
+- Landing page checks cover the handoff row and privacy illustration at 320 and 390 pixels wide.
 - The interaction test covers a phone-sized viewport, keyboard search, drawing behind tiles, reading, copying, downloads and saving permission changes.
 - The export test opens the downloaded ZIP and compares the contents of two inputs with the same name.
+
+## Compare a checkout with the public site
+
+Run `npm run verify:live` after publishing. It builds locally and compares the public pages, scripts, styles, icons and manifest with the build. It only requests public assets. It does not create a Space, inspect saved Boards or test the live relay.
 
 ## Hardware verification checklist
 
