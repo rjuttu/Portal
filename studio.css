@@ -2619,3 +2619,56 @@ dialog.settings {
   #presenceDock .personAvatar:nth-child(3), #presenceDock .peopleDesktop {display:none}
   #presenceDock .peopleMobile {display:inline}
 }
+
+/* The route moves continuously while the privacy scene waits for approval. */
+#why .shortcutMap #longRoute {stroke-linecap:round;stroke-dasharray:5 7}
+#home #privacy {
+  display:grid;
+  grid-template-columns:minmax(0,1fr) minmax(300px,43%);
+  grid-template-areas:"label visual" "title visual" "copy visual";
+  column-gap:clamp(24px,5vw,72px);
+  align-items:start;
+}
+#home #privacy > small {grid-area:label}
+#home #privacy > h2 {grid-area:title}
+#home #privacy > p {grid-area:copy}
+#home #privacy svg.entryStory {
+  grid-area:visual; float:none; align-self:center; justify-self:end;
+  width:100%; height:auto; margin:0; overflow:visible;
+}
+.entryStory .privacyLabel {
+  fill:var(--muted); text-anchor:middle; font:600 13px system-ui;
+}
+.entryStory .privacyApproved {opacity:0}
+@media(prefers-reduced-motion:no-preference) {
+  #why .shortcutMap #longRoute {animation:longRouteFlow 1.2s linear infinite}
+  .entryStory .privacyRequest {animation:privacyRequestFlow 1s linear infinite}
+  .entryStory .privacyGuest {animation:privacyGuestEnter 7s ease-in-out infinite}
+  .entryStory .privacyShackle {animation:privacyUnlock 7s ease-in-out infinite;transform-origin:0 -4px}
+  .entryStory .privacyApproved {animation:privacyApprove 7s ease-in-out infinite}
+}
+@keyframes longRouteFlow {to {stroke-dashoffset:-24}}
+@keyframes privacyRequestFlow {to {stroke-dashoffset:-20}}
+@keyframes privacyGuestEnter {
+  0%,27% {transform:translateX(0);opacity:1}
+  55%,79% {transform:translateX(-120px);opacity:1}
+  87% {transform:translateX(-120px);opacity:0}
+  88% {transform:translateX(0);opacity:0}
+  96%,100% {transform:translateX(0);opacity:1}
+}
+@keyframes privacyUnlock {
+  0%,20%,90%,100% {transform:none}
+  29%,79% {transform:translateY(-4px) rotate(-22deg)}
+}
+@keyframes privacyApprove {
+  0%,22%,90%,100% {opacity:0}
+  29%,79% {opacity:1}
+}
+@media(max-width:760px) {
+  #home #privacy {
+    grid-template-columns:minmax(0,1fr);
+    grid-template-areas:"label" "title" "copy" "visual";
+    column-gap:0;
+  }
+  #home #privacy svg.entryStory {width:min(100%,360px);justify-self:center;margin:18px 0 0}
+}
