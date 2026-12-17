@@ -1225,13 +1225,13 @@ function keepOptions() {
   btn("Save", saveBoard);
   btn("Export", exportsPanel);
 }
-function departure(title, label, proceed) {
+function departure(title, label, proceed, description = "Your board is kept on this device. You can also save or export a copy.") {
   const out = sheet(title);
   out.className = "leavePanel";
   el(
     out,
     "p",
-    "Your board stays in this tab. Save before closing or reloading.",
+    description,
   );
   keepOptions();
   btn(
@@ -1518,7 +1518,7 @@ function showPointer(p, id, msg) {
     el(layer, "span", device(id));
     layer.style.setProperty(
       "--person",
-      ["#7545d3", "#b04a0b", "#08775e"][state.users.indexOf(id)],
+      state.colors?.[id] || personPalette[state.users.indexOf(id) % personPalette.length],
     );
   }
   p.preview = msg;

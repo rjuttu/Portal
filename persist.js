@@ -2,6 +2,9 @@
 (() => {
   const key = "portal-current-workspace";
   let db, ready = false, timer, pending = false, failed = false, revision = 0;
+  let initialized;
+  const initialization = new Promise(resolve => { initialized = resolve; });
+  const memory = new Map();
   let id;
   try {
     id = sessionStorage.getItem(key) || localStorage.getItem(key) || crypto.randomUUID();
@@ -15,6 +18,49 @@
       savedAt: Date.now()
     };
   }
+  function transaction(mode, operation) {
+    return new Promise((resolve, reject) => {
+      const tx = db.transaction("workspaces", mode);
+      const request = operation(tx.objectStore("workspaces"));
+      tx.oncomplete = () => resolve(request.result);
+      tx.onerror = tx.onabort = () => reject(tx.error || Error("Local storage failed"));
+    });
+  }
+  // Each space has its own local board. Archive before changing the active pointer.
+  window.portalWorkspaces = {
+    async list() {
+      await initialization;
+      let saved = [];
+      if (db) try { saved = await transaction("readonly", store => store.getAll()); } catch {}
+      const byId = new Map([...saved, ...memory.values()].map(s => [s.id, s]));
+      return [...byId.values()].filter(s => s.archived && s.id !== id)
+        .sort((a, b) => b.savedAt - a.savedAt)
+        .map(({id, title, savedAt, items}) => ({id, title, savedAt, count: items.length}));
+    },
+    async switchTo(target = null) {
+      await initialization;
+      let next = null;
+      if (target) {
+        next = memory.get(target);
+        if (!next && db) next = await transaction("readonly", store => store.get(target));
+        if (!next?.archived) throw Error("Saved board unavailable");
+      }
+      clearTimeout(timer);
+      const old = {...snapshot(), archived: true};
+      if (old.items.length || old.title.trim().toLowerCase() !== "my space") {
+        memory.set(id, old);
+        if (db) {
+          try { await transaction("readwrite", store => store.put(old)); }
+          catch { say("Previous board is kept in memory only. Save or export a copy."); }
+        }
+      }
+      revision++;
+      pending = false;
+      id = crypto.randomUUID();
+      try { sessionStorage.setItem(key, id); localStorage.setItem(key, id); } catch {}
+      return next;
+    },
+  };
   function save() {
     clearTimeout(timer);
     if (!ready || !db || !pending) return;
@@ -66,6 +112,7 @@
   };
   if (!window.indexedDB) {
     failed = true;
+    initialized(false);
     say("Local storage is unavailable. Export your board to keep a copy.");
     return;
   }
@@ -73,6 +120,7 @@
   request.onupgradeneeded = () => request.result.createObjectStore("workspaces", {keyPath: "id"});
   request.onerror = () => {
     failed = true;
+    initialized(false);
     say("Local storage is unavailable. Export your board to keep a copy.");
   };
   request.onsuccess = () => {
@@ -80,6 +128,7 @@
     const read = db.transaction("workspaces").objectStore("workspaces").get(id);
     read.onerror = () => {
       failed = true;
+      initialized(false);
       say("Could not restore the saved workspace.");
     };
     read.onsuccess = () => {
@@ -114,6 +163,7 @@
         paint();
       }
       ready = true;
+      initialized(true);
       if (!saved || items.length && !saved.items.length) changed();
     };
   };

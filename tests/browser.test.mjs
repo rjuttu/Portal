@@ -5,6 +5,73 @@ import { readFileSync } from "node:fs";
 import { unzipSync } from "fflate";
 import { start } from "./server.mjs";
 
+test("Four independent devices sync and display participant presence", {timeout:120000}, async t => {
+  const page = await setup(t, true);
+  const {a,p,click,wait,close} = await pair(page);
+  const clients = [a,p];
+  for (let n=0;n<2;n++) {
+    await a.evaluate(() => post({invite:true}));
+    await a.waitForFunction(() => state?.code);
+    const guest = await page({viewport:{width:768,height:1024}});
+    await guest.evaluate(code => joinRoom(code), await a.evaluate(() => state.code));
+    await click(guest,"Request entry");
+    await click(a,"Admit");
+    clients.push(guest);
+    for (const client of clients) {
+      await wait(client,clients.length-1);
+      await close(client);
+    }
+  }
+  for (const [n,client] of clients.entries()) {
+    await client.getByRole("button",{name:"People in this space"}).waitFor();
+    await client.evaluate(n => add(["device " + n]),n);
+  }
+  for (const client of clients) {
+    await client.waitForFunction(() => [0,1,2,3].every(n => items.some(i => i.text === "device " + n)),null,{timeout:60000});
+    await client.getByRole("button",{name:"People in this space"}).click();
+    assert.equal(await client.locator(".personRow").count(),4);
+    await close(client);
+  }
+});
+
+test("Switching spaces isolates boards, preserves the old board and shows people", {timeout:120000}, async t => {
+  const page = await setup(t, true);
+  const {a, p, click, wait, close} = await pair(page);
+  const other = await page();
+  await other.evaluate(() => { add(["other space"]); sharing(); });
+  await other.waitForFunction(() => state?.code);
+  const code = await other.evaluate(() => state.code);
+  await p.evaluate(() => add(["first space work"]));
+  await a.waitForFunction(() => items.some(i => i.text === "first space work"));
+  await p.evaluate(code => joinRoom(code), code);
+  await click(p,"Request entry");
+  await p.getByRole("heading",{name:"Switch spaces?"}).waitFor();
+  await close(p);
+  assert.ok(await p.evaluate(() => items.some(i => i.text === "first space work")));
+  await p.evaluate(code => joinRoom(code), code);
+  await click(p,"Request entry");
+  await click(p,"Switch spaces");
+  await other.getByRole("button",{name:"Admit"}).click();
+  await wait(p,1);
+  await p.waitForFunction(() => items.some(i => i.text === "other space"));
+  assert.equal(await p.evaluate(() => items.some(i => i.text === "first space work" || i.text === "private")),false);
+  await a.waitForFunction(() => state.users.length === 1);
+  assert.ok(await a.evaluate(() => items.some(i => i.text === "first space work")));
+  await close(p);
+  await p.getByRole("button",{name:"People in this space"}).click();
+  await p.getByLabel("Your presence color").fill("#123abc");
+  await click(p,"Save color");
+  await other.waitForFunction(() => Object.values(state.colors).includes("#123abc"));
+  await p.evaluate(() => recentBoards());
+  await p.getByRole("button",{name:/My space ·/}).first().click();
+  await click(p,"Open board");
+  await p.waitForFunction(() => !state && items.some(i => i.text === "first space work"));
+  assert.equal(await p.evaluate(() => items.some(i => i.text === "other space")),false);
+  await p.reload();
+  await p.waitForFunction(() => items.some(i => i.text === "first space work"));
+  await other.waitForFunction(() => state.users.length === 1);
+});
+
 test("Incoming files appear before their originals finish transferring", { timeout: 90000 }, async (t) => {
   const { a, p } = await pair(await setup(t, true));
   let release;

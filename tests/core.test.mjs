@@ -1,6 +1,31 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { start } from "./server.mjs";
+test("Spaces support multiple participants, presence and host handoff", async (t) => {
+  const base = await start(t), host = client(base), guests = Array.from({length:4}, () => client(base));
+  let {state} = await host({create:true,alias:"Host",color:"#7545d3"});
+  for (const [i, guest] of guests.entries()) {
+    const pending = await guest({join:state.code,alias:"Guest " + i});
+    assert.ok(pending.state.words);
+    const accepted = await host({approve:pending.state.words});
+    assert.equal(accepted.state.users.length, i + 2);
+    state = (await host({invite:true})).state;
+  }
+  const update = await guests[0]({color:"#123abc",presence:"Idle"});
+  const guestId = update.state.id;
+  state = (await host()).state;
+  assert.equal(state.colors[guestId],"#123abc");
+  assert.equal(state.presence[guestId],"Idle");
+  await guests[0]({presence:"Active"});
+  assert.equal((await host()).state.presence[guestId],"Active");
+  await host({depart:true});
+  const promoted = (await guests[0]()).state;
+  assert.equal(promoted.users[0],guestId);
+  assert.equal(promoted.resume,true);
+  assert.equal(promoted.users.length,4);
+  assert.ok((await host()).error);
+  assert.ok((await guests[0]({invite:true})).state.code);
+});
 test("Binary relay batches preserve order and enforce recipient access", async (t) => {
   const base = await start(t);
   function peer() {

@@ -14,7 +14,7 @@ Portal is a web preview for people who trust each other. Use sample content whil
 | Location | Data | Lifetime |
 | --- | --- | --- |
 | Browser tab | Items, drawing previews and undo history | In memory while the page is open |
-| Browser storage | Current Board, original files, drawings, appearance, alias and cached application assets | Until replaced, cleared or evicted by the browser |
+| Browser storage | Current and recent Boards, original files, drawings, appearance, alias, chosen presence color and cached application assets | Until cleared or evicted by the browser |
 | Coordinator | Space membership, keys for negotiation, invitation state, connection signals and rate-limit data | Temporary records with expiration and cleanup on subsequent activity |
 | Fallback queue | Encrypted delivery packets and sequence metadata | Packets are removed after acknowledgment or expire after two minutes and are cleaned up on subsequent activity. Sequence metadata can remain for up to one day. |
 | Your device | Downloads, ZIP archives and local Board files | Until you delete them |
@@ -23,7 +23,7 @@ Camera frames are decoded locally. The coordinator exchanges public keys. It see
 
 ## Current boundaries
 
-- Three clients per Space. Invitations last five minutes. The default Space timer is one hour.
+- Up to 32 clients per Space. Invitations last five minutes. The default Space timer is one hour. Device and network capacity can limit practical group size.
 - A host that stops contacting the service for about 90 seconds can lose the Space even with an indefinite timer. Background tabs and network changes can interrupt delivery.
 - Local ZIP export is capped at 128 MiB per archive. Browser memory and available storage constrain file handling.
 - Simultaneous changes to one object may conflict. Some formats require opening a downloaded file in another application.

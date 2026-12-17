@@ -2589,3 +2589,33 @@ dialog.settings {
 .incomingTile b {overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .incomingTile small {color:var(--muted)}
 .incomingTile progress {width:100%;height:6px;accent-color:var(--accent)}
+#presenceDock {
+  position:fixed; top:78px; right:16px; z-index:5; display:flex; align-items:center;
+  padding:5px 9px; gap:3px; border:1px solid var(--line); border-radius:24px;
+  background:var(--panel); box-shadow:var(--shadow);
+}
+#presenceDock[hidden] {display:none}
+.personAvatar {
+  position:relative; display:inline-flex; align-items:center; justify-content:center; flex:none;
+  width:30px; height:30px; border-radius:50%; background:var(--person-color); color:var(--person-ink);
+}
+.personAvatar svg {width:19px;height:19px;fill:currentColor}
+.personAvatar i {
+  position:absolute; right:-1px; bottom:-1px; width:9px; height:9px; border:2px solid var(--panel);
+  background:#13a477; border-radius:50%;
+}
+.personAvatar[data-status="Idle"] i {background:#92909c}
+.peopleExtra {font-size:12px;font-weight:700;color:var(--muted);padding:0 3px}
+.personRow {display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line)}
+.personRow div {display:flex;flex-direction:column;gap:3px}
+.personRow small {color:var(--muted)}
+.personSwatches {display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}
+.personSwatches button {width:26px;height:26px;padding:0;border-radius:50%;border:1px solid var(--line)}
+.peopleMobile {display:none}
+@media(max-width:600px) {
+  #presenceDock {top:65px;left:50%;right:auto;transform:translateX(-50%);padding:3px 5px;gap:2px}
+  #presenceDock .personAvatar {width:24px;height:24px}
+  #presenceDock .personAvatar svg {width:15px;height:15px}
+  #presenceDock .personAvatar:nth-child(3), #presenceDock .peopleDesktop {display:none}
+  #presenceDock .peopleMobile {display:inline}
+}

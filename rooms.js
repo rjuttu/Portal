@@ -24,9 +24,100 @@ function heroName() {
   );
 }
 let alias = heroName();
+const personPalette = ["#7545d3","#c45c13","#08775e","#2765c4","#b52c68","#657321","#087e91","#9850a4"];
+let chosenPresenceColor = "";
 try {
   alias = localStorage.getItem("portal-alias") || alias;
+  const color = localStorage.getItem("portal-person-color") || "";
+  if (/^#[0-9a-f]{6}$/i.test(color)) chosenPresenceColor = color;
 } catch {}
+const presenceDock = el(board, "button");
+presenceDock.id = "presenceDock";
+presenceDock.hidden = true;
+presenceDock.setAttribute("aria-label", "People in this space");
+presenceDock.onclick = presencePanel;
+let presenceSignature = "", activityAt = Date.now(), presenceSentAt = 0, lastPresence = "";
+function personAvatar(id, color, status) {
+  const node = document.createElement("span");
+  node.className = "personAvatar";
+  node.style.setProperty("--person-color", color);
+  const rgb = color.match(/[0-9a-f]{2}/gi)?.map(v => parseInt(v, 16)) || [117,69,211];
+  const light = (rgb[0] * 299 + rgb[1] * 587 + rgb[2] * 114) / 1000;
+  node.style.setProperty("--person-ink", light > 155 ? "#16121c" : "#fff");
+  node.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8" fill="currentColor"/></svg><i></i>';
+  node.dataset.status = status;
+  node.title = device(id) + " · " + status;
+  return node;
+}
+function renderPresence() {
+  const users = state?.users || [];
+  presenceDock.hidden = !users.length;
+  const signature = JSON.stringify([users, state?.names, state?.colors, state?.presence]);
+  if (signature === presenceSignature) return;
+  presenceSignature = signature;
+  presenceDock.replaceChildren();
+  for (const [i, id] of users.slice(0, 3).entries())
+    presenceDock.append(personAvatar(id, state.colors?.[id] || personPalette[i % personPalette.length], state.presence?.[id] || "Active"));
+  if (users.length > 3) el(presenceDock, "span", "+" + (users.length - 3)).className = "peopleExtra peopleDesktop";
+  if (users.length > 2) el(presenceDock, "span", "+" + (users.length - 2)).className = "peopleExtra peopleMobile";
+  presenceDock.title = users.length + " people · View people";
+  if (panel.open && heading.textContent === "People")
+    for (const row of bodyPanel.querySelectorAll("[data-person]")) {
+      const status = row.querySelector(".personStatus");
+      if (status) status.textContent = state?.presence?.[row.dataset.person] || "Active";
+    }
+}
+function presencePanel() {
+  if (!state?.users) return;
+  const out = sheet("People");
+  for (const [i, id] of state.users.entries()) {
+    const row = el(out, "div");
+    row.className = "personRow";
+    row.dataset.person = id;
+    row.append(personAvatar(id, state.colors?.[id] || personPalette[i % personPalette.length], state.presence?.[id] || "Active"));
+    const label = el(row, "div");
+    el(label, "b", device(id) + (id === state.id ? " · You" : ""));
+    el(label, "small", state.presence?.[id] || "Active").className = "personStatus";
+  }
+  el(out, "h3", "Your color");
+  const swatches = el(out, "div");
+  swatches.className = "personSwatches";
+  const color = el(out, "input");
+  color.type = "color";
+  color.setAttribute("aria-label", "Your presence color");
+  color.value = state.colors?.[state.id] || personPalette[0];
+  for (const c of personPalette) {
+    const swatch = btn("", () => { color.value = c; }, false, swatches);
+    swatch.style.backgroundColor = c;
+    swatch.title = c;
+    swatch.setAttribute("aria-label", "Choose " + c);
+  }
+  btn("Save color", () => {
+    chosenPresenceColor = color.value;
+    try { localStorage.setItem("portal-person-color", chosenPresenceColor); } catch {}
+    post({color: chosenPresenceColor});
+    panel.close();
+  }, true);
+}
+function updatePresence() {
+  if (!state?.users) return;
+  const now = Date.now(), status = document.hidden || now - activityAt >= 60000 ? "Idle" : "Active";
+  if (status !== lastPresence || (status === "Active" && now - presenceSentAt >= 20000)) {
+    lastPresence = status;
+    presenceSentAt = now;
+    post({presence: status});
+  }
+}
+for (const event of ["pointerdown", "pointermove", "keydown", "touchstart"])
+  window.addEventListener(event, () => {
+    if (Date.now() - activityAt > 1000) activityAt = Date.now();
+    if (lastPresence === "Idle") updatePresence();
+  }, {passive: true});
+document.addEventListener("visibilitychange", () => {
+  if (!document.hidden) activityAt = Date.now();
+  updatePresence();
+});
+setInterval(updatePresence, 10000);
 function nameControl() {
   const button = btn("You · " + alias, () => {
     const input = field("Display name", alias);
@@ -84,6 +175,7 @@ function reset(t) {
   reconnecting = false;
   version++;
   state = null;
+  lastPresence = "";
   sharedCopies.clear();
   plannedEnd = undefined;
   updateDoor();
@@ -96,6 +188,7 @@ function reset(t) {
   peers.clear();
   audience.textContent = "Private";
   document.querySelector(".right .primary").textContent = "Invite";
+  renderPresence();
   if (
     panel.open &&
     ["Invite", "Join", "Sending", "Space timer", "Space closing soon"].includes(
@@ -129,7 +222,7 @@ function connect(m) {
   ));
   socket.onopen = () => {
     if (ws === socket)
-      post({ ...m, alias, auto: true, compact: true, previews: true, pipeline: true, fastRelay: true, instant: true });
+      post({ ...m, alias, color: chosenPresenceColor || undefined, auto: true, compact: true, previews: true, pipeline: true, fastRelay: true, instant: true });
   };
   socket.onclose = () => {
     if (ws !== socket) return;
@@ -279,7 +372,7 @@ function joinRoom(value = "") {
   el(
     bodyPanel,
     "small",
-    "You’ll join the shared Board. Your existing local items stay private.",
+    "Joining opens the other space’s Board. Your current board will be kept on this device.",
   );
   const a = field("Space code or link", value);
   a.autocomplete = "off";
@@ -321,25 +414,80 @@ function joinRoom(value = "") {
   if (!matchMedia("(pointer: coarse)").matches) a.focus();
 }
 function switchRoom(request) {
-  const proceed = () => {
-    if (state) {
-      post({ leave: true });
-      ws?.close();
-      ws = null;
-      reset("Left space.");
-    }
-    enter();
+  const proceed = () => changeWorkspace(null, () => {
     sheet("Join");
     el(bodyPanel, "p", "Requesting entry…");
     connect(request);
-  };
-  if (state)
-    departure(
-      state.resume ? "End current space?" : "Leave current space?",
-      "Switch spaces",
-      proceed,
-    );
+  });
+  if (state || items.length || past.length)
+    departure("Switch spaces?", "Switch spaces", proceed,
+      "Your current board will be saved on this device. The new space opens with its own board." +
+      (state?.resume && state.users.length > 1 ? " Host control passes to the next participant." : ""));
   else proceed();
+}
+let workspaceSwitching = false;
+function disconnectSpace(end = false) {
+  const socket = ws;
+  ws = null;
+  if (socket?.leave) void socket.leave(end);
+  else if (socket) {
+    if (socket.readyState === 1) socket.send(JSON.stringify(end ? {leave:true} : {depart:true}));
+    socket.close();
+  }
+  if (socket || state) reset(end ? "Space ended." : "Left space.");
+}
+async function changeWorkspace(target = null, after = null, end = false) {
+  if (workspaceSwitching) return;
+  workspaceSwitching = true;
+  if (editing) editing.blur();
+  sheet("Switching boards");
+  el(bodyPanel, "p", "Keeping your current board on this device…");
+  try {
+    const saved = await window.portalWorkspaces.switchTo(target);
+    disconnectSpace(end);
+    items = saved ? saved.items.map(i => {
+      const {from, source, reference, liveKey, livePeer, sent, delivered, mask, ...rest} = i;
+      return {...rest, restored: true};
+    }) : [];
+    if (saved) serial = Math.max(serial, saved.serial || 0, ...items.map(i => i.id));
+    sel.clear();
+    past = [];
+    future = [];
+    received.clear();
+    copiedFile = null;
+    last = gesture = null;
+    listing = false;
+    boardTitle.value = saved?.title || "My space";
+    z = saved?.z > 0 ? saved.z : 1;
+    ox = Number.isFinite(saved?.ox) ? saved.ox : 0;
+    oy = Number.isFinite(saved?.oy) ? saved.oy : 0;
+    setPaper(saved && Object.hasOwn(backgrounds, saved.paper) ? saved.paper : "Dots");
+    enter();
+    paint();
+    panel.close();
+    if (after) after();
+    else say(saved ? "Saved board opened privately." : "New private board.");
+  } catch {
+    panel.close();
+    say("Could not open that board. Your current space is unchanged.");
+  } finally { workspaceSwitching = false; }
+}
+async function recentBoards() {
+  const out = sheet("Recent boards");
+  el(out, "p", "Boards saved on this device when you switched spaces.");
+  const list = el(out, "div");
+  const boards = await window.portalWorkspaces.list();
+  if (!list.isConnected || heading.textContent !== "Recent boards") return;
+  if (!boards.length) el(list, "small", "No previous boards yet.");
+  for (const board of boards) {
+    btn((board.title || "My space") + " · " + board.count + " items", () => {
+      const open = () => changeWorkspace(board.id);
+      if (state || items.length || past.length)
+        departure("Open saved board?", "Open board", open,
+          "Your current board will be kept on this device before opening the saved board.");
+      else open();
+    }, false, list);
+  }
 }
 function roomInfo() {
   const out = sheet("Privacy settings");
@@ -369,7 +517,7 @@ function roomInfo() {
           post({ visible: !state.discovery });
           panel.close();
         });
-    } else if (state.users.length < 3)
+    } else if (state.users.length < (state.capacity ?? 3))
       btn(
         "Unlock",
         () => {
@@ -389,10 +537,7 @@ function roomInfo() {
       departure(
         host ? "End space?" : "Leave space?",
         host ? "End for everyone" : "Leave space",
-        () => {
-          post({ leave: true });
-          reset("Space closed.");
-        },
+        () => changeWorkspace(null, null, host),
       ),
     false,
     out,
@@ -447,6 +592,7 @@ function shareInvite(code) {
 
 function render() {
   updateDoor();
+  renderPresence();
   document.querySelector(".right .primary").textContent = state
     ? "Invite"
     : "Invite";
@@ -559,13 +705,13 @@ function sharing() {
     if (reachable && navigator.share)
       btn("Send link…", () => shareInvite(code));
   } else if (host) {
-    if (users.length < 3)
+    if (users.length < (state.capacity ?? 3))
       btn(
         users.length === 1 ? "New invite" : "Invite another",
         () => post({ invite: true }),
         true,
       );
-    else el(room, "small", "Space full · 3 devices");
+    else el(room, "small", "Space full · " + users.length + " devices");
   }
   for (const [id, p] of peers) {
     const row = el(room, "div");

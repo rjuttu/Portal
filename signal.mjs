@@ -1,4 +1,7 @@
 const ttl = 90000;
+const maxSpaceMembers = 32;
+const presenceColors = ["#7545d3","#c45c13","#08775e","#2765c4","#b52c68","#657321","#087e91","#9850a4"];
+const validColor = color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color);
 const newId = () => crypto.randomUUID();
 const pin = () =>
   String(crypto.getRandomValues(new Uint32Array(1))[0] % 1000000).padStart(
@@ -45,6 +48,9 @@ export async function signal(request, DB, binaryFrames = null) {
     pipeline: m.pipeline === true,
     fastRelay: m.fastRelay === true,
     instant: m.instant === true,
+    color: validColor(m.color) ? m.color.toLowerCase() : null,
+    activeAt: now,
+    idle: false,
     auto: m.auto === true,
     key,
     id: newId(),
@@ -154,6 +160,7 @@ export async function signal(request, DB, binaryFrames = null) {
       relayAccepted = false;
     if (!id && m.create) {
       user = member();
+      user.color ||= presenceColors[0];
       user.role = "Host";
       s = {
         users: [user],
@@ -193,9 +200,11 @@ export async function signal(request, DB, binaryFrames = null) {
         return true;
       });
       if (!id) {
-        if (!s.code || s.pending || s.users.length >= 3)
+        if (!s.code || s.pending || s.users.length >= maxSpaceMembers)
           return fail("Invitation unavailable or busy.");
         user = member();
+        user.color ||= presenceColors.find(c => !s.users.some(p => p.color === c)) ||
+          presenceColors[s.users.length % presenceColors.length];
         user.words = "Portal " + pin();
         s.pending = user;
         changed = true;
@@ -208,6 +217,18 @@ export async function signal(request, DB, binaryFrames = null) {
           changed = true;
         }
         const host = user === s.users[0];
+        if (validColor(m.color) && user.color !== m.color.toLowerCase()) {
+          user.color = m.color.toLowerCase();
+          changed = true;
+        }
+        if (m.presence === "Active" || m.presence === "Idle") {
+          const idle = m.presence === "Idle";
+          if (user.idle !== idle || (!idle && now - (user.activeAt || 0) >= 15000)) {
+            user.idle = idle;
+            if (!idle) user.activeAt = now;
+            changed = true;
+          }
+        }
         if (now - user.seen > 12000) {
           user.seen = now;
           changed = true;
@@ -216,7 +237,25 @@ export async function signal(request, DB, binaryFrames = null) {
           user.queue.shift();
           changed = true;
         }
-        if (m.leave) {
+        if (m.depart) {
+          if (host && s.users.length === 1) {
+            await DB.batch([
+              run("DELETE FROM spaces WHERE id=?", id),
+              run("DELETE FROM spaces WHERE id LIKE ?", "relay:" + id + ":%"),
+            ]);
+            return fail("Space ended.");
+          }
+          if (user === s.pending) lock();
+          else {
+            s.users = s.users.filter(p => p !== user);
+            if (host) {
+              s.users[0].role = "Host";
+              lock();
+            }
+          }
+          changed = true;
+        }
+        if (m.leave && !m.depart) {
           if (host) {
             await DB.batch([
               run("DELETE FROM spaces WHERE id=?", id),
@@ -289,9 +328,9 @@ export async function signal(request, DB, binaryFrames = null) {
             }
           }
         }
-        if (host) {
+        if (host && !m.depart) {
           if (m.lock) lock();
-          if (m.invite && s.users.length < 3) {
+          if (m.invite && s.users.length < maxSpaceMembers) {
             lock();
             s.code = pin();
             s.until = now + 300000;
@@ -368,7 +407,7 @@ export async function signal(request, DB, binaryFrames = null) {
       ).run();
       if (!result.meta.changes) continue;
     }
-    if (m.leave) return fail("Left space.");
+    if (m.leave || m.depart) return fail("Left space.");
     if (relayOnly === true && typeof m.box === "string")
       return { accepted: relayAccepted, backpressure };
     const state =
@@ -380,11 +419,14 @@ export async function signal(request, DB, binaryFrames = null) {
             via: user.via || {},
             keys: Object.fromEntries(s.users.map((p) => [p.id, p.pub])),
             names: Object.fromEntries(s.users.map((p) => [p.id, p.alias])),
+            colors: Object.fromEntries(s.users.map((p, i) => [p.id, p.color || presenceColors[i % presenceColors.length]])),
+            presence: Object.fromEntries(s.users.map(p => [p.id, p.idle || now - (p.activeAt || p.seen) > 60000 ? "Idle" : "Active"])),
             previews: s.users.filter((p) => p.previews).map((p) => p.id),
             compact: s.users.filter((p) => p.compact).map((p) => p.id),
             pipeline: s.users.filter((p) => p.pipeline).map((p) => p.id),
             fastRelay: s.users.filter((p) => p.fastRelay).map((p) => p.id),
             batchRelay: true,
+            capacity: maxSpaceMembers,
             instant: s.users.filter((p) => p.instant).map((p) => p.id),
             auto: s.users.filter((p) => p.auto).map((p) => p.id),
             roles: Object.fromEntries(s.users.map((p) => [p.id, p.role])),

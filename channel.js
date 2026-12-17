@@ -139,6 +139,17 @@ class PortalChannel {
     this.readyState = 3;
     clearTimeout(this.timer);
   }
+  leave(endSpace = false) {
+    const id = this.id, secret = this.secret;
+    this.close();
+    if (!id) return Promise.resolve();
+    return fetch("/signal", {
+      method: "POST", keepalive: true,
+      headers: {"Content-Type": "application/json"},
+      body: JSON.stringify({id, secret, action: endSpace ? {leave: true} : {depart: true}}),
+      signal: AbortSignal.timeout(5000),
+    }).catch(() => {});
+  }
   nextDelay() {
     if (this.failures) return Math.min(2000, this.failures * 400);
     if (this.blocked) return 15;

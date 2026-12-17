@@ -32,8 +32,8 @@ Portal replaces the email-to-yourself routine with a temporary workspace. Open i
 - **Capture** by dropping, pasting or attaching files. Double-click empty space to write.
 - **Organize** with selection, drag, resize, Tidy, list view and search. Zoom out to see distant items.
 - **Draw** with pencil, marker, shapes, lines, text, a ruler and a stroke eraser. Ink stays behind tiles.
-- **Collaborate** with up to three connected clients. Supported pen tools show a named preview while someone draws.
-- **Keep your work** automatically in this browser. Reopen Portal on the same browser to restore the current Board, including original files, drawings and Canvas settings. Use original downloads, ZIP export or a local `.portal` snapshot for a portable copy.
+- **Collaborate** with up to 32 connected clients per Space. The People control shows each participant’s color and activity. Supported pen tools show a named preview while someone draws.
+- **Keep your work** automatically in this browser. Switching Spaces saves the previous Board under Recent boards and opens the destination’s own Board. A departing host passes control to the next participant. Reopen Portal on the same browser to restore the current Board, including original files, drawings and Canvas settings. Use original downloads, ZIP export or a local `.portal` snapshot for a portable copy.
 
 | Shortcut | Action |
 | --- | --- |

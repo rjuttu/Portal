@@ -19,7 +19,8 @@ flowchart LR
 | `index.html`, `style.css`, `studio.css` | Landing page, Board layout, themes and responsive controls |
 | `app.js` | Coordinate transforms, selection, tile rendering, editing, history and archive export |
 | `studio.js` | Product demo, drawing tools, live stroke previews, snapshots and timer UI |
-| `rooms.js` | Approval, membership, invitations, roles and item reconciliation |
+| `rooms.js` | Approval, membership, invitations, roles, presence, Space switching and item reconciliation |
+| `persist.js` | Local Board snapshots and recovery of previous Boards |
 | `wire.js` | Peer negotiation, compact messages, block verification and encrypted fallback |
 | `channel.js`, `scan.js` | Adaptive signaling requests, QR generation and local camera decoding |
 | `signal.mjs`, `fetch.mjs` | Space state transitions, queue delivery and HTTP routing |
@@ -34,7 +35,7 @@ flowchart LR
 3. Clients try a direct data channel. When negotiation stalls, supported clients derive pairwise AES-GCM keys using ephemeral P-256 ECDH keys. The coordinator forwards sealed messages. The site remains trusted for key exchange.
 4. Small additions and verified blocks can be in flight concurrently with capable peers. Files retain their original bytes. The receiver checks SHA-256 digests before acknowledging blocks. Preview strokes are transient and the final drawing is stored as a PNG.
 5. When direct connectivity fails, capable peers exchange encrypted frames through separate temporary records. The binary relay avoids Base64 expansion over the network. The coordinator checks current membership on each read and write, limits the outstanding window, and removes acknowledged frames. Older clients use the original relay queue.
-5. Each tab maintains its own item model and viewport. A local snapshot can restore a layout. There is no durable cloud document or general-purpose conflict resolution service.
+6. Each tab maintains its own item model and viewport. Switching Spaces archives the old Board locally and starts a separate Board. A departing host transfers control to the next participant. A local snapshot can restore a layout. There is no durable cloud document or general-purpose conflict resolution service.
 
 ## Building and hosting
 

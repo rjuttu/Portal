@@ -792,6 +792,10 @@ function startChoice() {
         j ? "Use an invitation" : "Your private board",
       ).setAttribute("aria-hidden", "true");
   });
+  void window.portalWorkspaces?.list().then(boards => {
+    if (boards.length && panel.open && heading.textContent === "Open Portal")
+      btn("Recent boards", recentBoards);
+  });
 }
 function keyGuide() {
   const out = sheet("Shortcuts");
@@ -852,6 +856,7 @@ function more() {
       closeDo(() => picker.click()),
     );
     btn("Open board", () => restore.click());
+    btn("Recent boards", recentBoards);
   });
   clearOption();
   icons(bodyPanel);
