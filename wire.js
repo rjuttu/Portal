@@ -74,6 +74,7 @@ function bind(p, x, d) {
     size = buffered = 0;
   }
   d.onclose = () => {
+    if (p.dc !== d || peers.get(x) !== p) return;
     renderPresence();
     if (!p.relay && state?.keys?.[x]) requestFallback(p, x);
     else p.live = null;
@@ -103,8 +104,10 @@ function bind(p, x, d) {
         return;
       }
       const m = JSON.parse(data);
+      if (!boardPeer(x) && (m.preview || m.announce || m.layout?.live || m.revise ||
+          m.moveCopy || m.eraseStroke || m.discussion)) return;
       if (m.announce) {
-        if (p.pipeline) showIncoming(x, m.announce, m.size);
+        if (canRevise(x) && p.pipeline) showIncoming(x, m.announce, m.size);
         return;
       }
       if (m.cancelAnnounce) {
@@ -116,6 +119,7 @@ function bind(p, x, d) {
         p.receipts.get(m.receipt)?.(true);
         return;
       }
+      if (m.layout?.live && !canRevise(x)) return;
       if (m.compact) {
         const raw = decode64(m.compact.data);
         if (
@@ -124,6 +128,7 @@ function bind(p, x, d) {
         )
           throw Error();
         if (peers.get(x) !== p || p.dc !== d) return;
+        if (m.layout?.live && (!boardPeer(x) || !canRevise(x))) return;
         removeIncoming(x, m.layout?.live);
         receive(
           m.compact.text
@@ -204,7 +209,7 @@ function bind(p, x, d) {
       checking = true;
       const digest = await hash(block);
       checking = false;
-      if (meta !== item || peers.get(x) !== p) return;
+      if (meta !== item || peers.get(x) !== p || p.dc !== d) return;
       if (digest !== m.hash) throw Error();
       blocks.push(block);
       size += buffered;
@@ -212,9 +217,10 @@ function bind(p, x, d) {
       parts = [];
       buffered = 0;
       if (size === item.size) {
+        if (item.layout?.live && (!boardPeer(x) || !canRevise(x))) { clear(); return; }
         const body = new Blob(blocks);
         const text = item.text ? await body.text() : "";
-        if (meta !== item || peers.get(x) !== p) return;
+        if (meta !== item || peers.get(x) !== p || p.dc !== d) return;
         removeIncoming(x, item.layout?.live);
         receive(
           item.text ? text : new File([body], item.name, { type: item.type }),
@@ -238,10 +244,11 @@ function bind(p, x, d) {
     return next;
   };
 }
-async function transfer(p, b, v, layout, progress = null) {
+async function transfer(p, b, v, layout, progress = null, signal) {
   const d = p.dc, stream = p.live;
   function check() {
-    if (reconnecting || ws?.readyState !== 1 || !state ||
+    signal?.throwIfAborted();
+    if ((layout.live && !canModifyBoard()) || p.dc !== d || reconnecting || ws?.readyState !== 1 || !state ||
       (state.end && Date.now() >= state.end) ||
       (layout.live ? !stream || stream !== p.live || ![...peers.values()].includes(p) : v !== version) ||
       d.readyState !== "open") throw Error("Transfer closed");
@@ -255,6 +262,7 @@ async function transfer(p, b, v, layout, progress = null) {
   const windowSize = p.pipeline ? (p.relay ? (p.fastRelay ? 8 : 4) : 16) : 1;
   const pending = [], acks = new Map();
   const cancel = () => { for (const finish of [...acks.values()]) finish(false); };
+  signal?.addEventListener("abort",cancel,{once:true});
   p.blockAcks = acks;
   p.reject = cancel;
   function acknowledge(token) {
@@ -272,7 +280,8 @@ async function transfer(p, b, v, layout, progress = null) {
     const { ack, end } = pending.shift();
     if (!await ack) throw Error("Verification timed out");
     check();
-    if (progress) {
+    if (progress?.file) progress.verified = end;
+    else if (progress) {
       progress.value = end;
       progress.previousElementSibling.style.setProperty("--done", (end / progress.max) * 360 + "deg");
       progress.title = end + " bytes verified";
@@ -284,7 +293,9 @@ async function transfer(p, b, v, layout, progress = null) {
     for (let offset = 0; offset < b.size || offset === 0; offset += blockSize) {
       const block = b.slice(offset, offset + blockSize), digest = await hash(block);
       for (let off = 0; off < block.size; off += chunkSize) {
+        const deadline = Date.now() + 30000;
         while (d.bufferedAmount > highWater) {
+          if (Date.now() > deadline) throw Error("Send buffer stalled");
           check();
           await new Promise(resolve => {
             if (!d.addEventListener) return setTimeout(resolve, 8);
@@ -315,6 +326,7 @@ async function transfer(p, b, v, layout, progress = null) {
     while (pending.length) await completeFirst();
   } finally {
     cancel();
+    signal?.removeEventListener("abort",cancel);
     if (p.blockAcks === acks) delete p.blockAcks;
     if (p.reject === cancel) delete p.reject;
   }
@@ -472,7 +484,7 @@ async function useRelay(p, x) {
   bind(p, x, dc);
   if (p.fastRelay && socket.pullBoxes) {
     (async () => {
-      let acknowledged = 0, idle = 0;
+      let acknowledged = 0, idle = 0, failures = 0;
       while (socket === ws && peers.get(x) === p && dc.readyState === "open") {
         try {
           const frames = await socket.pullBoxes(x, acknowledged);
@@ -481,10 +493,12 @@ async function useRelay(p, x) {
             await dc.accept({ ...frame, from: x });
             acknowledged = frame.seq;
           }
+          failures = 0;
           idle = frames.length ? 0 : Math.min(idle + 1, 3);
           if (idle) await new Promise(r => setTimeout(r, document.hidden ? 1200 : idle * 80));
         } catch {
-          await new Promise(r => setTimeout(r, 500));
+          if (++failures >= 6) { dc.close(); return; }
+          await new Promise(r => setTimeout(r, Math.min(4000,250*2**failures)));
         }
       }
     })();

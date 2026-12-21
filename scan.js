@@ -87,3 +87,21 @@ window.scanPortal = async function (root, input, submit, button) {
       "Camera unavailable. Allow camera access in browser settings or enter your Space code.";
   }
 };
+
+window.readInviteImage = async function(file) {
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    image.src=url;
+    await image.decode();
+    const scale=Math.min(1,1600/Math.max(image.naturalWidth,image.naturalHeight));
+    const canvas=document.createElement("canvas");
+    canvas.width=Math.round(image.naturalWidth*scale);
+    canvas.height=Math.round(image.naturalHeight*scale);
+    const ctx=canvas.getContext("2d");
+    ctx.drawImage(image,0,0,canvas.width,canvas.height);
+    const result=jsQR(ctx.getImageData(0,0,canvas.width,canvas.height).data,canvas.width,canvas.height);
+    if (!result?.data.startsWith(location.origin+"/#") || !/^\d{6}$/.test(result.data.slice(location.origin.length+2))) throw Error();
+    return result.data;
+  } finally { URL.revokeObjectURL(url); }
+};

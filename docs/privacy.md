@@ -5,10 +5,14 @@ Portal is a web preview for people who trust each other. Use sample content whil
 ## Before admitting a device
 
 - Check the comparison phrase on both devices. Display names and generated aliases are self-selected, not proof of identity.
-- Admission gives the new participant edit access and shares the existing host Board. Start a fresh Board if any items should stay private. The joining browser’s previous local items are excluded from automatic sharing.
+- Admit grants editing and starts synchronization of new work. Earlier host items are excluded unless the host opts in during admission. Transfer only allows direct file delivery without automatic Board synchronization. Start a fresh Board if any items should stay private. The joining browser’s previous local items are excluded from automatic sharing.
 - Use **Settings → Manage users** to change access or remove someone, then press **Save**. Locking stops new requests. Existing participants keep access until removed or the Space ends.
 - The host can also select a participant in **People** and save their access. View permits reading and exporting, Comment adds feedback to host items, and Edit permits board changes.
 - A recipient can retain received material. Revoking access cannot recall a download or screenshot.
+
+Quick Send keeps the staged queue in tab memory until cleared or closed. It sends originals to the chosen participant. Received items can persist in that browser. Folder selection stages files individually and does not reconstruct the directory tree. A receipt means the receiving app verified the bytes. It does not confirm a download or durable save.
+
+Role and membership checks run at the coordinator and in receiving clients. The coordinator cannot inspect encrypted Board operations. Use current, compatible clients and trusted participants. A participant can redistribute their own copies. An old client may still broadcast earlier items.
 
 ## Data lifecycle
 
@@ -26,6 +30,7 @@ Camera frames are decoded locally. The coordinator exchanges public keys. It see
 
 - Up to 32 clients per Space. Invitations last five minutes. The default Space timer is one hour. Device and network capacity can limit practical group size.
 - A host that stops contacting the service for about 90 seconds can lose the Space even with an indefinite timer. Background tabs and network changes can interrupt delivery.
+- If IndexedDB cannot store File objects, the alternative local save path supports up to 32 MiB of files per Board. Save a portable copy before closing if local saving fails.
 - Local ZIP export is capped at 128 MiB per archive. Browser memory and available storage constrain file handling.
 - Simultaneous changes to one object may conflict. Some formats require opening a downloaded file in another application.
 - The current Board is saved locally in this browser. Reopening it does not restore an expired Space or its participants. Browser storage can be cleared or evicted, and private browsing may discard it on close. Export important work or save a `.portal` copy. Local data can be accessed by anyone using the same browser profile.

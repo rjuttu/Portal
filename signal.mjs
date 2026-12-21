@@ -238,7 +238,7 @@ export async function signal(request, DB, binaryFrames = null) {
           changed = true;
         }
         if (m.depart) {
-          if (host && s.users.length === 1) {
+          if (host && !s.users.slice(1).some(p => p.role !== "Transfer")) {
             await DB.batch([
               run("DELETE FROM spaces WHERE id=?", id),
               run("DELETE FROM spaces WHERE id LIKE ?", "relay:" + id + ":%"),
@@ -249,6 +249,8 @@ export async function signal(request, DB, binaryFrames = null) {
           else {
             s.users = s.users.filter(p => p !== user);
             if (host) {
+              const next = s.users.findIndex(p=>p.role !== "Transfer");
+              if (next > 0) s.users.unshift(...s.users.splice(next,1));
               s.users[0].role = "Host";
               lock();
             }
@@ -352,14 +354,14 @@ export async function signal(request, DB, binaryFrames = null) {
                 signal: { type: "offer", sdp: m.offer.sdp },
               });
             }
-            s.pending.role = "Edit";
+            s.pending.role = m.transferOnly === true ? "Transfer" : "Edit";
             s.users.push(s.pending);
             lock();
           }
           if (m.access && typeof m.access === "object") {
             for (const target of s.users.slice(1)) {
               const role = m.access[target.id];
-              if (["View", "Comment", "Edit"].includes(role)) {
+              if (target.role !== "Transfer" && ["View", "Comment", "Edit"].includes(role)) {
                 target.role = role;
                 changed = true;
               }
@@ -374,7 +376,7 @@ export async function signal(request, DB, binaryFrames = null) {
               s.users = s.users.filter((p) => p !== peer);
               changed = true;
             }
-            if (["View", "Comment", "Edit"].includes(m.role)) {
+            if (peer.role !== "Transfer" && ["View", "Comment", "Edit"].includes(m.role)) {
               peer.role = m.role;
               changed = true;
             }

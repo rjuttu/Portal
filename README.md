@@ -12,14 +12,16 @@
 
 Portal replaces the email-to-yourself routine with a temporary workspace. Open it without an account, put files, links, notes and sketches on a Board, then invite the devices or people you want to work with.
 
-## Try a handoff
+## Try a handoff in this checkout
 
-1. On your laptop, [open a Board](https://portal.burlyhumor16.chatgpt.site/board) and drop in a sample file.
-2. Choose **Invite**. On your phone, choose **Join → Scan QR code** or enter the six-digit code.
-3. Compare the phrase on both screens. Choose **Admit** on the host. The existing Board and new work sync automatically.
-4. Open the file on the phone, draw a line or add a note. Use **Save** for an editable local Board or **Export** for a ZIP.
+The public demo can lag behind local changes. Run the preview below and use two separate browser profiles for a local test.
 
-**Admission shares the existing Board and grants editing by default.** Start a fresh Space for a different audience. Keep sensitive data out of this web preview. See [privacy and limitations](docs/privacy.md).
+1. In the first profile, open a Board and drop in a sample file.
+2. Choose **Invite**. In the other profile, choose **Join** and enter the six-digit code. On a reachable HTTPS site you can also scan the QR code.
+3. Compare the phrase on both screens. Check **Include my earlier items** to include the sample, then choose **Admit**. New items sync automatically.
+4. Open the file in the second profile, draw a line or add a note. Use **Save** for an editable local Board or **Export** for a ZIP.
+
+**Admit grants editing by default.** To send only selected files, stage them in Quick Send, approve the request with **Transfer only**, then reopen Quick Send and choose the recipient. Start a fresh Space for a different audience. Keep sensitive data out of this web preview. See [privacy and limitations](docs/privacy.md).
 
 ## Inside Portal
 
@@ -30,7 +32,7 @@ Portal replaces the email-to-yourself routine with a temporary workspace. Open i
 | Canvas | The surface behind the Board, including dot, line and grid patterns |
 
 - **Capture** by dropping, pasting or attaching files. Double-click empty space to write.
-- **Organize** with selection, drag, resize, Tidy, list view and search. Zoom out to see distant items.
+- **Organize** with selection, drag, resize, Tidy, compact rows and search. Use Library for favorites, local folder paths, sorting and storage estimates. Zoom out to see distant items.
 - **Draw** with pencil, marker, shapes, lines, text, a ruler and a stroke eraser. Ink stays behind tiles.
 - **Collaborate** with up to 32 connected clients per Space. People shows each participant’s name, color and activity. Edit your profile there, or use host controls to set another participant’s access. Supported pen tools show a named preview while someone draws.
 - **Keep your work** automatically in this browser. Switching Spaces saves the previous Board under Recent boards and opens the destination’s own Board. A departing host passes control to the next participant. Reopen Portal on the same browser to restore the current Board, including original files, drawings and Canvas settings. Use original downloads, ZIP export or a local `.portal` snapshot for a portable copy.
@@ -39,7 +41,9 @@ Portal replaces the email-to-yourself routine with a temporary workspace. Open i
 | --- | --- |
 | Ctrl / ⌘ K | Find an action or item |
 | Ctrl / ⌘ F | Search the Board |
+| A | Open the Add menu |
 | N | Create a note |
+| Shift + drag | Snap items to the grid |
 | Shift + 2 | Fit the selection |
 | 0 | Fit the Board |
 | ? | Show shortcuts |

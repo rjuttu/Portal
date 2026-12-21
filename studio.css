@@ -632,9 +632,9 @@ dialog.menu .iconMenu button {
   animation: none;
 }
 .scene .token span {
-  color: #6433c9;
-  background: #ede5ff;
-  border: 1px solid #d7c5ff;
+  color: var(--fileInk,#6433c9);
+  background: var(--fileFill,#ede5ff);
+  border: 1px solid var(--fileLine,#d7c5ff);
   height: 69px;
   width: 61px;
   transition:
@@ -1039,9 +1039,9 @@ dialog.dropdown .iconMenu button {
   width: 61px;
   height: 69px;
   border-radius: 15px;
-  color: #6433c9;
-  background: #ede5ff;
-  border: 1px solid #d7c5ff;
+  color: var(--fileInk,#6433c9);
+  background: var(--fileFill,#ede5ff);
+  border: 1px solid var(--fileLine,#d7c5ff);
   box-shadow: 0 5px 12px #3420560f;
 }
 .sourceFile:hover span {
@@ -1063,7 +1063,7 @@ dialog.dropdown .iconMenu button {
   transform: none;
   padding: 0;
   background: transparent;
-  filter: drop-shadow(0 14px 16px #6524c52b);
+  filter: drop-shadow(0 14px 16px var(--halo,#6524c52b));
 }
 #demo .orbit svg {
   width: 100%;
@@ -1984,14 +1984,16 @@ dialog.settings {
   width: 160px;
   height: 160px;
   --origin: 28px;
-  --radius: 96px;
-  --diag: 68px;
+  --radius: 72px;
+  --sub: 48px;
+  --diag: 51px;
 }
 #panel.bloom.menu #bodyPanel button {
   top: auto;
   right: auto;
-  left: calc(var(--origin) - 30px + var(--x));
-  bottom: calc(var(--origin) - 30px + var(--y));
+  width:var(--sub); height:var(--sub);
+  left: calc(var(--origin) - var(--sub)/2 + var(--x));
+  bottom: calc(var(--origin) - var(--sub)/2 + var(--y));
   --dx: calc(0px - var(--x));
   --dy: var(--y);
 }
@@ -2029,8 +2031,9 @@ dialog.settings {
 @media (max-width: 660px) {
   #panel.bloom.menu {
     --origin: 24px;
-    --radius: 91px;
-    --diag: 64px;
+    --radius: 66px;
+    --sub: 44px;
+    --diag: 47px;
   }
 }
 @media (max-width: 450px) {
@@ -2738,3 +2741,94 @@ body.readOnlySpace #pad {pointer-events:none}
 #panel .timeEntry [aria-label="Indefinite"]::first-letter {font-size:19px}
 #panel .personStatus[data-status="Idle"]::before,.personAvatar[data-status="Idle"] i {background:#db9715}
 #panel .personStatus[data-status="Disconnected"]::before,.personAvatar[data-status="Disconnected"] i {background:#cf4356}
+
+#home .quickEntry {display:block;margin:10px auto 0;background:transparent;border:0;color:var(--accent);font-weight:600}
+.quickPanel .queueList {max-height:32dvh;overflow:auto;margin:12px 0}
+.quickPanel .queueList div {padding:8px 0;border-top:1px solid var(--line);overflow-wrap:anywhere}
+.quickPanel small {display:block;color:var(--muted)}
+.quickPanel progress {width:100%;accent-color:var(--accent)}
+#panel .quickPanel button {margin:4px 5px 4px 0}
+
+#panel.bloom.menu .row #plus {position:absolute;display:grid;place-items:center;inset:auto auto 0 0;width:calc(2 * var(--origin));height:calc(2 * var(--origin));padding:0;background:var(--deep,#6735c5);animation:none}
+#panel.bloom.menu .row #plus:after {display:none}
+#panel.bloom.menu .row #plus svg {grid-area:1/1;transform:rotate(45deg);color:white}
+#panel.bloom.menu .row button[hidden] {display:none!important}
+#surface.compact .card {height:auto;min-height:0;display:grid;grid-template-columns:minmax(0,1fr);padding:8px 12px}
+#surface.compact .card .preview {max-height:36px;white-space:nowrap;text-overflow:ellipsis}
+#surface.compact .card .preview p {margin:0}
+#surface.compact .card .preview :is(img,video) {max-height:36px}
+@media(prefers-reduced-motion:no-preference){
+  #panel.bloom.menu {animation:none}
+  #panel.bloom.menu #bodyPanel button {animation-duration:.17s}
+  #panel.bloom.menu #bodyPanel button:nth-child(2) {animation-delay:25ms}
+  #panel.bloom.menu #bodyPanel button:nth-child(3) {animation-delay:50ms}
+  #panel.bloom.menu #bodyPanel button {animation-fill-mode:backwards}
+}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+:root {accent-color:var(--accent);scrollbar-color:var(--muted) var(--bg)}
+:root.personal {--shadow:0 5px 22px color-mix(in srgb,var(--deep) 10%,transparent)}
+:root.personal.dark {--shadow:0 6px 22px #0005}
+:focus-visible {outline:2px solid var(--accent);outline-offset:3px}
+
+#panel .library > small,.libraryList small {display:block;color:var(--muted);font-weight:400}
+#panel .library select {width:48%;margin:8px 1%}
+.libraryList {max-height:42dvh;overflow:auto}
+.libraryList > div {display:flex;align-items:center;border-top:1px solid var(--line)}
+#panel .libraryList button {background:none;border:none;margin:0;width:auto;padding:10px;color:var(--ink);min-height:42px}
+#panel .libraryList button:first-of-type {flex:1;text-align:left;min-width:0;overflow-wrap:anywhere}
+#panel .libraryList button[aria-pressed] {font-size:21px;color:var(--accent)}
+
+#panel:not(.menu) .row > button:first-of-type {border:0;background:var(--bg);font-size:19px;border-radius:50%;color:var(--muted)}
+#panel:not(.menu) .row > button:hover {background:var(--soft);color:var(--ink)}
+#panel .spaceSettings {gap:0}
+#panel .spaceSettings h3 {font-size:12px;margin:16px 0 7px;letter-spacing:.045em}
+#panel .spaceSettings button {border-radius:0;min-height:48px;margin:0;padding:0 14px;gap:12px;position:relative}
+#panel .spaceSettings button+button {border-top:1px solid var(--line)}
+#panel .spaceSettings h3+button {border-radius:14px 14px 0 0}
+#panel .spaceSettings button:is(:last-child,:has(+h3)) {border-bottom-left-radius:14px;border-bottom-right-radius:14px}
+#panel .spaceSettings button:after {content:"";width:6px;height:6px;border:solid var(--muted);border-width:1.5px 1.5px 0 0;transform:rotate(45deg);margin-left:auto}
+.sendDrop {text-align:center;border:1px dashed color-mix(in srgb,var(--accent) 44%,var(--line));background:var(--bg);padding:22px 8px 14px;border-radius:18px;margin:12px 0}
+.sendDrop.over {background:var(--soft);border-color:var(--accent)}
+.sendDrop>svg {width:34px;display:block;margin:0 auto 10px;color:var(--accent)}
+.sendDrop small,.queueList small {display:block;color:var(--muted);margin:3px 0 10px}
+.queueList>div,.libraryTools,#panel .libraryTools button {display:flex;align-items:center;gap:9px}
+.queueList span {flex:1;min-width:0;font-size:14px}
+.queueList small {margin-bottom:0}
+.quickPanel .queueList:empty {display:none}
+#panel .queueList button {border:0;font-size:20px;width:44px;background:none}
+#panel .libraryTools button {justify-content:center;flex:1;margin:12px 0 6px;padding:8px 4px}
+.libraryTools svg,.libraryList>div>svg,.queueList svg {width:19px;flex:none;color:var(--accent)}
+.libraryList>div:hover {background:var(--bg)}
+#panel .libraryList button[aria-pressed] {min-width:44px}
+#panel .libraryList button:hover {background:var(--soft)}
+#panel .quickPanel progress {width:100%;display:block;height:10px}
+@media(prefers-reduced-motion:no-preference){
+ #panel:not(.menu)[open] {animation:sheetIn .18s ease-out}
+ #panel:not(.menu) button,.sendDrop {transition:background-color .15s,transform .15s}
+ #panel:not(.menu) button:active {transform:scale(.97)}
+ @keyframes sheetIn {from{opacity:.4;transform:translateY(9px)}}
+}
+
+#homeProfile {display:grid;place-items:center;border:0;background:transparent;width:42px;height:42px;padding:0;border-radius:50%;flex:none}
+#homeProfile:hover {background:var(--soft)}
+#homeProfile .personAvatar {width:32px;height:32px}
+#presenceDock:has(.personAvatar:only-child) {padding:5px}
+@media(max-width:520px){#home header {gap:5px}#home nav {margin-right:0}#homeProfile {width:36px}}
+:root.personal {
+ --shade1:color-mix(in srgb,var(--deep) 28%,white);
+ --shade2:color-mix(in srgb,var(--deep) 16%,white);
+ --fileInk:var(--deep);--fileFill:color-mix(in srgb,var(--deep) 10%,white);
+ --fileLine:color-mix(in srgb,var(--deep) 22%,white);
+ --halo:color-mix(in srgb,var(--deep) 18%,transparent);
+}
+:root.personal.dark {
+ --shade1:color-mix(in srgb,var(--deep) 36%,#15161a);
+ --shade2:color-mix(in srgb,var(--deep) 52%,#202126);
+ --fileInk:var(--accent);--fileFill:color-mix(in srgb,var(--deep) 24%,#191a20);
+ --fileLine:color-mix(in srgb,var(--deep) 50%,#363740);
+ --line:color-mix(in srgb,var(--deep) 24%,#363740);
+ --dot:color-mix(in srgb,var(--deep) 28%,#565861);
+}
+.personal #home .primary,.personal #board .primary {box-shadow:0 5px 16px var(--halo)}
+.personal .scene .solo span,.personal .scene .people span:first-child {background:var(--deep);color:white}
+.personal #surface[data-paper="Checks"],.personal #panel .swatches .dots[data-paper="Checks"],.personal #board .bottom #pattern[data-paper="Checks"]:before {background-color:var(--shade2)}

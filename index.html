@@ -6,6 +6,13 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
+    <meta name="description" content="Drop it here. Pick it up anywhere. Move original files, notes and sketches across devices with Portal." />
+    <script>
+      try {
+        const pref = localStorage.getItem("portal-appearance") || sessionStorage.portalTheme;
+        document.documentElement.classList.toggle("dark", pref==="dark" || (pref==="system" && matchMedia("(prefers-color-scheme: dark)").matches));
+      } catch {}
+    </script>
     <title>Portal · Your private board</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="manifest" href="/app.webmanifest" />
@@ -110,6 +117,7 @@
             between devices.
           </p>
           <button class="primary" onclick="startChoice()">Open Portal ↗</button>
+          <button class="quickEntry" onclick="enter();quickSend()">Quick Send</button>
           <div id="demo">
             <div class="scene">
               <div class="solo"><span></span> Your files</div>
@@ -176,7 +184,7 @@
           <small>03 &nbsp; / &nbsp; PRIVACY</small>
           <h2>Private from the start.</h2>
           <p>
-            You approve each person who joins. Everyone admitted can see the shared Board. Lock new requests or manage access anytime. If a direct connection fails, Portal temporarily queues encrypted data for delivery.
+            You approve each person who joins. New items sync after admission. Earlier items stay private unless you include them. Lock new requests or manage access anytime. If a direct connection fails, Portal temporarily queues encrypted data for delivery.
           </p>
         </section>
         <section id="help">
@@ -202,7 +210,7 @@
           <h3>Sending and receiving</h3>
           <details>
             <summary>Who can see changes?</summary>
-            Everyone in the Space shares one Board. Drawings, notes, files and edits sync automatically. Manage access in Settings.
+            People see new Board items after joining. Quick Send goes only to the chosen recipient. Drawings, notes, files and edits sync automatically. Manage access in Settings.
           </details>
           <details>
             <summary>What are the limits?</summary>
@@ -261,13 +269,12 @@
         <canvas hidden id="pad" aria-label="Drawing layer"></canvas>
         <div
           id="world"
-          role="listbox"
+          role="group"
           aria-label="Board items"
-          aria-multiselectable="true"
         ></div>
         <div id="box" hidden></div>
       </div>
-      <div id="hint">Drop anywhere or press +</div>
+      <div id="hint">Drop anywhere or tap +</div>
       <div class="bar left">
         <button aria-label="Portal home" onclick="logoHome()">
           <svg><use href="#logo" /></svg></button
@@ -308,7 +315,7 @@
         <button onclick="actions()" id="count"></button
         ><button onclick="exportsPanel()">Export</button>
       </div>
-      <button id="plus" aria-label="Add items" onclick="addMenu()">+</button>
+      <button id="plus" aria-expanded="false" aria-haspopup="dialog" aria-label="Add items" onclick="addMenu()">+</button>
       <div class="bar bottom">
         <button
           id="keys"

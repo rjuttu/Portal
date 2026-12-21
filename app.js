@@ -13,7 +13,30 @@ function say(t) {
   clearTimeout(timeout);
   timeout = setTimeout(() => (notice.hidden = true), 4500);
 }
+const addSlot = document.createComment("Add control");
+plus.before(addSlot);
+const dialogClose = panel.querySelector(".row button");
+function rotateAdd(open) {
+  const icon = plus.querySelector("svg");
+  if (!icon?.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const running = icon.getAnimations();
+  const start = running.length ? getComputedStyle(icon).transform : open ? "rotate(0deg)" : "rotate(45deg)";
+  for (const animation of running) animation.cancel();
+  icon.animate([{transform:start},{transform:open?"rotate(45deg)":"rotate(0deg)"}],
+    {duration:185,easing:"cubic-bezier(.2,.8,.25,1)"});
+}
+function restoreAdd() {
+  if (!panel.contains(plus)) return;
+  addSlot.after(plus);
+  rotateAdd(false);
+  dialogClose.hidden = false;
+  plus.setAttribute("aria-expanded","false");
+  plus.setAttribute("aria-label",plus.title="Add items");
+  if (!panel.open && !editing) plus.focus({preventScroll:true});
+}
+panel.addEventListener("close",()=>{ if (!panel.open) restoreAdd(); });
 function sheet(t, menu = false) {
+  restoreAdd();
   panel.className = menu ? "menu" : "";
   heading.textContent = t;
   bodyPanel.replaceChildren();
@@ -59,7 +82,7 @@ function copy(t) {
 panel.onclick = (e) => {
   const r = panel.getBoundingClientRect();
   if (
-    e.target === panel &&
+    panel.classList.contains("bloom") && !e.target.closest("button") || e.target === panel &&
     (e.clientX < r.left ||
       e.clientX > r.right ||
       e.clientY < r.top ||
@@ -83,10 +106,20 @@ function appearance(dark) {
 }
 function toggleTheme() {
   const dark = !document.documentElement.classList.contains("dark");
-  appearance(dark);
-  sessionStorage.portalTheme = dark ? "dark" : "light";
+  setAppearance(dark ? "dark" : "light");
 }
-appearance(sessionStorage.portalTheme === "dark");
+const scheme = matchMedia("(prefers-color-scheme: dark)");
+let mode = "light";
+try { mode = localStorage.getItem("portal-appearance") || sessionStorage.portalTheme || "light"; } catch {}
+function setAppearance(value, save=true) {
+  mode = value;
+  appearance(mode==="system" ? scheme.matches : mode==="dark");
+  if (save) try { localStorage.setItem("portal-appearance", mode); } catch {}
+  document.querySelector('meta[name="theme-color"]').content=getComputedStyle(document.documentElement).getPropertyValue("--bg").trim();
+}
+scheme.addEventListener("change",()=>{if(mode==="system") setAppearance(mode,false)});
+setAppearance(mode,false);
+let compactView = false;
 let items = [],
   sel = new Set(),
   past = [],
@@ -260,8 +293,8 @@ function controls() {
   for (const n of world.children) {
     const yes = sel.has(+n.dataset.id);
     n.classList.toggle("selected", yes);
-    if (n.getAttribute("aria-selected") !== String(yes))
-      n.setAttribute("aria-selected", yes);
+    const description = yes ? "Selected. Press Enter to deselect." : "Press Enter to select.";
+    if (n.getAttribute("aria-description")!==description) n.setAttribute("aria-description",description);
   }
   tools.hidden = !sel.size;
   count.textContent = sel.size + " · Actions";
@@ -286,7 +319,7 @@ function position(n, i) {
   });
 }
 const bytes = (n) =>
-  n >= 1048576
+  n >= 1073741824 ? (n / 1073741824).toFixed(1) + " GiB" : n >= 1048576
     ? (n / 1048576).toFixed(1) + " MiB"
     : n >= 1024
       ? Math.ceil(n / 1024) + " KB"
@@ -381,18 +414,13 @@ function preview(n, i, large = false) {
   } else el(n, "p", (i.file.type || "File") + " · " + bytes(i.file.size));
 }
 function caption(i) {
-  const shared = i.from
-    ? i.from
-    : i.sent
-      ? "You · Delivered"
-      : typeof peers !== "undefined" &&
-          [...peers.values()].some(
-            (p) =>
-              p.live &&
-              (p.existing.has(i.id) || (!i.restored && i.id > p.since)),
-          )
-        ? "You · Syncing…"
-        : "You · Private";
+  const targets = [...peers].filter(([id])=>boardPeer(id)).map(([,p])=>p).filter(p => p.existing.has(i.id) || (!i.restored && !i.from && !i.liveKey && i.id > p.since));
+  const done = targets.filter(p => unchanged(p.live?.get(i.id)?.sig,i)).length;
+  const shared = i.from || (!targets.length ? "You · Private" :
+    targets.some(p => p.attempts.get(i.id)?.count >= 3) ? "Interrupted · Retry" :
+    done === targets.length ? "Delivered · " + done + "/" + targets.length :
+    targets.some(p => p.inflight.has(i.id)) ? "Sending…" :
+    targets.some(p => !p.live || p.dc?.readyState !== "open") ? "Waiting for connection" : "Queued");
   return shared + " · " + (i.assignee ? "→ " + i.assignee : i.time);
 }
 function refreshCaption(i) {
@@ -401,10 +429,17 @@ function refreshCaption(i) {
 }
 const tileNodes = new WeakMap();
 function paint(preserveEditor = false) {
+  if (media.size) {
+    const keep=new Set(items.map(i=>i.file));
+    for (const [file,url] of media) if (!keep.has(file)) {
+      URL.revokeObjectURL(url); media.delete(file);
+    }
+  }
   if (editing && preserveEditor !== true) editing.blur();
   surface.classList.toggle("list", listing);
+  surface.classList.toggle("compact", listing && compactView);
   pattern.title = "Canvas · " + (pattern.dataset.paper || "Dots");
-  hint.hidden = !!items.length;
+  hint.hidden = !!items.length || document.body.classList.contains("readOnlySpace");
   view();
   let cursor = world.firstChild;
   for (const i of items) {
@@ -430,7 +465,7 @@ function paint(preserveEditor = false) {
     n.dataset.id = i.id;
     n.tabIndex = 0;
     n.setAttribute("aria-label", i.name);
-    n.setAttribute("role", "option");
+    n.setAttribute("role", "group");
     if (!listing) position(n, i);
     if (i.ink && !listing) n.classList.add("ink");
     const top = el(n, "header");
@@ -455,7 +490,7 @@ function paint(preserveEditor = false) {
     el(n, "span", "◢").className = "handle";
     n.addEventListener("click", (e) => {
       if (
-        e.target.closest(".preview") &&
+        e.target.closest(".preview") && !e.target.closest("button") &&
         e.pointerType === "touch" &&
         !i.ink &&
         !listing &&
@@ -515,9 +550,10 @@ function toggle(i, add) {
   controls();
 }
 function nextNoteName(used) {
-  let number = 1;
+  let number = used.nextNumber || 1;
   while (used.has("Note " + number)) number++;
   const name = "Note " + number;
+  used.nextNumber = number + 1;
   used.add(name);
   return name;
 }
@@ -549,7 +585,7 @@ function add(values, at, write = false) {
   commit();
   const [x, y] = point(at || last || center()),
     cols = Math.max(1, Math.floor((innerWidth - 32) / (265 * z)));
-  const used = new Set(items.map(t => t.name));
+  const used = values.some(v=>typeof v==="string") ? new Set(items.map(t => t.name)) : null;
   const group = values.map((v, k) =>
     make(v, x - 122 + (k % cols) * 265, y - 96 + Math.floor(k / cols) * 212, used),
   );
@@ -606,7 +642,7 @@ function edit(i, fresh = false) {
   a.onblur = () => {
     editing = null;
     tileNodes.delete(i);
-    if (i.text !== a.value) {
+    if (canModifyBoard() && i.text !== a.value) {
       if (!fresh) commit();
       i.text = a.value;
       i.sent = false;
@@ -698,16 +734,138 @@ function copyTile(i) {
   if (i.file) return copyTileFile(i);
   copiedFile = null; panel.close(); copy(i.text);
 }
-async function sendToPerson(i, id) {
+let batch = null;
+function quickSend() {
+  const out = sheet("Quick Send");
+  out.className = "quickPanel";
+  const job = batch ??= {rows:[], running:false};
+  const total = job.rows.reduce((n,r)=>n+r.file.size,0);
+  const complete = job.rows.filter(r=>r.status==="Delivered").length;
+  if (job.rows.length) el(out,"strong",job.rows.length+(job.rows.length===1?" file":" files")+" · "+bytes(total));
+  function stage(files) {
+    if (batch!==job || job.id || !files.length) return;
+    for (const file of files) job.rows.push({file,status:"Staged",key:crypto.randomUUID(),verified:0});
+    if(panel.open && bodyPanel.classList.contains("quickPanel")) quickSend();
+  }
+  if (!job.id) {
+    const drop=el(out,"div"); drop.className="sendDrop";
+    drop.innerHTML=glyph("Import");
+    el(drop,"strong",job.rows.length?"Add more files":matchMedia("(pointer:coarse)").matches?"Choose what to send":"Drop files here");
+    el(drop,"small","Only the recipient you choose gets these files.");
+    drop.ondragover=e=>{e.preventDefault();e.stopPropagation();drop.classList.add("over")};
+    drop.ondragleave=e=>{if(!drop.contains(e.relatedTarget)) drop.classList.remove("over")};
+    drop.ondrop=e=>{
+      e.preventDefault();e.stopPropagation();drop.classList.remove("over");
+      if([...e.dataTransfer.items].some(i=>i.webkitGetAsEntry?.()?.isDirectory)) return say("Use Choose folder to include folder contents.");
+      stage(e.dataTransfer.files);
+    };
+  }
+  const list = el(out,"div");
+  list.className = "queueList";
+  for (const row of job.rows) {
+    const line = el(list,"div");
+    line.insertAdjacentHTML("afterbegin",glyph("File"));
+    const meta=el(line,"span");
+    el(meta,"b",row.file.webkitRelativePath || row.file.name);
+    el(meta,"small",bytes(row.file.size)+" · "+row.status);
+    if(!job.id){
+      const remove=btn("×",()=>{job.rows.splice(job.rows.indexOf(row),1);quickSend()},false,line);
+      remove.setAttribute("aria-label",remove.title="Remove "+row.file.name);
+    }
+  }
+  if (!job.id) {
+    function pick(folder) {
+      const input = document.createElement("input");
+      input.type="file"; input.multiple=true;
+      if (folder) input.webkitdirectory=true;
+      input.onchange=()=>stage(input.files);
+      input.click();
+    }
+    const picks=el(out.querySelector(".sendDrop"),"div");
+    btn("Choose files",()=>pick(false),true,picks);
+    if ("webkitdirectory" in document.createElement("input")) btn("Choose folder",()=>pick(true),false,picks);
+  }
+  if (!job.rows.length) return;
+  if (job.running) {
+    const meter = el(out,"progress"); meter.setAttribute("aria-label","Verified bytes"); meter.max=total||1;
+    const info = el(out,"small"); info.setAttribute("role","status");
+    const update=()=>{
+      if (!panel.open || !meter.isConnected || !job.running) return;
+      const n=job.rows.reduce((sum,r)=>sum+r.verified,0);
+      job.rows.forEach((row,index)=>{
+        const line=list.children[index];
+        const text=row.status==="Sending" ? bytes(row.verified)+" / "+bytes(row.file.size)+" verified" : bytes(row.file.size)+" · "+row.status;
+        const label=line.querySelector("small");
+        if(label.textContent!==text) label.textContent=text;
+      });
+      const speed=(n-job.startBytes)*1000/Math.max(1,performance.now()-job.start);
+      meter.value=n;
+      info.textContent=device(job.id)+" · "+bytes(n)+" / "+bytes(total)+" verified"+(speed>0 ? " · "+bytes(speed)+"/s · ~"+Math.ceil((total-n)/speed)+"s left":"");
+      setTimeout(update,300);
+    };
+    update();
+    btn("Cancel remaining",()=>{
+      job.cancel=true;
+      job.controller?.abort();
+      info.textContent="Cancelling · already delivered files cannot be recalled";
+    });
+    return;
+  }
+  if (!job.id && !peers.size) {
+    el(out,"p","Choose Transfer only when approving a device to keep your Board private.");
+    btn("Invite a device",sharing);
+    btn("Join a Space",()=>joinRoom());
+  }
+  if(job.id && job.peer!==peers.get(job.id) && complete!==job.rows.length) {
+    el(out,"p","Recipient disconnected. Check what arrived before sending again.");
+    btn("Restage unconfirmed files",()=>{
+      batch={rows:job.rows.filter(r=>r.status!=="Delivered").map(({file,key})=>({file,key,verified:0,status:"Staged"})),running:false};
+      quickSend();
+    });
+  }
+  if (job.id) el(out,"p",complete+" of "+job.rows.length+" delivered to "+job.name);
+  const generation=version;
+  for (const [id,p] of peers) {
+    if (job.id && (job.id!==id || job.peer!==p || complete===job.rows.length)) continue;
+    const name=device(id);
+    btn((job.id?"Retry remaining for ":"Send to ")+name,async()=>{
+      if (generation!==version || peers.get(id)!==p || device(id)!==name) {
+        quickSend(); return say("People changed. Check the recipient again.");
+      }
+      if (!p.live || p.dc?.readyState!=="open" || p.sending) return say("Device busy or connecting. Try again.");
+      for (const row of job.rows) if(row.status!=="Delivered") row.verified=0;
+      Object.assign(job,{id,name,peer:p,controller:new AbortController(),running:true,cancel:false,start:performance.now(),startBytes:job.rows.reduce((n,r)=>n+r.verified,0)});
+      quickSend();
+      for (const [index,row] of job.rows.entries()) {
+        if (row.status==="Delivered") continue;
+        if (job.cancel || generation!==version || peers.get(id)!==p) {
+          row.status=job.cancel?"Cancelled":"Interrupted"; continue;
+        }
+        row.status="Sending"; row.verified=0;
+        try {
+          const i=make(row.file,index%3*260,Math.floor(index/3)*210);
+          await sendToPerson(i,id,row,job.controller.signal);
+          row.status="Delivered"; row.verified=row.file.size;
+        } catch { row.status="Unconfirmed"; }
+      }
+      job.running=false;
+      if (panel.open && bodyPanel.classList.contains("quickPanel")) quickSend();
+      say(job.rows.filter(r=>r.status==="Delivered").length+" of "+job.rows.length+" delivered");
+    },true);
+  }
+  btn(complete===job.rows.length?"Done":"Clear queue",()=>{batch=null;panel.close();});
+}
+async function sendToPerson(i, id, row, signal) {
   const p = peers.get(id);
   if (!p?.live || p.dc?.readyState !== "open" || p.sending) throw Error("Person is busy or disconnected");
-  const layout = {key:crypto.randomUUID(), name:i.name, x:i.x, y:i.y, w:i.w, h:i.h, ink:!!i.ink};
+  const layout = {key:row?.key || crypto.randomUUID(), name:i.name, x:i.x, y:i.y, w:i.w, h:i.h, ink:!!i.ink};
   const b = blob(i);
   const limit = p.pipeline ? (p.relay ? 262144 : 32768) : 10500;
   if (p.compact && b.size <= limit) await sendCompact(p, b, layout);
   else {
     p.sending = true;
-    try { await transfer(p, b, version, layout); }
+    try { await transfer(p, b, version, layout, row, signal); }
+    catch (error) { if (p.dc?.readyState==="open") p.dc.send(JSON.stringify({stop:true})); throw error; }
     finally { p.sending = false; syncBoards(); }
   }
 }
@@ -738,7 +896,12 @@ function sendTile(i) {
 function openItem(i) {
   const out = sheet(i.name);
   preview(out, i, true);
-  if (i.delivered?.length) el(out, "p", "Receipt confirmed · " + i.delivered.join(", "));
+  for (const [id,p] of peers) if (p.attempts.get(i.id)?.count >= 3)
+    btn("Retry for " + device(id), () => {
+      p.attempts.delete(i.id); panel.close(); syncBoards();
+    });
+  const verified=[...peers].filter(([,p])=>unchanged(p.live?.get(i.id)?.sig,i)).map(([id])=>device(id));
+  if (verified.length) el(out, "p", "Receipt confirmed · " + verified.join(", "));
 
   if (canModifyBoard()) {
     const manage = el(out, "div"); manage.className = "tileViewerManage";
@@ -777,6 +940,7 @@ function actions(anchor) {
     if (group.length > 1) addAction(organize, "Tidy selection", tidy);
   }
   const share = section("Copy and export");
+  addAction(share,"Folder",()=>fileLocally(group));
   if (group.length === 1) {
     addAction(share, "Copy", () => copyTile(i));
     if (canModifyBoard()) addAction(share, "Duplicate", () => duplicateTiles(group));
@@ -856,6 +1020,7 @@ function keyGuide() {
     ["Ctrl / ⌘ Z", "Undo"],
     ["Ctrl / ⌘ Shift Z · Ctrl Y", "Redo"],
     ["Backspace · Delete", "Remove selection"],
+    ["A", "Open Add menu"],
     ["+ / −", "Zoom in / out"],
     ["0", "Fit everything"],
     ["Ctrl / ⌘ F", "Search Board"],
@@ -869,6 +1034,7 @@ function keyGuide() {
     ["Shift + click", "Toggle selection"],
     ["Drag empty space", "Box select"],
     ["Arrows", "Nudge · Shift for 20 px"],
+    ["Shift + drag", "Snap to a 24-unit grid"],
     ["Space + drag", "Pan"],
     ["Scroll · pinch", "Zoom"],
     ["Hold tool · right-click", "Tool settings"],
@@ -883,6 +1049,76 @@ function keyGuide() {
     el(row, "span", action);
   }
 }
+function library() {
+  const out=sheet("Library");
+  out.className="library";
+  const summary=el(out,"small","On this device · "+items.length+" items");
+  navigator.storage?.estimate?.().then(({usage,quota})=>{
+    if (summary.isConnected && Number.isFinite(usage) && quota) summary.textContent+=" · "+bytes(usage)+" used";
+  }).catch(()=>{});
+  const tools=el(out,"div");tools.className="libraryTools";
+  btn("Recent boards",recentBoards,false,tools).insertAdjacentHTML("afterbegin",glyph("Space"));
+  btn("Quick Send",quickSend,false,tools).insertAdjacentHTML("afterbegin",glyph("Send"));
+  const query=field("Search names, notes and folders");
+  const filter=el(out,"select"), order=el(out,"select");
+  filter.setAttribute("aria-label","Filter items");
+  order.setAttribute("aria-label","Sort items");
+  for (const label of ["All items","Favorites","Shared with me","Files","Notes","Drawings","Links"])
+    el(filter,"option",label);
+  const folders=new Set();
+  for (const i of items) if (i.folder) {
+    const parts=i.folder.split("/");
+    for(let n=1;n<=parts.length;n++) folders.add(parts.slice(0,n).join("/"));
+  }
+  for (const folder of [...folders].sort()) el(filter,"option","Folder · "+folder);
+  for(const label of ["Newest","Oldest","Name","Largest"]) el(order,"option",label);
+  const list=el(out,"div"); list.className="libraryList";
+  function refresh(){
+    list.replaceChildren();
+    const text=query.value.trim().toLowerCase();
+    const folder=filter.value.slice("Folder · ".length);
+    const rows=items.filter(i=>{
+      if (![i.name,i.text,i.from,i.folder].join(" ").toLowerCase().includes(text)) return false;
+      return [true,i.favorite,i.from||i.receivedCopy,i.file&&!i.ink,!i.file&&!safeLink(i.text),i.ink,!i.file&&safeLink(i.text)][filter.selectedIndex]
+        || (filter.selectedIndex>=7 && (i.folder===folder || i.folder?.startsWith(folder+"/")));
+    });
+    if(order.selectedIndex===0) rows.reverse();
+    if(order.selectedIndex===2) rows.sort((a,b)=>a.name.localeCompare(b.name));
+    if(order.selectedIndex===3) {
+      const sizes=new Map(rows.map(i=>[i,blob(i).size]));
+      rows.sort((a,b)=>sizes.get(b)-sizes.get(a));
+    }
+    if(!rows.length) {
+      el(list,"p",items.length?"No matching items":"Add something to the Board to see it here.");
+      if(items.length) btn("Reset filters",()=>{query.value="";filter.selectedIndex=0;refresh();query.focus()},false,list);
+    }
+    for(const i of rows) {
+      const row=el(list,"div");
+      row.insertAdjacentHTML("afterbegin",glyph(i.ink?"Pencil":i.file?"File":safeLink(i.text)?"Link":"Write"));
+      const open=btn(i.name,()=>openItem(i),false,row);
+      el(open,"small",[i.folder,i.from,bytes(i.file?.size??new Blob([i.text]).size)].filter(Boolean).join(" · "));
+      const star=btn(i.favorite?"★":"☆",()=>{
+        i.favorite=!i.favorite; window.portalLocalChange(); const index=[...list.children].indexOf(row);refresh(); (list.children[Math.min(index,list.children.length-1)]?.querySelector("[aria-pressed]")||query).focus();
+      },false,row);
+      star.setAttribute("aria-label","Favorite "+i.name);
+      star.setAttribute("aria-pressed",!!i.favorite);
+      btn("Find",()=>{panel.close();select([i]);focusItems([i]);},false,row);
+    }
+  }
+  query.oninput=filter.onchange=order.onchange=refresh;
+  refresh();
+}
+function fileLocally(group) {
+  sheet("Organize on this device");
+  const path=field("Folder path",group[0].folder||"");
+  path.maxLength=160;
+  el(bodyPanel,"small","Use / for nested folders. Leave blank to remove.");
+  btn("Save",()=>{
+    const folder=path.value.split("/").map(v=>v.trim()).filter(Boolean).join("/");
+    for (const i of group) i.folder=folder;
+    window.portalLocalChange();library();
+  },true);
+}
 function more() {
   sheet("Board");
   panel.classList.add("dropdown");
@@ -890,15 +1126,20 @@ function more() {
     panel.close();
     fn();
   };
+  btn("Quick Send", quickSend);
+  btn("Library", library);
   btn("Search", searchBoard);
   btn(
     listing ? "Back to board" : "List",
     closeDo(() => {
-      listing = !listing;
+      listing = !listing; compactView=false;
       paint();
     }),
   );
-  btn("Tidy", tidy);
+  btn(listing && compactView ? "Full rows" : "Compact",closeDo(()=>{
+    compactView = !(listing && compactView); listing = true; paint();
+  }));
+  if(canModifyBoard()) btn("Tidy", tidy);
   btn("Save", saveBoard);
   btn("Export", exportsPanel);
   btn("Import", () => {
@@ -910,7 +1151,7 @@ function more() {
     btn("Open board", () => restore.click());
     btn("Recent boards", recentBoards);
   });
-  clearOption();
+  if(canModifyBoard()) clearOption();
   icons(bodyPanel);
 }
 function clearOption() {
@@ -943,6 +1184,8 @@ function searchBoard(quick = false) {
   out.className = "quickFind";
   let current = 0;
   const actions = [
+    ["Search", "Open Library", library],
+    ["Send", "Quick Send", quickSend],
     ["Write", "New note", () => add([""], null, true)],
     ["Attach", "Attach files", () => picker.click()],
     ["Invite", "Invite people", sharing],
@@ -1036,6 +1279,8 @@ function searchBoard(quick = false) {
   q.focus();
 }
 function addMenu(anchor) {
+  if (panel.open && panel.contains(plus)) { panel.close(); restoreAdd(); return; }
+  if (!requireBoardEdit()) return;
   sheet("Add", true);
   btn("Paste", async () => {
     if (copiedFile) {
@@ -1086,6 +1331,12 @@ function addMenu(anchor) {
     popup(anchor);
   } else {
     panel.classList.add("bloom");
+    dialogClose.hidden = true;
+    dialogClose.after(plus);
+    rotateAdd(true);
+    plus.setAttribute("aria-expanded","true");
+    plus.setAttribute("aria-label",plus.title="Close add menu");
+    plus.focus({preventScroll:true});
     icons(bodyPanel, true);
   }
 }
@@ -1233,14 +1484,16 @@ surface.onpointermove = (e) => {
     return;
   }
   items.forEach((i, j) => {
-    if (!sel.has(i.id)) return;
-    const old = g.before[j];
+    if (!sel.has(i.id) || !canModifyBoard()) return;
+    const old = g.before[j]?.id===i.id ? g.before[j] : g.before.find(t=>t.id===i.id);
+    if (!old) return;
     if (g.type === "size") {
       i.w = Math.max(190, old.w + dx / z);
       i.h = Math.max(150, old.h + dy / z);
     } else {
-      i.x = old.x + dx / z;
-      i.y = old.y + dy / z;
+      const snap = v => e.shiftKey ? Math.round(v/24)*24 : v;
+      i.x = snap(old.x + dx / z);
+      i.y = snap(old.y + dy / z);
     }
     position(world.children[j], i);
   });
@@ -1310,6 +1563,7 @@ onkeydown = (e) => {
     remove();
   }
   if (!cmd) {
+    if (k === "a" && !e.altKey) addMenu();
     if (k === "+" || k === "=") zoom(1.25);
     if (k === "-") zoom(0.8);
     if (k === "0") fitAll();

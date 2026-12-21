@@ -1,5 +1,13 @@
 # Changelog
 
+## Local candidate · awaiting review
+
+- Keep earlier content private by default and support transfer-only admission.
+- Stage file batches in Quick Send, check delivery receipts and retry unconfirmed items.
+- Add QR image import, bounded retries, folder paths, favorites and compact rows.
+- Restore selection and preferred appearance. Rotate the Add control both ways and tighten the spacing of the three actions.
+- Add a storage fallback for browsers that reject native File records.
+
 ## Published web preview · Site version 25
 
 [Open Portal](https://portal.burlyhumor16.chatgpt.site) · [Open a Board](https://portal.burlyhumor16.chatgpt.site/board)

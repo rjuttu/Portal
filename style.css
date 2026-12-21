@@ -99,7 +99,7 @@ a:hover {
 }
 .primary:hover,
 #plus:hover {
-  background: #7944df;
+  background: var(--deep,#7944df);
   box-shadow: 0 5px 20px #6431c534;
 }
 header,
@@ -283,8 +283,8 @@ small {
 }
 .audio b {
   display: inline-block;
-  background: #e9ddff;
-  color: #5d2ab6;
+  background: var(--fileFill,#e9ddff);
+  color: var(--fileInk,#5d2ab6);
   border-radius: 10px;
   padding: 6px 12px;
   margin-right: 10px;
@@ -517,7 +517,7 @@ dialog {
 }
 #box {
   position: absolute;
-  background: #9766ff22;
+  background: var(--halo,#9766ff22);
   border: 1px solid var(--accent);
 }
 #surface.list {

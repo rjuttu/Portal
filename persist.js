@@ -12,11 +12,34 @@
   } catch { id = crypto.randomUUID(); }
   function snapshot() {
     return {
-      id, title: boardTitle.value, paper: paperName,
-      items: items.map(({ mask, ...i }) => i), serial, z, ox, oy,
+      id, title: boardTitle.value, paper: paperName, selected:[...sel], listing, compactView,
+      items: items.map(({ mask, ...i }) => editing?.itemId===i.id ? {...i,text:editing.value} : i), serial, z, ox, oy,
       dark: document.documentElement.classList.contains("dark"),
       savedAt: Date.now()
     };
+  }
+  // Some private browsing engines allow IndexedDB records but reject File values.
+  let binaryFallback = false;
+  async function pack(record) {
+    if (!binaryFallback) return record;
+    if (record.items.reduce((n,i)=>n+(i.file?.size||0),0)>32*1024*1024)
+      throw Error("Binary fallback budget exceeded");
+    for (const item of record.items) {
+      const file=item.file;
+      if (!file) continue;
+      item.localBytes=await file.arrayBuffer();
+      item.localMeta={name:file.name,type:file.type,lastModified:file.lastModified};
+      delete item.file;
+    }
+    return record;
+  }
+  function unpack(record) {
+    for(const item of record?.items || []) if (item.localBytes instanceof ArrayBuffer) {
+      item.file=new File([item.localBytes],item.localMeta.name,item.localMeta);
+      delete item.localBytes;
+      delete item.localMeta;
+    }
+    return record;
   }
   function transaction(mode, operation) {
     return new Promise((resolve, reject) => {
@@ -47,10 +70,15 @@
       }
       clearTimeout(timer);
       const old = {...snapshot(), archived: true};
+      revision++;
       if (old.items.length || old.title.trim().toLowerCase() !== "my space") {
         memory.set(id, old);
         if (db) {
-          try { await transaction("readwrite", store => store.put(old)); }
+          try {
+            const data=await pack({...old,items:old.items.map(i=>({...i}))});
+            await transaction("readwrite", store => store.put(data));
+            memory.delete(id);
+          }
           catch { say("Previous board is kept in memory only. Save or export a copy."); }
         }
       }
@@ -58,16 +86,19 @@
       pending = false;
       id = crypto.randomUUID();
       try { sessionStorage.setItem(key, id); localStorage.setItem(key, id); } catch {}
-      return next;
+      return unpack(next);
     },
   };
-  function save() {
+  async function save() {
     clearTimeout(timer);
     if (!ready || !db || !pending) return;
     const version = revision;
     try {
+      const data=snapshot();
+      if (binaryFallback) await pack(data);
+      if (version!==revision || data.id!==id) return;
       const tx = db.transaction("workspaces", "readwrite");
-      tx.objectStore("workspaces").put(snapshot());
+      tx.objectStore("workspaces").put(data);
       try { localStorage.setItem(key, id); } catch {}
       tx.oncomplete = () => {
         if (revision === version) pending = false;
@@ -90,6 +121,7 @@
     clearTimeout(timer);
     timer = setTimeout(save, 180);
   }
+  window.portalLocalChange = changed;
   const originalPaint = paint, originalView = view;
   paint = function(...args) { const result = originalPaint.apply(this, args); changed(); return result; };
   view = function(...args) { const result = originalView.apply(this, args); changed(); return result; };
@@ -101,6 +133,7 @@
   document.addEventListener("pointerup", changed, true);
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "hidden") save();
+    else if (pending && failed) save();
   });
   window.addEventListener("pagehide", save);
   onbeforeunload = e => {
@@ -123,8 +156,15 @@
     initialized(false);
     say("Local storage is unavailable. Export your board to keep a copy.");
   };
-  request.onsuccess = () => {
+  request.onsuccess = async () => {
     db = request.result;
+    try {
+      await transaction("readwrite", store=>{
+        const probe=crypto.randomUUID();
+        store.put({id:probe,file:new File(["test"],"probe.txt")});
+        return store.delete(probe);
+      });
+    } catch { binaryFallback=true; }
     const read = db.transaction("workspaces").objectStore("workspaces").get(id);
     read.onerror = () => {
       failed = true;
@@ -132,13 +172,16 @@
       say("Could not restore the saved workspace.");
     };
     read.onsuccess = () => {
-      const saved = read.result;
+      const saved = unpack(read.result);
       // Never overwrite work created while the database was opening.
       if (saved && !items.length) {
         items = saved.items.map(i => ({ ...i, restored: true }));
         serial = Math.max(saved.serial || 0, ...items.map(i => i.id));
         boardTitle.value = saved.title || "My space";
-        if (typeof saved.dark === "boolean") {
+        listing = !!saved.listing;
+        compactView = !!saved.compactView;
+        sel = new Set(items.filter(i=>saved.selected?.includes(i.id)).map(i=>i.id));
+        if (typeof saved.dark === "boolean" && !localStorage.getItem("portal-appearance")) {
           appearance(saved.dark);
           sessionStorage.portalTheme = saved.dark ? "dark" : "light";
         }

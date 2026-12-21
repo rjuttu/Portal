@@ -22,7 +22,7 @@ function pulse(n) {
     n.animate(
       [
         { scale: 1 },
-        { scale: "0.64 0.88", filter: "drop-shadow(0 0 12px #a07dff)" },
+        { scale: "0.64 0.88", filter: "drop-shadow(0 0 12px var(--accent))" },
         { scale: 1.07 },
         { scale: 1 },
       ],
@@ -1123,6 +1123,7 @@ function boardBlob() {
   const data = items.map((i, j) => ({
     name: i.name,
     assignee: i.assignee,
+    folder:i.folder, favorite:!!i.favorite, receivedCopy:!!i.receivedCopy, direct:!!i.direct,
     x: i.x,
     y: i.y,
     w: i.w,
@@ -1201,6 +1202,10 @@ async function openBlob(f) {
       );
       Object.assign(i, { name, w, h, ink: !!ink && type === "image/png" });
       if (typeof entry.assignee === "string") i.assignee = entry.assignee;
+      if(typeof entry.folder==="string") i.folder=entry.folder.slice(0,160);
+      i.favorite=entry.favorite===true;
+      i.receivedCopy=entry.receivedCopy===true;
+      i.direct=entry.direct===true;
       i.restored = true;
       next.push(i);
     }
@@ -1455,9 +1460,9 @@ function broadcastInk(s) {
   )
     return;
   const now = performance.now();
-  for (const p of peers.values()) {
+  for (const [id,p] of peers) {
     if (
-      !p.previews ||
+      !boardPeer(id) || !p.previews ||
       !p.live ||
       p.dc?.readyState !== "open" ||
       p.dc.bufferedAmount > 12000

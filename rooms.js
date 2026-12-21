@@ -36,7 +36,7 @@ function applyProfileColor(color) {
   root.classList.add("personal");
 }
 function accessLabel(role) {
-  return ({ Edit:"Editor", Comment:"Commenter", View:"Viewer" })[role] || "Editor";
+  return ({ Transfer:"Transfer only", Edit:"Editor", Comment:"Commenter", View:"Viewer" })[role] || "Editor";
 }
 let chosenPresenceColor = "";
 try {
@@ -49,7 +49,12 @@ const presenceDock = el(board, "button");
 presenceDock.id = "presenceDock";
 presenceDock.hidden = true;
 presenceDock.setAttribute("aria-label", "People in this space");
-presenceDock.onclick = presencePanel;
+const homeProfile=el(document.querySelector("#home header"),"button");
+homeProfile.id="homeProfile";
+homeProfile.setAttribute("aria-label","Your profile");
+document.querySelector("#home .theme").before(homeProfile);
+homeProfile.onclick=()=>profilePanel(()=>panel.close());
+presenceDock.onclick=()=>state?.users?.length ? presencePanel() : profilePanel(()=>panel.close());
 let presenceSignature = "", activityAt = Date.now(), presenceSentAt = 0, lastPresence = "";
 function personAvatar(id, color, status) {
   const node = document.createElement("span");
@@ -61,7 +66,7 @@ function personAvatar(id, color, status) {
   node.style.setProperty("--person-ink", lum > .179 ? "#16121c" : "#fff");
   node.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8" fill="currentColor"/></svg><i></i>';
   node.dataset.status = status;
-  node.title = device(id) + " · " + status;
+  node.title = (id==="you"?alias:device(id)) + " · " + status;
   node.setAttribute("aria-hidden", "true");
   return node;
 }
@@ -86,7 +91,25 @@ function personColor(id) {
 }
 function renderPresence() {
   const users = state?.users || [];
-  presenceDock.hidden = !users.length;
+  presenceDock.hidden=false;
+  const color=chosenPresenceColor || personPalette[6];
+  const status=document.hidden || Date.now()-activityAt>=60000?"Idle":"Active";
+  const localKey=JSON.stringify([alias,color,status]);
+  if(homeProfile.dataset.key!==localKey){
+    homeProfile.dataset.key=localKey;
+    homeProfile.title=alias+" · Edit profile";
+    homeProfile.replaceChildren(personAvatar("you",color,status));
+  }
+  if(!users.length){
+    if(presenceSignature!==localKey){
+      presenceSignature=localKey;
+      presenceDock.replaceChildren(personAvatar("you",color,status));
+      presenceDock.setAttribute("aria-label","Edit your profile");
+      presenceDock.title=alias+" · Edit profile";
+    }
+    return;
+  }
+  presenceDock.setAttribute("aria-label","People in this space");
   const statuses = users.map(personStatus);
   const signature = JSON.stringify([users, state?.names, state?.colors, state?.roles, statuses]);
   if (signature === presenceSignature) return;
@@ -95,7 +118,7 @@ function renderPresence() {
   for (const id of users.slice(0, 3)) presenceDock.append(personAvatar(id, personColor(id), personStatus(id)));
   if (users.length > 3) el(presenceDock, "span", "+" + (users.length - 3)).className = "peopleExtra peopleDesktop";
   if (users.length > 2) el(presenceDock, "span", "+" + (users.length - 2)).className = "peopleExtra peopleMobile";
-  presenceDock.title = users.length + " people · View people";
+  presenceDock.title = users.length + (users.length===1?" person":" people")+" · View people";
   if (panel.open && heading.textContent === "People") {
     for (const row of bodyPanel.querySelectorAll("[data-person]")) {
       const id = row.dataset.person;
@@ -162,11 +185,13 @@ function profilePanel(returnTo = presencePanel) {
     alias = name.value.trim() || alias;
     chosenPresenceColor = color;
     applyProfileColor(color);
+    setAppearance(mode,false);
     try {
       localStorage.setItem("portal-alias", alias);
       localStorage.setItem("portal-person-color", color);
     } catch {}
     if (state?.users) post({alias, color});
+    renderPresence();
     returnTo?.();
     say("Profile saved");
   }, true);
@@ -189,7 +214,7 @@ function personDetails(id) {
   el(out, "h3", "Access");
   const pick = el(out, "select");
   pick.setAttribute("aria-label", "Access for " + device(id));
-  for (const r of ["View","Comment","Edit"]) el(pick, "option", r);
+  for (const r of role==="Transfer"?["Transfer"]:["View","Comment","Edit"]) el(pick, "option", r);
   pick.value = role;
   btn("Save access", () => {
     post({access:{[id]:pick.value}});
@@ -208,6 +233,7 @@ function personDetails(id) {
   btn("Back to people", presencePanel);
 }
 function updatePresence() {
+  renderPresence();
   if (!state?.users) return;
   const now = Date.now(), status = document.hidden || now - activityAt >= 60000 ? "Idle" : "Active";
   if (status !== lastPresence || (status === "Active" && now - presenceSentAt >= 20000)) {
@@ -219,7 +245,7 @@ function updatePresence() {
 for (const event of ["pointerdown", "pointermove", "keydown", "touchstart"])
   window.addEventListener(event, () => {
     if (Date.now() - activityAt > 1000) activityAt = Date.now();
-    if (lastPresence === "Idle") updatePresence();
+    if (lastPresence === "Idle" || homeProfile.firstChild?.dataset.status==="Idle") updatePresence();
   }, {passive: true});
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) activityAt = Date.now();
@@ -254,14 +280,17 @@ function warmConnection(id) {
     warmConnection(null);
   }
 }
-function admit(pending) {
+const grants = new Map();
+function admit(pending, history = [], transferOnly = false) {
+  if (!state?.applicantId || pending !== state.pending) return;
+  grants.set(state.applicantId, new Set(history));
   const pc = waitingOffer?.pc;
   const offer =
     pc?.iceGatheringState === "complete" &&
     pc.localDescription?.sdp?.length < 24000
       ? pc.localDescription.toJSON()
       : undefined;
-  post({ approve: pending, offer });
+  post({ approve: pending, offer, transferOnly });
 }
 function reset(t) {
   warmConnection(null);
@@ -270,6 +299,7 @@ function reset(t) {
   state = null;
   document.body.classList.remove("readOnlySpace");
   lastPresence = "";
+  grants.clear();
   sharedCopies.clear();
   plannedEnd = undefined;
   updateDoor();
@@ -280,6 +310,7 @@ function reset(t) {
     p.pc.close();
   }
   peers.clear();
+  for (const i of items) refreshCaption(i);
   audience.textContent = "Private";
   document.querySelector(".right .primary").textContent = "Invite";
   renderPresence();
@@ -375,6 +406,7 @@ function connect(m) {
       return;
     }
     if (change) {
+      if (batch?.running) batch.controller.abort();
       bodyPanel.dataset.generation = "";
       version++;
       say("Board membership updated");
@@ -416,20 +448,8 @@ function connect(m) {
             inflight: new Set(),
             receipts: new Map(),
             incoming: new Map(),
-            existing: new Set(
-              m.users.indexOf(m.id) < m.users.indexOf(x)
-                ? items
-                    .filter((i) =>
-                      m.resume
-                        ? !i.livePeer ||
-                          ![...peers.values()].some(
-                            (t) => t.session === i.livePeer,
-                          )
-                        : peers.get(m.users[0])?.live?.has(i.id),
-                    )
-                    .map((i) => i.id)
-                : [],
-            ),
+            existing: grants.get(x) || new Set(),
+            attempts: new Map(),
             session: crypto.randomUUID(),
           };
         peers.set(x, p);
@@ -455,6 +475,7 @@ function connect(m) {
         } else pc.ondatachannel = (e) => bind(p, x, e.channel);
       }
     if (!m.applicantId) warmConnection(null);
+    if (change || approved) for (const i of items) refreshCaption(i);
     for (const [id, p] of peers)
       if (m.via?.[id] && !p.relay) await useRelay(p, id);
     render();
@@ -505,6 +526,21 @@ function joinRoom(value = "") {
       window.scanPortal(bodyPanel, a, submit, scan),
     );
     a.before(scan);
+    const photo=btn("Open QR image",()=>{
+      const input=document.createElement("input");
+      input.type="file"; input.accept="image/png,image/jpeg,image/webp";
+      input.onchange=async()=>{
+        if (!input.files.length) return;
+        try {
+          const url=await window.readInviteImage(input.files[0]);
+          if (!panel.open || !a.isConnected) return;
+          a.value=url; a.setCustomValidity(""); submit.click();
+        } catch { a.setCustomValidity("Choose a QR image from this Portal site."); a.reportValidity(); }
+      };
+      input.click();
+    });
+    a.before(photo);
+    if (!navigator.mediaDevices?.getUserMedia) scan.hidden=true;
   }
   if (!matchMedia("(pointer: coarse)").matches) a.focus();
 }
@@ -551,7 +587,9 @@ async function changeWorkspace(target = null, after = null, end = false) {
     received.clear();
     copiedFile = null;
     last = gesture = null;
-    listing = false;
+    listing = !!saved?.listing;
+    compactView = !!saved?.compactView;
+    sel = new Set(items.filter(i=>saved?.selected?.includes(i.id)).map(i=>i.id));
     boardTitle.value = saved?.title || "My space";
     z = saved?.z > 0 ? saved.z : 1;
     ox = Number.isFinite(saved?.ox) ? saved.ox : 0;
@@ -690,6 +728,7 @@ function render() {
   renderPresence();
   if (!canModifyBoard() && !document.body.classList.contains("readOnlySpace")) stopPen();
   document.body.classList.toggle("readOnlySpace", !canModifyBoard());
+  hint.hidden = !!items.length || !canModifyBoard();
   document.querySelector(".right .primary").textContent = state
     ? "Invite"
     : "Invite";
@@ -718,6 +757,7 @@ function render() {
         ? "Request"
         : "Private";
   if (panel.open && heading.textContent === "Invite") sharing();
+  if (panel.open && heading.textContent==="Quick Send" && batch && !batch.running) quickSend();
 }
 function sharing() {
   if (reconnecting) {
@@ -746,13 +786,21 @@ function sharing() {
   el(
     room,
     "small",
-    "Everyone you admit can see and edit this Board. Sync uses an encrypted relay if a direct connection fails.",
+    "New items sync with admitted people. Earlier items stay private unless included.",
   );
   if (pending) {
     el(room, "b", state.applicant || "New device");
     el(room, "h3", "◈ " + pending);
     el(room, "p", "Compare with the other device before approving.");
-    btn("Admit", () => admit(pending), true);
+    el(room,"small","Admit lets this person edit new work. Transfer only limits them to direct sends.");
+    const history = items.filter(i => !i.direct && !i.receivedCopy && !i.from && i.id !== editing?.itemId);
+    const label = el(room,"label");
+    const include = el(label,"input");
+    include.type = "checkbox";
+    include.disabled = !history.length;
+    label.append(" Include my earlier items (" + history.length + ")");
+    btn("Admit", () => admit(pending, include.checked ? history.map(i=>i.id) : []), true);
+    btn("Transfer only", () => admit(pending, [], true));
     btn("Decline", () => post({ lock: true }));
   } else if (code) {
     const reachable =
@@ -774,7 +822,7 @@ function sharing() {
     const link = location.origin + "/#" + code;
     for (const [label, value] of [
       ["code", code],
-      ["link", link],
+      ...(reachable ? [["link",link]] : []),
     ]) {
       const row = el(room, "div");
       row.className = "copyrow";
@@ -851,7 +899,7 @@ function manageUsers() {
     }
     const pick = el(row, "select");
     pick.setAttribute("aria-label", "Access for " + device(id));
-    for (const name of ["View", "Comment", "Edit"]) el(pick, "option", name);
+    for (const name of role==="Transfer"?["Transfer"]:["View", "Comment", "Edit"]) el(pick, "option", name);
     pick.value = role;
     pick.onchange = () => changes.set(id, pick.value);
     const remove = btn(
@@ -888,6 +936,14 @@ function settingsPanel() {
   if (state?.users) btn("Manage users", manageUsers);
   section("Board");
   btn("Canvas", patterns);
+  btn("Appearance", () => {
+    sheet("Appearance");
+    for (const value of ["light","dark","system"]) {
+      const b=btn(value[0].toUpperCase()+value.slice(1),()=>{setAppearance(value);panel.close()},mode===value);
+      b.setAttribute("aria-pressed",mode===value);
+    }
+    btn("Profile color",()=>profilePanel(settingsPanel));
+  });
   btn("Shortcuts", keyGuide);
 
   icons(advanced);
@@ -910,7 +966,7 @@ function paintReceived() {
   });
 }
 function receive(value, m, x) {
-  if (m.layout?.live && !canRevise(x)) return;
+  if (m.layout?.live && (!boardPeer(x) || !canRevise(x))) return;
   const key = x + ":" + m.layout?.key;
   if (m.layout?.key && received.has(key)) return;
   if (m.layout?.key) received.add(key);
@@ -927,6 +983,8 @@ function receive(value, m, x) {
     i.h = crop(+a.h || 1, 0.1, 1e6);
   }
   if (typeof a.name === "string") i.name = a.name;
+  i.receivedCopy = true;
+  i.direct = !a.live;
   i.from = device(x);
   if (x === state?.users?.[0]) {
     i.source = x;
@@ -1088,6 +1146,9 @@ const unchanged = (a, b) =>
   a.y === b.y &&
   a.w === b.w &&
   a.h === b.h;
+function boardPeer(id) {
+  return !!state?.users?.includes(id) && state.roles?.[id] !== "Transfer" && state.roles?.[state.id] !== "Transfer";
+}
 function canRevise(id) {
   return id === state?.users?.[0] || state?.roles?.[id] === "Edit";
 }
@@ -1136,7 +1197,7 @@ function sendRevisions(p) {
       p.incoming.delete(key);
       continue;
     }
-    if (unchanged(rec.sig, i)) continue;
+    if (editing?.itemId===i.id || unchanged(rec.sig, i)) continue;
     const sig = itemState(i);
     const { name, text, x, y, w, h } = i;
     const message = JSON.stringify({ revise: key, name, text, x, y, w, h });
@@ -1152,7 +1213,7 @@ function syncBoards() {
 }
 async function syncPeer(x, p) {
   const live = p.live;
-  if (!live || !canModifyBoard() || p.dc?.readyState !== "open" || p.retryAfter > Date.now()) return;
+  if (!boardPeer(x) || !live || !canModifyBoard() || p.dc?.readyState !== "open" || p.retryAfter > Date.now()) return;
   sendRevisions(p);
   const ids = new Set(items.map((i) => i.id));
   for (const [id, key] of p.announced || []) {
@@ -1169,6 +1230,8 @@ async function syncPeer(x, p) {
     }
   }
   for (const i of items) {
+    const attempt = p.attempts.get(i.id);
+    if (attempt && (attempt.count >= 3 || attempt.until > Date.now())) continue;
     if (p.inflight.has(i.id) || editing?.itemId === i.id) continue;
     if (
       !p.existing.has(i.id) &&
@@ -1216,6 +1279,7 @@ async function syncPeer(x, p) {
     const original = i.text,
       title = i.name;
     p.inflight.add(i.id);
+    refreshCaption(i);
     if (!compact) p.sending = true;
     syncing++;
     async function deliver() {
@@ -1229,7 +1293,7 @@ async function syncPeer(x, p) {
         if (p.live === live) {
           p.pendingKeys.delete(i.id);
           p.announced?.delete(i.id);
-          p.failures = 0;
+          p.attempts.delete(i.id);
           p.retryAfter = 0;
           live.set(i.id, { sig, key, ink: i.ink });
           i.sent = true;
@@ -1247,17 +1311,19 @@ async function syncPeer(x, p) {
           return;
         }
         if (p.dc?.readyState === "open" && peers.get(x) === p) {
-          p.failures = (p.failures || 0) + 1;
-          p.retryAfter =
-            Date.now() + Math.min(15000, 500 * 2 ** Math.min(5, p.failures));
-          say("Connection interrupted · retrying automatically");
+          const count = (attempt?.count || 0) + 1;
+          p.attempts.set(i.id,{count,until:Date.now()+500*2**count});
+          refreshCaption(i);
+          say(count >= 3 ? "Interrupted · open the item to retry" : "Interrupted · retrying automatically");
           return;
         }
-        p.live = null;
+        if (p.dc?.readyState !== "open") p.live = null;
+        refreshCaption(i);
         render();
         say("Connection lost. Rejoin the Space.");
       } finally {
         p.inflight.delete(i.id);
+        refreshCaption(i);
         if (!compact) p.sending = false;
         syncing--;
         if (peers.get(x) === p && p.live === live && !p.retryAfter)
@@ -1267,4 +1333,9 @@ async function syncPeer(x, p) {
     deliver();
   }
 }
-setInterval(syncBoards, 100);
+// Immediate writes still call syncBoards. Reconcile background state less often.
+setInterval(()=>{ if (!document.hidden && peers.size) syncBoards(); },150);
+document.addEventListener("visibilitychange",()=>{ if (!document.hidden) syncBoards(); });
+window.addEventListener("online",syncBoards);
+
+renderPresence();

@@ -31,11 +31,11 @@ flowchart LR
 ## A Space from admission to delivery
 
 1. A browser creates a temporary Space. The coordinator assigns a short-lived PIN. A join request remains pending until a host acts.
-2. The host can prepare an offer locally while reviewing the request. Admission releases connection information and authorizes the shared Board.
+2. The host can prepare an offer locally while reviewing the request. Admission releases connection information. A transfer-only peer is excluded from Board synchronization and stroke previews. A host can grant selected history at admission using a per-peer set of existing item IDs.
 3. Clients try a direct data channel. When negotiation stalls, supported clients derive pairwise AES-GCM keys using ephemeral P-256 ECDH keys. The coordinator forwards sealed messages. The site remains trusted for key exchange.
 4. Small additions and verified blocks can be in flight concurrently with capable peers. Files retain their original bytes. The receiver checks SHA-256 digests before acknowledging blocks. Preview strokes are transient and the final drawing is stored as a PNG.
 5. When direct connectivity fails, capable peers exchange encrypted frames through separate temporary records. The binary relay avoids Base64 expansion over the network. The coordinator checks current membership on each read and write, limits the outstanding window, and removes acknowledged frames. Older clients use the original relay queue.
-6. Each tab maintains its own item model and viewport. Switching Spaces archives the old Board locally and starts a separate Board. A departing host transfers control to the next participant. A local snapshot can restore a layout. There is no durable cloud document or general-purpose conflict resolution service.
+6. Each tab maintains its own item model and viewport. Switching Spaces archives the old Board locally and starts a separate Board. A departing host transfers control to the next eligible Board participant. A local snapshot can restore a layout. There is no durable cloud document or general-purpose conflict resolution service.
 
 ## Building and hosting
 

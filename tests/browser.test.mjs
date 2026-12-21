@@ -1,4 +1,4 @@
-import { chromium } from "playwright";
+import { chromium, firefox, webkit } from "playwright";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -82,6 +82,7 @@ test("Four independent devices sync and display participant presence", {timeout:
       await close(client);
     }
   }
+  for (const late of clients.slice(2)) assert.equal(await late.evaluate(()=>items.length),0);
   for (const [n,client] of clients.entries()) {
     await client.getByRole("button",{name:"People in this space"}).waitFor();
     await client.evaluate(n => add(["device " + n]),n);
@@ -111,6 +112,7 @@ test("Switching spaces isolates boards, preserves the old board and shows people
   await p.evaluate(code => joinRoom(code), code);
   await click(p,"Request entry");
   await click(p,"Switch spaces");
+  await other.getByLabel(/Include my earlier/).check();
   await other.getByRole("button",{name:"Admit"}).click();
   await wait(p,1);
   await p.waitForFunction(() => items.some(i => i.text === "other space"));
@@ -206,21 +208,28 @@ test("workspace survives refresh and closing the tab with original files", { tim
     boardTitle.dispatchEvent(new Event("input", { bubbles: true }));
     setPaper("Radial");
   });
-  await q.waitForFunction(async () => {
+  const stored = await q.evaluate(async () => {
     const id = sessionStorage.getItem("portal-current-workspace");
     const db = await new Promise((resolve, reject) => {
       const r = indexedDB.open("portal-workspaces", 1);
       r.onsuccess = () => resolve(r.result);
       r.onerror = () => reject(r.error);
     });
+    for (let attempt=0;attempt<100;attempt++) {
     const value = await new Promise((resolve) => {
       const r = db.transaction("workspaces").objectStore("workspaces").get(id);
       r.onsuccess = () => resolve(r.result);
     });
-    db.close();
-    return value?.title === "Field notes" && value?.paper === "Radial";
+    if (value?.title === "Field notes" && value?.paper === "Radial" && value.items.length===2) {
+      db.close(); return true;
+    }
+    await new Promise(resolve=>setTimeout(resolve,50));
+    }
+    db.close(); return false;
   });
+  assert.equal(stored,true,"Expected both items and the selected canvas in IndexedDB before refresh");
   await q.reload();
+  await q.evaluate(()=>window.portalWorkspaces.list());
   await q.waitForFunction(() => items.length === 2);
   assert.deepEqual(await q.evaluate(async () => [
     boardTitle.value, paperName, await items[0].file.text(), items[1].text
@@ -235,7 +244,8 @@ test("workspace survives refresh and closing the tab with original files", { tim
 
 
 async function setup(t, stall = false) {
-  const browser = await chromium.launch({
+  const engine = {firefox,webkit}[process.env.PORTAL_BROWSER];
+  const browser = engine ? await engine.launch() : await chromium.launch({
     channel: process.env.PORTAL_BROWSER || undefined,
   });
   const errors = [];
@@ -275,7 +285,8 @@ async function pair(page) {
     sharing();
   });
   await a.waitForFunction(() => state?.qr);
-  await p.evaluate(
+  const cameraAvailable=await p.evaluate(()=>!!navigator.mediaDevices?.getUserMedia && !!HTMLCanvasElement.prototype.captureStream);
+  if (cameraAvailable) await p.evaluate(
     async (src) => {
       const im = new Image();
       im.src = src;
@@ -298,9 +309,18 @@ async function pair(page) {
       .getByRole("button", { name, exact: typeof name === "string" })
       .first()
       .click();
-  await click(p, "Scan QR code");
+  if (cameraAvailable) await click(p, "Scan QR code");
+  else {
+    await p.evaluate(()=>joinRoom());
+    const chooser=p.waitForEvent("filechooser");
+    await click(p,"Open QR image");
+    const data=await a.evaluate(()=>state.qr.split(",")[1]);
+    await (await chooser).setFiles({name:"invite.png",mimeType:"image/png",buffer:Buffer.from(data,"base64")});
+    await p.waitForFunction(()=>!!state?.words);
+  }
+  await a.getByLabel(/Include my earlier/).check();
   await click(a, "Admit");
-  assert.equal(await p.evaluate(() => fake.getTracks()[0].readyState), "ended");
+  if (cameraAvailable) assert.equal(await p.evaluate(() => fake.getTracks()[0].readyState), "ended");
 
   const wait = async (q, n) =>
     q.waitForFunction(
@@ -363,11 +383,14 @@ test("Encrypted relay, late admission, simultaneous drawing, edits and file inte
     await a.evaluate(() => state.code),
   );
   await click(c, "Request entry");
+  await a.getByLabel(/Include my earlier/).check();
   await click(a, "Admit");
   for (const q of [a, p, c]) {
     await wait(q, 2);
     await close(q);
   }
+  // The original guest must deliberately send their own earlier drawing too.
+  await p.evaluate(() => sendToPerson(items.find(i=>i.ink && !i.from),state.users.at(-1)));
   await c.waitForFunction(() => items.length === 3);
 
   await Promise.all([draw(a, 500), draw(p, 130), draw(c, 480)]);
@@ -453,7 +476,18 @@ test("Quick actions, tile hit testing, reading, clipboard, downloads and access 
   assert.equal(await a.evaluate(() => chosen()[0]?.text), "private");
 
   for (const q of [a, p]) {
-    await q.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    if (q.context().browser().browserType().name()==="chromium") {
+      await q.context().grantPermissions(["clipboard-read", "clipboard-write"]);
+    } else {
+      // Playwright cannot grant OS clipboard permissions on these engines.
+      // Exercise the same payload assertions with a context-local test clipboard.
+      await q.evaluate(()=>{
+        let value;
+        Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
+          writeText:async text=>{value=text},readText:async()=>value
+        }});
+      });
+    }
     await q.evaluate(() => {
       panel.close();
       if (active !== "Pencil") choosePen("Pencil");
@@ -477,7 +511,8 @@ test("Quick actions, tile hit testing, reading, clipboard, downloads and access 
       (name) => focusItems([items.find((t) => t.name === name)]),
       name,
     );
-    let tile = q.getByRole("option", { name, exact: true });
+    let tile = q.getByRole("group", { name, exact: true });
+    assert.match(await tile.getAttribute("aria-description"), /select/i);
     await tile.waitFor();
     const box = await tile.boundingBox();
     const y = box.y + box.height / 2;
@@ -613,4 +648,168 @@ test("People access settings protect the shared board and restore editing", { ti
   await close(p);
   await p.evaluate(() => add(["editor update"]));
   await a.waitForFunction(() => items.some(i => i.text === "editor update"));
+});
+
+test("Add keeps the same target, respects Escape and supports every viewport", async t=>{
+  const page=await setup(t), q=await page({reducedMotion:"reduce"});
+  for(const width of [320,375,390,393,430,768,1024,1280,1440,1920]) {
+    await q.setViewportSize({width,height:width>1000?768:844});
+    const plus=q.locator("#plus");
+    const before=await plus.boundingBox();
+    await plus.click();
+    const after=await plus.boundingBox();
+    assert.ok(Math.abs(before.x-after.x)<2 && Math.abs(before.y-after.y)<2, JSON.stringify({width,before,after}));
+    assert.equal(await q.locator("#bodyPanel button").count(),3);
+    for(const b of await q.locator("#bodyPanel button").all()){
+      const box=await b.boundingBox();
+      const radius=Math.hypot(box.x+box.width/2-before.x-before.width/2,box.y+box.height/2-before.y-before.height/2);
+      assert.ok(radius>=64 && radius<=74 && box.width>=44);
+      assert.ok(box.x>=0 && box.y>=0 && box.x+box.width<=width);
+    }
+    await q.keyboard.press("Escape");
+    await q.waitForFunction(()=>document.activeElement===plus && !panel.open);
+  }
+  await q.keyboard.press("a"); await q.locator("#plus").click();
+  assert.equal(await q.locator("dialog").isVisible(),false);
+  await q.evaluate(()=>setAppearance("system"));
+  await q.emulateMedia({colorScheme:"dark"});
+  await q.waitForFunction(()=>document.documentElement.classList.contains("dark"));
+});
+test("Quick Send stages locally and verifies only the chosen recipient", {timeout:90000},async t=>{
+  const page=await setup(t);
+  const {a,p,click,close,wait}=await pair(page);
+  await a.evaluate(()=>quickSend());
+  const chooser=a.waitForEvent("filechooser");
+  await click(a,"Choose files");
+  await (await chooser).setFiles([42,400000].map(n=>({name:n+".bin",mimeType:"application/octet-stream",buffer:Buffer.alloc(n,33)})));
+  assert.equal(await a.evaluate(()=>items.some(i=>i.file)),false);
+  await close(a);
+  await a.evaluate(()=>post({invite:true}));
+  await a.waitForFunction(()=>state.code);
+  const c=await page();
+  await c.evaluate(code=>joinRoom(code),await a.evaluate(()=>state.code));
+  await click(c,"Request entry");await click(a,"Admit");
+  for(const q of [a,p,c]){await wait(q,2);await close(q)}
+  await a.evaluate(()=>quickSend());
+  await click(a,"Send to "+await p.evaluate(()=>device(state.id)));
+  await a.waitForFunction(()=>batch.rows.every(r=>r.status==="Delivered"));
+  assert.deepEqual(await p.evaluate(async()=>Promise.all(items.filter(i=>i.file).map(async i=>[i.file.size,new Uint8Array(await i.file.arrayBuffer()).every(v=>v===33)]))),[[42,true],[400000,true]]);
+  assert.equal(await c.evaluate(()=>items.length+incomingTiles.size),0);
+});
+
+test("Transfer-only admission isolates history and future changes but permits original delivery", {timeout:60000},async t=>{
+  const page=await setup(t), host=await page(), receiver=await page();
+  await host.evaluate(()=>{add(["before"]);sharing()});
+  await host.waitForFunction(()=>state?.code);
+  await receiver.evaluate(code=>joinRoom(code),await host.evaluate(()=>state.code));
+  await receiver.getByText("Request entry",{exact:true}).click();
+  await host.getByText("Transfer only",{exact:true}).click();
+  await receiver.waitForFunction(()=>state?.roles?.[state.id]==="Transfer" && [...peers.values()][0]?.dc?.readyState==="open");
+  await host.waitForFunction(()=>[...peers.values()][0]?.dc?.readyState==="open");
+  await host.evaluate(async()=>{
+    panel.close();add(["after"]);
+    await sendToPerson(make(new File(["intended"],"only.txt"),0,0),state.users[1]);
+  });
+  await receiver.waitForFunction(()=>items.length>0);
+  assert.deepEqual(await receiver.evaluate(()=>items.map(i=>i.name)),["only.txt"]);
+  assert.equal(await receiver.evaluate(()=>items[0].file.text()),"intended");
+});
+
+test("Local Library folders, favorites, selection and portable restore", async t=>{
+  const page=await setup(t), q=await page();
+  await q.evaluate(()=>{add(["Project note"]);fileLocally(items)});
+  await q.getByLabel("Folder path").fill("Projects/Sketches");
+  await q.locator("dialog").getByText("Save",{exact:true}).click();
+  await q.getByLabel("Favorite Note 1").click();
+  await q.getByLabel("Filter items").selectOption({label:"Folder · Projects"});
+  assert.equal(await q.locator(".libraryList > div").count(),1);
+  await q.evaluate(()=>{panel.close();select(items);window.portalLocalChange()});
+  await q.waitForTimeout(500);
+  await q.reload();
+  await q.waitForFunction(()=>items.length===1);
+  assert.equal(await q.evaluate(()=>sel.has(items[0].id)),true);
+  assert.deepEqual(await q.evaluate(async()=>{
+    const b=boardBlob();items=[];await openBlob(b);
+    return [items[0].text,items[0].folder,items[0].favorite];
+  }),["Project note","Projects/Sketches",true]);
+});
+test("A failed compact transfer stops after three attempts and can be retried", {timeout:60000},async t=>{
+  const {a,p}=await pair(await setup(t));
+  await a.evaluate(()=>{
+    window.originalCompact=sendCompact;
+    sendCompact=async()=>{throw Error("simulated interruption")};
+    add(["retry me"]);
+  });
+  await a.waitForFunction(()=>[...peers.values()][0].attempts.get(items.at(-1).id)?.count===3);
+  await a.evaluate(()=>{sendCompact=window.originalCompact;openItem(items.at(-1))});
+  await a.getByRole("button",{name:/Retry for/}).click();
+  await p.waitForFunction(()=>items.some(i=>i.text==="retry me"));
+  assert.equal(await p.evaluate(()=>items.filter(i=>i.text==="retry me").length),1);
+});
+
+test("Add glyph rotates both ways without replacing the button",async t=>{
+  const q=await (await setup(t))({viewport:{width:390,height:844},reducedMotion:"no-preference"});
+  const checks=await q.evaluate(async()=>{
+    const target=plus,icon=target.querySelector("svg");
+    target.click();
+    const enter=icon.getAnimations()[0];
+    const from=enter.effect.getKeyframes()[0].transform;
+    await enter.finished;
+    const open=getComputedStyle(icon).transform;
+    target.click();
+    const exit=icon.getAnimations()[0];
+    const finish=exit.effect.getKeyframes().at(-1).transform;
+    await exit.finished;
+    return [target===plus,from,open,finish,getComputedStyle(icon).transform];
+  });
+  assert.equal(checks[0],true);
+  assert.match(checks[1],/0deg/);
+  assert.match(checks[2],/0.707/);
+  assert.match(checks[3],/0deg/);
+  assert.equal(checks[4],"none");
+});
+
+test("Quick Send drops stay private and can be removed individually",async t=>{
+  const q=await (await setup(t))();
+  await q.evaluate(()=>{
+    quickSend();
+    const transfer=new DataTransfer();
+    for(const name of ["one.txt","two.txt"]) transfer.items.add(new File(["test"],name));
+    document.querySelector(".sendDrop").dispatchEvent(new DragEvent("drop",{bubbles:true,cancelable:true,dataTransfer:transfer}));
+  });
+  await q.getByLabel("Remove one.txt").click();
+  assert.deepEqual(await q.evaluate(()=>[items.length,...batch.rows.map(r=>r.file.name)]),[0,"two.txt"]);
+  await q.getByLabel("Remove two.txt").click();
+  assert.equal(await q.locator(".queueList > div").count(),0);
+  await q.evaluate(()=>{add(["Hello"]);library()});
+  await q.getByLabel("Search names, notes and folders").fill("absent");
+  await q.getByText("Reset filters").click();
+  assert.equal(await q.locator(".libraryList > div").count(),1);
+});
+
+test("Local profile is available before Invite and tints hero and Canvas",async t=>{
+  const q=await (await setup(t))({viewport:{width:390,height:844}});
+  await q.locator("#presenceDock").click({timeout:4000});
+  await q.getByRole("button",{name:"Blue",exact:true}).click();
+  await q.getByText("Save profile",{exact:true}).click();
+  await q.reload();
+  assert.equal(await q.locator("#presenceDock .personAvatar").count(),1);
+  assert.equal(await q.evaluate(()=>state?.users?.length||0),0);
+  for(const mode of ["light","dark"]){
+    const result=await q.evaluate(mode=>{
+      setAppearance(mode);
+      const read=n=>getComputedStyle(n).backgroundColor;
+      setPaper("Dark");const solid=read(surface);patterns();
+      const swatch=read(document.querySelector('.swatches [data-paper="Dark"]'));
+      const checks=document.querySelector('.swatches [data-paper="Checks"]');
+      setPaper("Checks");
+      return [solid,swatch,read(surface),read(checks),getComputedStyle(surface).backgroundImage,getComputedStyle(checks).backgroundImage];
+    },mode);
+    assert.equal(result[0],result[1]);assert.equal(result[2],result[3]);
+    assert.notEqual(result[0],result[2]);assert.match(result[4],/conic-gradient/);assert.match(result[5],/conic-gradient/);
+  }
+  await q.goto(new URL("/",q.url()).href);
+  await q.locator("#homeProfile").click();
+  assert.equal(await q.getByRole("button",{name:"Blue",exact:true}).getAttribute("aria-pressed"),"true");
+  assert.equal(await q.evaluate(()=>getComputedStyle(document.querySelector(".scene .token span")).getPropertyValue("--deep").trim()),"#2765c4");
 });
