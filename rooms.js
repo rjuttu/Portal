@@ -235,6 +235,8 @@ function profilePanel(returnTo = presencePanel) {
     swatch.setAttribute("aria-label", personColorNames[i]);
     swatch.setAttribute("aria-pressed", color === c);
   }
+  const controls=el(out,"div");
+  controls.className="profileControls";
   btn("Save profile", () => {
     alias = name.value.trim() || alias;
     chosenPresenceColor = color;
@@ -248,9 +250,12 @@ function profilePanel(returnTo = presencePanel) {
     renderPresence();
     returnTo?.();
     say("Profile saved");
-  }, true);
-  btn("Dashboard",dashboard);
-  btn("Cancel", () => returnTo ? returnTo() : panel.close());
+  }, true, controls);
+  btn("Cancel", () => returnTo ? returnTo() : panel.close(),false,controls);
+  const links=el(out,"div");
+  links.className="profileLinks";
+  btn("Dashboard",dashboard,false,links);
+  btn("Settings",settingsPanel,false,links);
 }
 function personDetails(id) {
   if (!state?.users?.includes(id)) return presencePanel();
@@ -1032,12 +1037,15 @@ function settingsPanel() {
   function section(title) {
     el(advanced, "h3", title);
   }
-  section("Space");
-  btn("Privacy", roomInfo);
-  btn("Space timer", timeOptions);
-  if (state?.users) btn("Manage users", manageUsers);
-  section("Board");
-  btn("Canvas", patterns);
+  if (!board.hidden) {
+    section("Space");
+    btn("Privacy", roomInfo);
+    btn("Space timer", timeOptions);
+    if (state?.users) btn("Manage users", manageUsers);
+    section("Board");
+    btn("Canvas", patterns);
+  }
+  section("Preferences");
   btn("Appearance", () => {
     sheet("Appearance");
     for (const value of ["light","dark","system"]) {
@@ -1046,8 +1054,14 @@ function settingsPanel() {
     }
     btn("Profile color",()=>profilePanel(settingsPanel));
   });
+  const still=checkBox("Keep the homepage headline still",document.documentElement.classList.contains("stillHome"));
+  still.parentElement.className="headlinePreference";
+  still.onchange=()=>{
+    document.documentElement.classList.toggle("stillHome",still.checked);
+    try{ localStorage.setItem("portal-still",still.checked?"1":"0") }catch{}
+    scheduleHeadline();
+  };
   btn("Shortcuts", keyGuide);
-
   icons(advanced);
 }
 const received = new Set();

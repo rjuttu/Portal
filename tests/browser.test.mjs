@@ -1028,3 +1028,19 @@ test("Long notes move both ways without resending the text", {timeout:45000},asy
     assert.ok(await sender.evaluate(()=>geometryBytes.some(size=>size<1000)));
   }
 });
+
+test("Homepage cycles in order and profile settings can stop it", {timeout:30000},async t=>{
+  const q=await (await setup(t))({viewport:{width:320,height:760},reducedMotion:"no-preference"});
+  await q.goto(new URL("/",q.url()).href);
+  for(const word of ["device.","file.","idea.","person."]){
+    await q.waitForFunction(w=>document.querySelector("#heroWord").textContent===w,word,{timeout:6000});
+    assert.ok(await q.evaluate(()=>document.querySelector("#heroWord").getBoundingClientRect().right<=innerWidth));
+  }
+  await q.locator("#homeProfile").click();
+  assert.ok(await q.locator("dialog").getByRole("button",{name:"Dashboard"}).isVisible());
+  await q.locator("dialog").getByRole("button",{name:"Settings"}).click();
+  await q.getByLabel("Keep the homepage headline still").check();
+  await q.reload();
+  await q.waitForTimeout(3800);
+  assert.equal(await q.locator("#heroWord").textContent(),"device.");
+});

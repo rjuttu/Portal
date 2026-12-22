@@ -179,8 +179,10 @@ const slots=Array.from({length:6},(_,i)=>{
 const stageWaves=demo.querySelector(".waves");
 for(let i=0;i<28;i++){
   const path=document.createElementNS("http://www.w3.org/2000/svg","path");
-  const offset=i*8;
-  path.setAttribute("d", "M-60 "+(148+offset)+" C200 "+(-110+offset)+" 300 "+(247+offset*.16)+" 450 254 S680 "+(520-offset*.35)+" 970 "+(210-offset));
+  const spread=(i-13.5)*6;
+  // Two tapered ribbons meet behind the aperture, above the centerline on entry and below on exit.
+  path.setAttribute("d", "M-30 "+(270+spread)+" C140 "+(40+spread)+" 315 "+(65+spread*.6)+" 450 "+(258+spread*.13)+
+    " M450 "+(268+spread*.13)+" C585 "+(461+spread*.6)+" 760 "+(486+spread)+" 930 "+(256+spread));
   stageWaves.appendChild(path);
 }
 new ResizeObserver(([entry])=>{
@@ -1599,3 +1601,31 @@ function redrawPointers() {
     label.style.transform = "translate(" + left + "px," + (slot ?? top) + "px)";
   }
 }
+
+const headlineWords=["device.","file.","idea.","person."];
+const headline=document.getElementById("heroWord");
+const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
+let headlineIndex=0, headlineTimer;
+function scheduleHeadline(){
+  clearTimeout(headlineTimer);
+  if(quietMotion.matches || document.documentElement.classList.contains("stillHome")){
+    headlineIndex=0;
+    headline.textContent=headlineWords[0];
+    return;
+  }
+  if(document.hidden || home.hidden || panel.open) return;
+  headlineTimer=setTimeout(()=>{
+    headlineIndex=(headlineIndex+1)%headlineWords.length;
+    headline.textContent=headlineWords[headlineIndex];
+    headline.animate([{opacity:0,transform:"translateY(.12em)"},{opacity:1,transform:"none"}],
+      {duration:360,easing:"ease-out"});
+    scheduleHeadline();
+  },3400);
+}
+try{document.documentElement.classList.toggle("stillHome",localStorage.getItem("portal-still")==="1")}catch{}
+quietMotion.addEventListener("change",scheduleHeadline);
+document.addEventListener("visibilitychange",scheduleHeadline);
+const headlineObserver=new MutationObserver(scheduleHeadline);
+headlineObserver.observe(home,{attributes:true,attributeFilter:["hidden"]});
+headlineObserver.observe(panel,{attributes:true,attributeFilter:["open"]});
+scheduleHeadline();

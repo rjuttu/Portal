@@ -2,6 +2,9 @@
 
 ## Branch preview · awaiting review
 
+- Cycle the homepage headline in a fixed sequence with a still option, rework the handoff wave and add profile shortcuts.
+- Move inline handlers and startup code into local scripts and restrict script sources and device permissions.
+
 - Move and resize unchanged notes without retransmitting their contents between compatible clients.
 - Add optional Board pointer sharing through People. Transfer-only guests cannot participate.
 - Align and distribute a selection, undo it or duplicate it from the keyboard.

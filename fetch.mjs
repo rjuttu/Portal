@@ -1,6 +1,8 @@
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
- const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
+ const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer",
+   "Permissions-Policy":"geolocation=(), microphone=(), payment=(), camera=(self)",
+   "Content-Security-Policy":"base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self'; script-src-attr 'none'"};
  if(path==="/account"){
    if(!hostedIdentity || new URL(request.url).protocol!=="https:")return Response.json({local:true},{headers});
    try{return await account(request,env.DB,request.headers.get("oai-authenticated-user-id"))}

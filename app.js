@@ -1,3 +1,29 @@
+// Bind static controls before feature modules customize their behavior.
+const pageCommands = {
+  dashboard: (event) => { event.preventDefault();dashboard(); },
+  open: (event) => { startChoice(); },
+  quickSend: (event) => { enter();quickSend(); },
+  home: (event) => { logoHome(); },
+  privacy: (event) => { roomInfo(); },
+  join: (event) => { joinRoom(); },
+  invite: (event) => { sharing(); },
+  settings: (event) => { settingsPanel(); },
+  more: (event) => { more(); },
+  selection: (event) => { actions(); },
+  export: (event) => { exportsPanel(); },
+  add: (event) => { addMenu(); },
+  shortcuts: (event) => { keyGuide(); },
+  undo: (event) => { historyStep(past, future); },
+  redo: (event) => { historyStep(future, past); },
+  zoomOut: (event) => { zoom(0.8); },
+  fit: (event) => { fitAll(); },
+  zoomIn: (event) => { zoom(1.25); },
+  canvas: (event) => { patterns(); },
+  close: (event) => { panel.close(); },
+};
+for (const control of document.querySelectorAll("[data-command]")) {
+  control.onclick = pageCommands[control.dataset.command];
+}
 const $ = (id) => document.getElementById(id);
 function el(parent, tag, text = "", click) {
   const n = document.createElement(tag);

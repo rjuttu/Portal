@@ -3,7 +3,7 @@ import worker from "../dist/server/index.js";
 
 const { homepage } = JSON.parse(readFileSync("package.json", "utf8"));
 const paths = [
-  "/", "/board", "/app.js", "/rooms.js", "/studio.js", "/persist.js", "/dashboard.js",
+  "/", "/board", "/theme.js", "/app.js", "/rooms.js", "/studio.js", "/persist.js", "/dashboard.js",
   "/wire.js", "/channel.js", "/zip.js", "/sw.js", "/style.css",
   "/design.css", "/manrope.woff2", "/dm-sans.woff2", "/studio.css", "/app.webmanifest", "/192.png", "/512.png",
 ];

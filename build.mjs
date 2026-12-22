@@ -3,6 +3,7 @@ import { build } from "esbuild";
 const assets = {};
 for (const name of [
   "index.html",
+  "theme.js",
   "app.js",
   "rooms.js",
   "studio.js",

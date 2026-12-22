@@ -127,7 +127,11 @@ test("Relay accepts frames in order and deduplicates retries", async (t) => {
 test("Portal shell, workspace and bundled assets", async (t) => {
   const base = await start(t);
   for (const route of ["/", "/board"]) {
-    const html = await (await fetch(base + route)).text();
+    const response=await fetch(base+route);
+    assert.match(response.headers.get("content-security-policy"),/script-src 'self'/);
+    assert.match(response.headers.get("permissions-policy"),/microphone=\(\)/);
+    const html=await response.text();
+    assert.doesNotMatch(html,/<script>|\son\w+=/i);
     assert.match(html, /<title>Portal/);
     assert.match(html, /Scan|Invite/);
     assert.equal((html.match(/id="pad"/g) || []).length, 1);

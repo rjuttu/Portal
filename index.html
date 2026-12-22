@@ -7,12 +7,7 @@
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
     <meta name="description" content="Drop it here. Pick it up anywhere. Move original files, notes and sketches across devices with Portal." />
-    <script>
-      try {
-        const pref = localStorage.getItem("portal-appearance") || sessionStorage.portalTheme;
-        document.documentElement.classList.toggle("dark", pref==="dark" || (pref==="system" && matchMedia("(prefers-color-scheme: dark)").matches));
-      } catch {}
-    </script>
+    <script src="/theme.js"></script>
     <title>Portal · Your private board</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="manifest" href="/app.webmanifest" />
@@ -109,19 +104,19 @@
           <a href="#how">How it works</a><a href="#why">Why Portal</a
           ><a href="#privacy">Privacy</a><a href="#help">FAQ</a>
         </nav>
-        <a href="/dashboard" class="dashEntry" onclick="event.preventDefault();dashboard()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="13" width="7" height="8" rx="1.5"/></svg>Dashboard</a>
+        <a href="/dashboard" class="dashEntry" data-command="dashboard"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="13" width="7" height="8" rx="1.5"/></svg>Dashboard</a>
         <button class="theme" aria-label="Dark mode"></button>
       </header>
       <main>
         <section class="hero">
           <div class="intro">
-          <h1>One space.<br><em>Every device.</em></h1>
+          <h1 aria-label="One space. Every device."><span aria-hidden="true">One space.<br><em>Every <span id="heroWord">device.</span></em></span></h1>
           <p>
             Move files, notes and links between your devices without emailing yourself.
           </p>
           <div class="heroActions">
-            <button class="primary" onclick="startChoice()">Open Portal <span aria-hidden="true">↗</span></button>
-            <button class="quickEntry" onclick="enter();quickSend()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 21 3l-7 18-3-8-8-3ZM11 13 21 3"/></svg>Quick Send</button>
+            <button class="primary" data-command="open">Open Portal <span aria-hidden="true">↗</span></button>
+            <button class="quickEntry" data-command="quickSend"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 21 3l-7 18-3-8-8-3ZM11 13 21 3"/></svg>Quick Send</button>
           </div>
           <div class="guestLine">Private until you invite someone.</div>
           </div>
@@ -296,7 +291,7 @@
       </div>
       <div id="hint"><div class="blankMark" aria-hidden="true"><i></i><i></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5q0 2 2 2h12q2 0 2-2v-5"/></svg></i></div><strong>Drop anything here</strong><span>Paste from your clipboard or tap + to add.</span></div>
       <div class="bar left">
-        <button aria-label="Portal home" onclick="logoHome()">
+        <button aria-label="Portal home" data-command="home">
           <svg><use href="#logo" /></svg></button
         ><input
           maxlength="48"
@@ -307,16 +302,16 @@
         />
         <button
           id="privacyControl"
-          onclick="roomInfo()"
+          data-command="privacy"
           title="Privacy settings"
         >
           <span id="audience">Private</span></button
         ><button id="clock"></button>
       </div>
       <div class="bar right">
-        <button onclick="joinRoom()">Join</button
-        ><button class="primary" onclick="sharing()">Invite</button
-        ><button aria-label="Settings" onclick="settingsPanel()" id="gear">
+        <button data-command="join">Join</button
+        ><button class="primary" data-command="invite">Invite</button
+        ><button aria-label="Settings" data-command="settings" id="gear">
           <svg
             viewBox="0 0 24 24"
             fill="none"
@@ -329,39 +324,39 @@
             <circle cx="15" cy="12" r="2" />
             <circle cx="9" cy="18" r="2" />
           </svg></button
-        ><button aria-label="More" onclick="more()">•••</button>
+        ><button aria-label="More" data-command="more">•••</button>
       </div>
       <button class="theme" id="boardTheme" aria-label="Appearance"></button>
       <div id="tools" class="bar" hidden>
-        <button onclick="actions()" id="count"></button
-        ><button onclick="exportsPanel()">Export</button>
+        <button data-command="selection" id="count"></button
+        ><button data-command="export">Export</button>
       </div>
-      <button id="plus" aria-expanded="false" aria-haspopup="dialog" aria-label="Add items" onclick="addMenu()">+</button>
+      <button id="plus" aria-expanded="false" aria-haspopup="dialog" aria-label="Add items" data-command="add">+</button>
       <div class="bar bottom">
         <button
           id="keys"
           aria-label="Shortcuts"
           title="Shortcuts"
-          onclick="keyGuide()"
+          data-command="shortcuts"
         >
           ?
         </button>
-        <button aria-label="Undo" id="undo" onclick="historyStep(past, future)">
+        <button aria-label="Undo" id="undo" data-command="undo">
           ↶</button
         ><button
           aria-label="Redo"
           id="redo"
-          onclick="historyStep(future, past)"
+          data-command="redo"
         >
           ↷</button
-        ><button aria-label="Zoom out" onclick="zoom(0.8)">−</button
-        ><button id="fit" title="Fit all" onclick="fitAll()">Fit</button
-        ><button aria-label="Zoom in" onclick="zoom(1.25)">+</button
+        ><button aria-label="Zoom out" data-command="zoomOut">−</button
+        ><button id="fit" title="Fit all" data-command="fit">Fit</button
+        ><button aria-label="Zoom in" data-command="zoomIn">+</button
         ><button
           id="pattern"
           title="Canvas"
           aria-label="Canvas"
-          onclick="patterns()"
+          data-command="canvas"
         ></button>
       </div>
       <div id="artbar" class="bar"></div>
@@ -378,7 +373,7 @@
     <dialog id="panel" aria-labelledby="heading">
       <div class="row">
         <h2 id="heading"></h2>
-        <button aria-label="Close" onclick="panel.close()">×</button>
+        <button aria-label="Close" data-command="close">×</button>
       </div>
       <div id="bodyPanel"></div>
     </dialog>

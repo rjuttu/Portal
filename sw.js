@@ -1,4 +1,4 @@
-const cacheName = "portal-shell-29",
+const cacheName = "portal-shell-30",
   shell = [
     "/",
     "/board",
@@ -9,6 +9,7 @@ const cacheName = "portal-shell-29",
     "/studio.js",
     "/persist.js",
     "/dashboard.js",
+    "/theme.js",
     "/app.js",
     "/rooms.js",
     "/wire.js",
