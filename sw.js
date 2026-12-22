@@ -1,4 +1,4 @@
-const cacheName = "portal-shell-28",
+const cacheName = "portal-shell-29",
   shell = [
     "/",
     "/board",
@@ -37,8 +37,12 @@ self.onfetch = (e) => {
   if (
     e.request.method === "GET" &&
     u.origin === location.origin &&
-    !u.search &&
+    (!u.search || e.request.mode === "navigate") &&
     shell.includes(u.pathname)
   )
-    e.respondWith(fetch(e.request).catch(() => caches.match(u.pathname)));
+    e.respondWith(fetch(e.request).catch(async () => {
+      // Only fall back to the public shell. Never cache credentials, invite URLs or API responses.
+      const cache = await caches.open(cacheName);
+      return (await cache.match(u.pathname)) || Response.error();
+    }));
 };

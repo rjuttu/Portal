@@ -2,6 +2,11 @@
 
 ## Branch preview · awaiting review
 
+- Move and resize unchanged notes without retransmitting their contents between compatible clients.
+- Add optional Board pointer sharing through People. Transfer-only guests cannot participate.
+- Align and distribute a selection, undo it or duplicate it from the keyboard.
+- Open cached Board routes with query parameters offline and retain local edits across reloads.
+
 - Redesign the interactive handoff, Board and Dashboard. Separate phone privacy and timer controls and test both alongside demo playback.
 
 - Surface Dashboard in the homepage header and Open Portal menu, with a direct /dashboard entry.

@@ -1555,6 +1555,7 @@ function showPointer(p, id, msg) {
 }
 function redrawPointers() {
   for (const p of peers.values()) {
+    positionCursor(p);
     if (!p.overlay) continue;
     const { points, color, width, opacity } = p.preview;
     const line = p.overlay.querySelector("polyline"),

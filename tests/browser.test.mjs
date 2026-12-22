@@ -712,6 +712,9 @@ test("Transfer-only admission isolates history and future changes but permits or
   await host.waitForFunction(()=>[...peers.values()][0]?.dc?.readyState==="open");
   await host.evaluate(async()=>{
     panel.close();add(["after"]);
+    const peer=peers.get(state.users[1]);
+    receiveCursor(peer,state.users[1],[12,30]);
+    if(peer.cursorNode) throw Error("Transfer guest exposed pointer");
     await sendToPerson(make(new File(["intended"],"only.txt"),0,0),state.users[1]);
   });
   await receiver.waitForFunction(()=>items.length>0);
@@ -957,4 +960,71 @@ test("Phone toolbar keeps time and privacy separate and the interactive demo com
   await page.getByRole("button",{name:"Play handoff"}).click();
   await page.waitForFunction(()=>document.querySelectorAll(".landingSlot.occupied").length===6);
   assert.equal(await page.locator(".scene .token").count(),6);
+});
+
+test("Pointer sharing is optional, follows world coordinates and stops on request", {timeout:60000}, async t=>{
+  const {a,p,close}=await pair(await setup(t,true));
+  await a.evaluate(()=>presencePanel());
+  const toggle=a.getByLabel("Show my pointer on the Board");
+  assert.equal(await toggle.isChecked(),false);
+  await toggle.check(); await close(a);
+  await a.mouse.move(340,310);
+  await p.waitForSelector(".peerCursor",{state:"attached",timeout:6000});
+  assert.deepEqual(await p.evaluate(()=>[...peers.values()][0].cursorPosition),
+    await a.evaluate(()=>point([340,310]).map(Math.round)));
+  await a.evaluate(()=>presencePanel());
+  await toggle.uncheck();
+  await p.waitForSelector(".peerCursor",{state:"detached",timeout:2000});
+});
+test("Arrange mixed sizes, undo and duplicate on phone",async t=>{
+  const q=await (await setup(t))({viewport:{width:390,height:844}});
+  await q.evaluate(()=>{
+    add(["first","second","third"]);
+    items.forEach((i,n)=>Object.assign(i,{x:[0,130,500][n],w:100+n*20}));
+    paint();select(items);
+  });
+  await q.keyboard.press("Shift+a");
+  await q.getByText("Equal horizontal spacing",{exact:true}).click({timeout:3000});
+  assert.deepEqual(await q.evaluate(()=>items.map(i=>i.x)),[0,240,500]);
+  await q.keyboard.press("Control+z");
+  assert.deepEqual(await q.evaluate(()=>items.map(i=>i.x)),[0,130,500]);
+  await q.keyboard.press("Control+a");
+  await q.keyboard.press("Control+d");
+  assert.equal(await q.evaluate(()=>items.length),6);
+});
+
+test("Offline launch with query string uses the shell and preserves local work", {timeout:30000},async t=>{
+  const q=await (await setup(t))();
+  await q.evaluate(async()=>{await navigator.serviceWorker.ready;add(["offline draft"])});
+  await q.waitForFunction(()=>navigator.serviceWorker.controller);
+  await q.waitForTimeout(800);
+  await q.context().setOffline(true);
+  await q.goto(new URL("/board?v=4",q.url()).href);
+  await q.waitForFunction(()=>items.some(i=>i.text==="offline draft"),null,{timeout:6000});
+  await q.evaluate(()=>add(["edited offline"]));
+  await q.waitForTimeout(800);
+  await q.reload();
+  await q.waitForFunction(()=>items.some(i=>i.text==="edited offline"),null,{timeout:6000});
+});
+
+test("Long notes move both ways without resending the text", {timeout:45000},async t=>{
+  const {a,p}=await pair(await setup(t,true));
+  await a.evaluate(()=>add(["q".repeat(80000)]));
+  await p.waitForFunction(()=>items.some(i=>i.text?.length===80000));
+  for (const [sender,recipient,x] of [[p,a,224],[a,p,408]]) {
+    await sender.evaluate(x=>{
+      const peer=[...peers.values()][0];
+      if(!peer.geometry) throw Error("Missing geometry negotiation");
+      const send=peer.dc.send.bind(peer.dc);
+      window.geometryBytes=[];
+      peer.dc.send=data=>{
+        if(typeof data==="string" && /"moveCopy"|"geometry"/.test(data)) geometryBytes.push(data.length);
+        return send(data);
+      };
+      items.find(i=>i.text?.length===80000).x=x;
+      paint();syncBoards();
+    },x);
+    await recipient.waitForFunction(x=>items.some(i=>i.text==="q".repeat(80000)&&i.x===x),x,{timeout:5000});
+    assert.ok(await sender.evaluate(()=>geometryBytes.some(size=>size<1000)));
+  }
 });

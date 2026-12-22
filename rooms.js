@@ -135,10 +135,64 @@ function renderPresence() {
     if (bodyPanel.querySelectorAll("[data-person]").length !== users.length) presencePanel();
   }
 }
+let sharePointer = false;
+function hideCursor(p) {
+  clearTimeout(p.cursorTimeout);
+  p.cursorNode?.remove();
+  p.cursorNode = null;
+  p.cursorPosition = null;
+}
+function positionCursor(p) {
+  if (!p.cursorNode) return;
+  const [x,y] = p.cursorPosition;
+  const left = x*z+ox, top = y*z+oy;
+  p.cursorNode.hidden = listing || left<0 || top<0 || left>=innerWidth || top>=innerHeight;
+  p.cursorNode.style.transform = "translate("+left+"px,"+top+"px)";
+  p.cursorNode.classList.toggle("flip", left > innerWidth - 148);
+}
+function receiveCursor(p,id,xy) {
+  if (!boardPeer(id) || !p.previews || peers.get(id)!==p) return;
+  if (xy===null) return hideCursor(p);
+  if (!Array.isArray(xy) || xy.length!==2 || !xy.every(n=>Number.isFinite(n)&&Math.abs(n)<=1e6)) return;
+  if (!p.cursorNode) {
+    const node=p.cursorNode=el(surface,"div");
+    node.className="peerCursor";
+    node.setAttribute("aria-hidden","true");
+    el(node,"span",device(id));
+  }
+  p.cursorNode.style.setProperty("--pointer-color",personColor(id));
+  p.cursorPosition=xy;
+  positionCursor(p);
+  clearTimeout(p.cursorTimeout);
+  p.cursorTimeout=setTimeout(()=>hideCursor(p),2500);
+}
+function broadcastCursor(xy) {
+  if (!sharePointer || reconnecting) return;
+  const now=performance.now();
+  for (const [id,p] of peers) {
+    if (!boardPeer(id) || !p.previews || !p.live || p.dc?.readyState!=="open") continue;
+    if (xy && (p.sending || p.dc.bufferedAmount>8192 || now-p.lastCursor<(p.relay?220:45))) continue;
+    p.lastCursor=now;
+    try { p.dc.send(JSON.stringify({cursor:xy})); } catch { /* Transient presence expires locally. */ }
+  }
+}
+surface.addEventListener("pointermove", e=>{
+  if (!sharePointer || !e.isPrimary || board.hidden || editing || listing || panel.open || document.hidden) return;
+  broadcastCursor(point([e.clientX,e.clientY]).map(Math.round));
+});
+surface.addEventListener("pointerleave",()=>broadcastCursor(null));
+document.addEventListener("visibilitychange",()=>{if(document.hidden) broadcastCursor(null)});
 function presencePanel() {
   if (!state?.users) return;
   const out = sheet("People");
   out.className = "peoplePanel";
+  if (boardPeer(state.id)) {
+    const toggle=checkBox("Show my pointer on the Board",sharePointer);
+    toggle.onchange=()=>{
+      if (!toggle.checked) broadcastCursor(null);
+      sharePointer=toggle.checked && boardPeer(state?.id);
+    };
+  }
   for (const id of state.users) {
     const row = el(out, "div");
     row.className = "personRow";
@@ -294,6 +348,7 @@ function admit(pending, history = [], transferOnly = false) {
   post({ approve: pending, offer, transferOnly });
 }
 function reset(t) {
+  sharePointer=false;
   if (batch?.running) batch.controller.abort();
   warmConnection(null);
   reconnecting = false;
@@ -307,7 +362,7 @@ function reset(t) {
   updateDoor();
   for (const [x, p] of peers) {
     p.reject?.();
-    clearPointer(p);
+    hideCursor(p); clearPointer(p);
     clearIncoming(x);
     p.pc.close();
   }
@@ -332,7 +387,7 @@ function pauseRoom() {
   audience.textContent = "Reconnecting";
   for (const [x, p] of peers) {
     p.reject?.();
-    clearPointer(p);
+    hideCursor(p); clearPointer(p);
     clearIncoming(x);
     p.pc.close();
   }
@@ -350,7 +405,7 @@ function connect(m) {
   ));
   socket.onopen = () => {
     if (ws === socket)
-      post({ ...m, alias, color: chosenPresenceColor || undefined, auto: true, compact: true, previews: true, pipeline: true, fastRelay: true, instant: true });
+      post({ ...m, alias, color: chosenPresenceColor || undefined, auto: true, compact: true, previews: true, geometry: true, pipeline: true, fastRelay: true, instant: true });
   };
   socket.onclose = () => {
     if (ws !== socket) return;
@@ -399,6 +454,8 @@ function connect(m) {
       if (heading.textContent === "Space closing soon") panel.close();
       say("Space extended");
     }
+    if (!boardPeer(state.id)) sharePointer=false;
+    for (const [id,p] of peers) if(!boardPeer(id)) hideCursor(p);
     if (m.paused) return pauseRoom();
     if (reconnecting) {
       reconnecting = false;
@@ -423,7 +480,7 @@ function connect(m) {
       if (!m.users.includes(x)) {
         p.reject?.();
         peers.delete(x);
-        clearPointer(p);
+        hideCursor(p); clearPointer(p);
         clearIncoming(x);
         p.pc.close();
       }
@@ -445,6 +502,7 @@ function connect(m) {
             since: serial,
             previews: m.previews?.includes(x),
             compact: m.compact?.includes(x),
+            geometry: m.geometry?.includes(x),
             pipeline: m.pipeline?.includes(x),
             fastRelay: m.fastRelay?.includes(x),
             instant: m.instant?.includes(x),
@@ -1215,7 +1273,8 @@ function reviseShared(p, x, m) {
   if (m.remove === true) {
     items = items.filter((t) => t !== i);
   } else {
-    const { name, text, x, y, w, h } = m;
+    const { name, x, y, w, h } = m;
+    const text = p.geometry && m.geometry === true ? i.text : m.text;
     if (
       typeof name !== "string" ||
       typeof text !== "string" ||
@@ -1244,7 +1303,9 @@ function sendRevisions(p) {
     if (editing?.itemId===i.id || unchanged(rec.sig, i)) continue;
     const sig = itemState(i);
     const { name, text, x, y, w, h } = i;
-    const message = JSON.stringify({ revise: key, name, text, x, y, w, h });
+    const message = JSON.stringify(p.geometry && rec.sig?.text===text
+      ? { revise:key, geometry:true, name, x, y, w, h }
+      : { revise:key, name, text, x, y, w, h });
     if (new Blob([message]).size < 60000) p.dc.send(message);
     else say("Edit too large to sync. Add a new note instead.");
     rec.sig = sig;
@@ -1253,13 +1314,14 @@ function sendRevisions(p) {
 let syncing = 0;
 function syncBoards() {
   if (reconnecting || !state?.users || ws?.readyState !== 1) return;
-  for (const [x, p] of peers) syncPeer(x, p);
+  if (!peers.size || !canModifyBoard()) return;
+  const ids = new Set(items.map(i=>i.id));
+  for (const [x, p] of peers) syncPeer(x, p, ids);
 }
-async function syncPeer(x, p) {
+async function syncPeer(x, p, ids) {
   const live = p.live;
   if (!boardPeer(x) || !live || !canModifyBoard() || p.dc?.readyState !== "open" || p.retryAfter > Date.now()) return;
   sendRevisions(p);
-  const ids = new Set(items.map((i) => i.id));
   for (const [id, key] of p.announced || []) {
     if (!ids.has(id)) {
       p.dc.send(JSON.stringify({ cancelAnnounce: key }));
@@ -1328,7 +1390,7 @@ async function syncPeer(x, p) {
     syncing++;
     async function deliver() {
       try {
-        if (prior && i.file) {
+        if (prior && (i.file || (p.geometry && prior.sig.text===original))) {
           p.dc.send(JSON.stringify({ moveCopy: layout }));
         } else {
           if (compact) await sendCompact(p, blob(i), layout);
@@ -1383,3 +1445,6 @@ document.addEventListener("visibilitychange",()=>{ if (!document.hidden) syncBoa
 window.addEventListener("online",syncBoards);
 
 renderPresence();
+
+window.addEventListener("offline",()=>say("Offline · Live transfers paused"));
+window.addEventListener("online",()=>say("Back online · Check People for connected devices"));

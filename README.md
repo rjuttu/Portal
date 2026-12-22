@@ -14,6 +14,14 @@
 
 Start with a private Board. Use **Quick Send** for a one-person delivery or invite collaborators into a Space for ongoing work. No account required.
 
+## Working together on the revamp branch
+
+Open **People** and turn on **Show my pointer on the Board** to point things out. Only Board participants receive your pointer. The indicator disappears after 2.5 seconds without movement. Leaving the Space turns sharing off.
+
+Select two or more tiles and choose **Actions → Arrange** or press **Shift+A**. Align edges or centers, or select three or more tiles for equal spacing. **Ctrl/⌘+D** duplicates a selection. **Ctrl/⌘+Z** undoes the last change.
+
+After a successful online visit and service worker installation, reopen the Board offline in the same browser to continue local work. An offline edit is not a delivery receipt. Check connected devices after reconnecting. Export important work before clearing browser storage.
+
 ## Branch preview
 
 Open **Dashboard** in the homepage header, Open Portal menu or Board menu. Bookmark `/dashboard` for direct access. Choose **Recent boards → Organize** to rename an archived Board, file it under a project or pin it to the Dashboard. Click the Space name in the workspace to edit its local title. Recent Boards, Library and new Spaces work locally. On the hosted beta, ChatGPT sign-in adds a Portal profile, friend requests, named browsers and optional encrypted snapshots. The public demo linked above runs an earlier version.

@@ -106,6 +106,7 @@ function bind(p, x, d) {
       const m = JSON.parse(data);
       if (!boardPeer(x) && (m.preview || m.announce || m.layout?.live || m.revise ||
           m.moveCopy || m.eraseStroke || m.discussion)) return;
+      if (m && Object.hasOwn(m,"cursor")) return receiveCursor(p,x,m.cursor);
       if (m.announce) {
         if (canRevise(x) && p.pipeline) showIncoming(x, m.announce, m.size);
         return;
@@ -159,7 +160,7 @@ function bind(p, x, d) {
         if (!canRevise(x)) return;
         const a = m.moveCopy;
         const i = items.find(
-          (t) => t.file && t.livePeer === p.session && t.liveKey === a.live,
+          (t) => (t.file || p.geometry) && t.livePeer === p.session && t.liveKey === a.live,
         );
         if (
           i &&

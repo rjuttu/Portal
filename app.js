@@ -684,6 +684,35 @@ function remove() {
   },false,notice);
   restore.setAttribute("aria-label","Undo removal");
 }
+function arrangeSelection() {
+  if (!requireBoardEdit() || sel.size<2) return;
+  const group=chosen();
+  const out=sheet("Arrange selection");
+  function arrange(axis, mode) {
+    if (!requireBoardEdit()) return;
+    if (!group.every(i=>items.includes(i))) {
+      panel.close(); say("Selection changed · select again"); return;
+    }
+    const size=axis==="x"?"w":"h";
+    const sorted=group.slice().sort((a,b)=>a[axis]-b[axis]);
+    const start=sorted[0][axis], end=Math.max(...group.map(i=>i[axis]+i[size]));
+    const gap=Math.max(0,(end-start-group.reduce((sum,i)=>sum+i[size],0))/(group.length-1));
+    let next=start;
+    commit();
+    for (const i of sorted) {
+      i[axis]=mode==="space" ? next : start+(end-start-i[size])*mode;
+      next+=i[size]+gap;
+    }
+    panel.close(); paint(); syncBoards();
+  }
+  for (const [axis,title,labels] of [["x","Horizontal",["Left","Center","Right"]],["y","Vertical",["Top","Middle","Bottom"]]]) {
+    el(out,"h3",title);
+    const row=el(out,"div");
+    row.className="alignmentRow";
+    labels.forEach((label,i)=>btn(label,()=>arrange(axis,i/2),false,row));
+    if(group.length>=3) btn("Equal "+title.toLowerCase()+" spacing",()=>arrange(axis,"space"));
+  }
+}
 function tidy() {
   if (!requireBoardEdit()) return;
   const g = sel.size ? chosen() : items;
@@ -1007,7 +1036,10 @@ function actions(anchor) {
     const organize = section("Organize");
     if (group.length === 1) addAction(organize, "Rename", () => renameTile(i));
     addAction(organize, "Assign", () => assignTiles(group));
-    if (group.length > 1) addAction(organize, "Tidy selection", tidy);
+    if (group.length > 1) {
+      addAction(organize, "Arrange", arrangeSelection);
+      addAction(organize, "Tidy selection", tidy);
+    }
   }
   const share = section("Copy and export");
   addAction(share,"Folder",()=>fileLocally(group));
@@ -1088,6 +1120,8 @@ function keyGuide() {
   const out = sheet("Shortcuts");
   const rows = [
     ["Ctrl / ⌘ A", "Select all"],
+    ["Ctrl / ⌘ D", "Duplicate selection"],
+    ["Shift + A", "Arrange selection"],
     ["Ctrl / ⌘ Z", "Undo"],
     ["Ctrl / ⌘ Shift Z · Ctrl Y", "Redo"],
     ["Backspace · Delete", "Remove selection"],
@@ -1653,7 +1687,10 @@ onkeydown = (e) => {
     remove();
   }
   if (!cmd) {
-    if (k === "a" && !e.altKey) addMenu();
+    if (k === "a" && !e.altKey) {
+      if (e.shiftKey && sel.size>1) arrangeSelection();
+      else if (!e.shiftKey) addMenu();
+    }
     if (k === "+" || k === "=") zoom(1.25);
     if (k === "-") zoom(0.8);
     if (k === "0") fitAll();
@@ -1663,6 +1700,10 @@ onkeydown = (e) => {
       add([""], null, true);
     }
     if (k === "escape" && window.stopPen) stopPen();
+  }
+  if (cmd && k === "d" && sel.size && !e.shiftKey) {
+    e.preventDefault();
+    duplicateTiles(chosen());
   }
   if (cmd && k === "s") {
     e.preventDefault();
