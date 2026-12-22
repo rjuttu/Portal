@@ -908,3 +908,37 @@ test("Dashboard saves a private copy and opens it in a second browser", {timeout
   assert.deepEqual(await b.evaluate(async()=>[items[0].text,await items[1].file.text(),state?.users?.length||0]),["Team brief","original",0]);
   assert.equal(await b.evaluate(async()=> (await portalWorkspaces.list()).length),1);
 });
+
+test("Dashboard is visible from home, archives by project and opens directly",async t=>{
+  const q=await (await setup(t))({viewport:{width:320,height:760}});
+  const origin=new URL(q.url()).origin;
+  await q.goto(origin);
+  for(const width of [320,360,390,768,1024,1366]){
+    await q.setViewportSize({width,height:760});
+    assert.equal(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth && document.querySelector(".dashEntry").getBoundingClientRect().width>50),true,String(width));
+  }
+  await q.getByRole("link",{name:"Dashboard"}).click();
+  await q.getByText(/Local preview/).waitFor();
+  await q.locator(".currentBoard").click();
+  await q.getByLabel("Space name").fill("Trip notes");
+  await q.evaluate(async()=>{add(["京都"]);await changeWorkspace();await recentBoards()});
+  await q.getByLabel("Organize Trip notes").click();
+  await q.getByLabel("Project (optional)").fill("Japan");
+  await q.getByLabel("Pin to Dashboard").check();
+  await q.getByRole("button",{name:"Save changes"}).click();
+  await q.getByRole("heading",{name:"Japan"}).waitFor();
+  await q.goto(origin+"/dashboard");
+  await q.locator(".dashRecents button").filter({hasText:"Japan"}).click();
+  await q.waitForFunction(()=>items[0]?.text==="京都");
+  assert.equal(await q.getByLabel("Space name").inputValue(),"Trip notes");
+});
+
+test("Returning home leaves the Space and keeps later drops private", {timeout:60000},async t=>{
+  const {a,p,click}=await pair(await setup(t));
+  await a.evaluate(()=>goHome());
+  await click(a,"Return home");
+  assert.equal(await a.evaluate(()=>!state && !ws && board.hidden),true);
+  await a.evaluate(()=>add(["new private work"]));
+  await p.waitForFunction(()=>!state || state.users.length===1);
+  assert.equal(await p.evaluate(()=>items.some(i=>i.text==="new private work")),false);
+});

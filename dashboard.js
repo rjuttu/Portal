@@ -1,6 +1,6 @@
 paths.Dashboard="M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z";
 async function accountCall(op,data={}) {
-  const response=await fetch("/account",{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,op}),cache:"no-store"});
+  const response=await fetch("/account",{signal:AbortSignal.timeout?.(20000),method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,op}),cache:"no-store"});
   if(response.status===401 && op==="list")return {guest:true};
   const result=await response.json();
   if(!response.ok || result.error)throw Error(result.error||"Reopen your dashboard and try again.");
@@ -18,17 +18,40 @@ async function sealSnapshot(file,phrase,opening=false){
 function dashboard(){
   const out=sheet("Dashboard");
   out.className="dashboard";
+  panel.classList.add("dashboardShell");
   const area=el(out,"section");
   el(area,"h3","On this device");
   const current=btn(boardTitle.value||"My space",()=>{panel.close();enter()},false,area);
   current.className="currentBoard";
   current.insertAdjacentHTML("afterbegin",glyph("Dashboard"));
-  el(current,"small",items.length+" items · "+paperName);
+  const titleNode=current.querySelector("svg").nextSibling;
+  const stats=el(current,"small");
+  const refresh=()=>{
+    titleNode.textContent=boardTitle.value||"My Space";
+    stats.textContent=items.length+(items.length===1?" item":" items")+" · "+paperName+" · "+portalWorkspaces.status();
+  };
+  refresh();
+  portalWorkspaces.ready.then(()=>{if(current.isConnected)refresh()});
+  const timer=setInterval(()=>{
+    if(!panel.open || !current.isConnected) return clearInterval(timer);
+    refresh();
+  },1200);
   const tools=el(area,"div");tools.className="dashTools";
   btn("Recent boards",recentBoards,false,tools);
   btn("Library",library,false,tools);
   btn("New Space",()=>state||items.length||past.length?departure("Start a new Space?","New Space",()=>changeWorkspace()):changeWorkspace(),false,tools);
+  const recents=el(area,"div");
+  recents.className="dashRecents";
+  portalWorkspaces.list().then(list=>{
+    if(!recents.isConnected || !list.length)return;
+    el(recents,"h3","Pick up where you left off");
+    for(const item of list.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned)).slice(0,3)){
+      const row=btn(item.title||"My Space",()=>openArchived(item),false,recents);
+      el(row,"small",[item.project,item.count+" items",new Date(item.savedAt).toLocaleDateString()].filter(Boolean).join(" · "));
+    }
+  });
   const cloud=el(out,"section");
+  cloud.className="dashCloud";
   const pending=el(cloud,"small","Checking account…");
   pending.setAttribute("role","status");
   accountCall("list").then(data=>{
@@ -70,10 +93,15 @@ function dashboard(){
       action(box,"Save account profile",()=>call("profile",{name:name.value,color:chosenPresenceColor||personPalette[6]}),true);
     }
     if(!me){
-      el(cloud,"h3","Set up Portal");
+      el(cloud,"h3","Your account");
+      el(cloud,"strong","Take your Boards with you.");
+      el(cloud,"p","Create a profile to save encrypted snapshots, add friends and manage devices. Nothing uploads automatically.");
       btn("Create profile",profile,true,cloud);
     }else{
-      el(cloud,"h3",me.name);
+      const identity=el(cloud,"div"); identity.className="accountBadge";
+      identity.append(personAvatar("you",me.color,"Active"));
+      el(identity,"strong",me.name);
+      el(cloud,"h3","Account");
       const navRow=el(cloud,"div");navRow.className="dashTools";
       btn("Profile",profile,false,navRow);
       btn("Friends",friends,false,navRow);
@@ -87,7 +115,8 @@ function dashboard(){
         el(open,"small",new Date(record.created).toLocaleString());
         btn("Delete",()=>confirmChange("Delete snapshot?",record.title,"Delete snapshot",()=>call("delete",{id:record.id})),false,row);
       }
-      btn("Delete Portal account",()=>confirmChange("Delete Portal account?","Deletes all Portal snapshots, device records, connections and your hosted profile. Local Boards and your ChatGPT account remain.","Delete my Portal data",()=>call("erase")),false,cloud);
+      const privacy=el(cloud,"details");el(privacy,"summary","Account & privacy");
+      btn("Delete Portal account",()=>confirmChange("Delete Portal account?","Deletes all Portal snapshots, device records, connections and your hosted profile. Local Boards and your ChatGPT account remain.","Delete my Portal data",()=>call("erase")),false,privacy);
     }
     el(cloud,"small","Signing out leaves local Boards in this browser.");
     nav("Sign out","/signout-with-chatgpt?return_to=%2F");
@@ -152,6 +181,9 @@ function dashboard(){
       },true);
       btn("Cancel",dashboard);
     }
-  }).catch(()=>{if(pending.isConnected)pending.textContent="Account unavailable. Your local Boards are still here."});
+  }).catch(()=>{if(cloud.isConnected){cloud.replaceChildren();el(cloud,"p","Account unavailable. Your local Boards are still here.");btn("Try again",dashboard,false,cloud)}});
 }
-if(new URLSearchParams(location.search).get("dashboard")==="1")dashboard();
+if(location.pathname==="/dashboard" || new URLSearchParams(location.search).get("dashboard")==="1"){
+  history.replaceState({},"",location.pathname==="/dashboard"?"/":"/board");
+  dashboard();
+}

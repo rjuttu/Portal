@@ -43,3 +43,7 @@ Automated browser coverage does not certify physical cameras, background operati
 Run npm test and npm run test:browser. Set PORTAL_BROWSER to firefox or webkit for those engines. The default uses Playwright Chromium. Firefox and WebKit use a test clipboard for payload checks. Image import exercises QR decoding without physical camera access.
 
 For hardware validation use an authorized secure origin on a laptop and iPhone. Loopback links cannot join two physical devices. Use synthetic originals. Verify approval, denial, invitation rotation, transfer-only isolation and a late arrival. Compare downloaded bytes in both directions. Interrupt Wi-Fi halfway, background the phone, resume and retry. Check for duplicate items, missing files and inaccurate delivery indicators. Downgrade then remove a guest during delivery and check future access. Repeat with low storage and an older cached shell. Record OS, browser, route, size, elapsed time and failures without invitation secrets.
+
+## Dashboard and Space boundaries
+
+Check the homepage Dashboard link at 320, 360, 390, 768, 1024 and 1366 pixels. Open /dashboard in a new tab. Rename a Space, switch to another, assign a project to the archive and pin it. Reload and open it from the Dashboard. Check the title and originals. Use two browser profiles to confirm that returning home disconnects the old Space before any new work is added. The hosted identity simulation uses test-only browser interception and an isolated database.

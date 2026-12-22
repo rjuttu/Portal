@@ -611,22 +611,60 @@ async function changeWorkspace(target = null, after = null, end = false) {
     say("Could not open that board. Your current space is unchanged.");
   } finally { workspaceSwitching = false; }
 }
+function openArchived(board) {
+  const open=()=>changeWorkspace(board.id);
+  if(state || items.length || past.length)
+    departure("Open saved board?","Open board",open,"Your current board will be kept on this device before opening the saved board.");
+  else open();
+}
+function organizeArchive(board) {
+  const box=sheet("Organize Board");
+  const title=field("Board name",board.title||"My Space");title.maxLength=48;
+  const project=field("Project (optional)",board.project||"");project.maxLength=60;
+  const pinned=checkBox("Pin to Dashboard",!!board.pinned);
+  const save=btn("Save changes",async()=>{
+    save.disabled=true;
+    try {
+      await portalWorkspaces.organize(board.id,{title:title.value.trim()||"My Space",project:project.value.trim(),pinned:pinned.checked});
+      if(save.isConnected && panel.open)recentBoards();
+    } catch {
+      save.disabled=false;
+      el(box,"p","Could not update this Board. Reopen Recent boards to try again.").setAttribute("role","alert");
+    }
+  },true);
+  btn("Cancel",recentBoards);
+}
 async function recentBoards() {
-  const out = sheet("Recent boards");
-  el(out, "p", "Boards saved on this device when you switched spaces.");
-  const list = el(out, "div");
-  const boards = await window.portalWorkspaces.list();
-  if (!list.isConnected || heading.textContent !== "Recent boards") return;
-  if (!boards.length) el(list, "small", "No previous boards yet.");
-  for (const board of boards) {
-    btn((board.title || "My space") + " · " + board.count + " items", () => {
-      const open = () => changeWorkspace(board.id);
-      if (state || items.length || past.length)
-        departure("Open saved board?", "Open board", open,
-          "Your current board will be kept on this device before opening the saved board.");
-      else open();
-    }, false, list);
+  const out=sheet("Recent boards");out.className="dashboard";
+  const query=field("Search Boards and projects");
+  const list=el(out,"section");
+  list.className="archives";
+  const boards=await portalWorkspaces.list();
+  if(!list.isConnected)return;
+  boards.sort((a,b)=>Number(!!b.pinned)-Number(!!a.pinned));
+  function render(){
+    list.replaceChildren();
+    const matches=matchQuery(query.value);
+    const groups=new Map();
+    for(const item of boards){
+      if(!matches([item.title,item.project].join(" ")))continue;
+      const key=item.project||"On this device";
+      if(!groups.has(key))groups.set(key,[]);
+      groups.get(key).push(item);
+    }
+    for(const [group,entries] of groups){
+      el(list,"h3",group);
+      for(const item of entries){
+        const row=el(list,"div");row.className="dashRow";
+        const open=btn((item.pinned?"★ ":"")+(item.title||"My space")+" · "+item.count+" items",()=>openArchived(item),false,row);
+        el(open,"small",new Date(item.savedAt).toLocaleString());
+        const organize=btn("Organize",()=>organizeArchive(item),false,row);
+        organize.setAttribute("aria-label","Organize "+item.title);
+      }
+    }
+    if(!groups.size)el(list,"p",boards.length?"No matching Boards.":"Previous Boards appear here when you switch Spaces.");
   }
+  query.oninput=render;render();btn("Dashboard",dashboard);
 }
 function roomInfo() {
   const out = sheet("Privacy settings");

@@ -8,7 +8,7 @@ export default {async fetch(request,env){
  }
  if(path==="/relay"){try{return await binaryRelay(request,env.DB,headers)}catch{return Response.json({error:"Relay unavailable."},{status:503,headers})}}
  if(path==="/signal"){try{return Response.json(await signal(request,env.DB),{headers})}catch{return Response.json({error:"Connection unavailable. Retry shortly."},{headers,status:503})}}
- const entry=assets[path==="/"||path==="/board"?"/index.html":path];
+ const entry=assets[path==="/"||path==="/board"||path==="/dashboard"?"/index.html":path];
  if(!entry)return new Response("Not found",{status:404});
  const [data,type]=entry;
  return new Response(type==="image/png"?Uint8Array.from(atob(data),c=>c.charCodeAt(0)):data,{headers:{...headers,"Content-Type":type+(type==="image/png"?"":"; charset=utf-8")}});

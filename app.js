@@ -155,7 +155,8 @@ function enter() {
 }
 function goHome(confirmed = false) {
   if (!confirmed && (state || items.length))
-    return departure("Leave board?", "Return home", () => goHome(true));
+    return departure("Leave board?", "Return home", () => goHome(true),state ? "You’ll disconnect from this Space. This browser keeps a local copy of the Board." : "This browser keeps your Board. You can also save or export a copy.");
+  if (confirmed && (state || ws)) disconnectSpace();
   last = null;
   history.pushState({}, "", "/");
   route();
@@ -1054,7 +1055,8 @@ function startChoice() {
   btn(items.length || state ? "Return to board" : "Create", enter, true);
   btn("Join", () => joinRoom());
   if (items.length || state)
-    btn("Create in new tab", () => window.open("/board", "_blank", "noopener"));
+    btn("New Space", () => departure("Start a new Space?", "New Space", () => changeWorkspace()));
+  btn("Dashboard",dashboard);
   btn("Install app", installApp);
   const buttons = bodyPanel.querySelectorAll("button");
   buttons.forEach((b, j) => {
@@ -1065,7 +1067,7 @@ function startChoice() {
         : glyph(
             j === 1
               ? "Join"
-              : b.textContent === "Install app"
+              : b.textContent === "Dashboard" ? "Dashboard" : b.textContent === "Install app"
                 ? "Install"
                 : "Arrow",
           ),

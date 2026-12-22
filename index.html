@@ -107,6 +107,7 @@
           <a href="#how">How it works</a><a href="#why">Why Portal</a
           ><a href="#privacy">Privacy</a><a href="#help">FAQ</a>
         </nav>
+        <a href="/dashboard" class="dashEntry" onclick="event.preventDefault();dashboard()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="3" y="3" width="7" height="9" rx="1.5"/><rect x="14" y="3" width="7" height="6" rx="1.5"/><rect x="3" y="16" width="7" height="5" rx="1.5"/><rect x="14" y="13" width="7" height="8" rx="1.5"/></svg>Dashboard</a>
         <button class="theme" aria-label="Dark mode"></button>
       </header>
       <main>
@@ -116,8 +117,10 @@
             Skip the email to yourself. Move files, notes and links straight
             between devices.
           </p>
-          <button class="primary" onclick="startChoice()">Open Portal ↗</button>
-          <button class="quickEntry" onclick="enter();quickSend()">Quick Send</button>
+          <div class="heroActions">
+            <button class="primary" onclick="startChoice()">Open Portal <span aria-hidden="true">↗</span></button>
+            <button class="quickEntry" onclick="enter();quickSend()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 21 3l-7 18-3-8-8-3ZM11 13 21 3"/></svg>Quick Send</button>
+          </div>
           <div id="demo">
             <div class="scene">
               <div class="solo"><span></span> Your files</div>
@@ -291,7 +294,8 @@
         <button aria-label="Portal home" onclick="logoHome()">
           <svg><use href="#logo" /></svg></button
         ><input
-          readonly
+          maxlength="48"
+          title="Rename this Space on this device"
           id="boardTitle"
           value="My Space"
           aria-label="Space name"

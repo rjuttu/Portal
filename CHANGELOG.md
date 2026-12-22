@@ -2,6 +2,10 @@
 
 ## Branch preview · awaiting review
 
+- Surface Dashboard in the homepage header and Open Portal menu, with a direct /dashboard entry.
+- Add local Space titles, project grouping, pinning, recent Board search and a local save indicator.
+- Disconnect from the current Space when confirming a return home. Keep the Board on this device.
+
 - Add Dashboard with optional hosted profiles, friend requests, named browsers and encrypted private snapshots.
 - Offer the system share sheet for compatible Quick Send batches.
 - Verify account boundaries and two-browser snapshot recovery with test identities.

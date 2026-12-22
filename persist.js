@@ -51,14 +51,40 @@
   }
   // Each space has its own local board. Archive before changing the active pointer.
   window.portalWorkspaces = {
+    ready: initialization,
+    status:()=>failed?"Export recommended":!ready?"Restoring…":pending?"Saving…":"Saved locally",
+    async organize(target,changes) {
+      await initialization;
+      if(target===id) throw Error("Current board");
+      const local=memory.get(target);
+      const record=local || (db && await transaction("readonly",store=>store.get(target)));
+      if(!record?.archived)throw Error("Board unavailable");
+      const updated={...record,...changes};
+      if(local)memory.set(target,updated);
+      else await transaction("readwrite",store=>store.put(updated));
+    },
     async list() {
       await initialization;
-      let saved = [];
-      if (db) try { saved = await transaction("readonly", store => store.getAll()); } catch {}
-      const byId = new Map([...saved, ...memory.values()].map(s => [s.id, s]));
-      return [...byId.values()].filter(s => s.archived && s.id !== id)
-        .sort((a, b) => b.savedAt - a.savedAt)
-        .map(({id, title, savedAt, items}) => ({id, title, savedAt, count: items.length}));
+      // Keep only metadata while walking archived Boards, including binary fallback records.
+      const summaries=new Map();
+      function remember(record){
+        const {id:key,title,savedAt,items,project,pinned,archived}=record;
+        if(archived && key!==id)summaries.set(key,{id:key,title,savedAt,project,pinned,count:items.length});
+      }
+      if(db)try{
+        await new Promise((resolve,reject)=>{
+          const tx=db.transaction("workspaces","readonly");
+          const cursor=tx.objectStore("workspaces").openCursor();
+          tx.oncomplete=resolve;
+          tx.onabort=tx.onerror=reject;
+          cursor.onsuccess=()=>{
+            const row=cursor.result;
+            if(row){if(row.key!==id)remember(row.value);row.continue()}
+          };
+        });
+      }catch{say("Some saved Boards could not be listed. Try reopening Dashboard.")}
+      memory.forEach(remember);
+      return [...summaries.values()].sort((a,b)=>b.savedAt-a.savedAt);
     },
     async switchTo(target = null) {
       await initialization;
@@ -126,6 +152,13 @@
   paint = function(...args) { const result = originalPaint.apply(this, args); changed(); return result; };
   view = function(...args) { const result = originalView.apply(this, args); changed(); return result; };
   boardTitle.addEventListener("input", changed);
+  boardTitle.addEventListener("keydown",event=>{
+    if(event.key==="Enter"){event.preventDefault();boardTitle.blur()}
+  });
+  boardTitle.addEventListener("blur",()=>{
+    boardTitle.value=boardTitle.value.trim()||"My Space";
+    changed();
+  });
   document.querySelectorAll(".theme").forEach(b => b.addEventListener("click", changed));
   document.addEventListener("input", e => {
     if (e.target.matches("textarea, [contenteditable=true]")) changed();

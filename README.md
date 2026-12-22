@@ -16,7 +16,7 @@ Start with a private Board. Use **Quick Send** for a one-person delivery or invi
 
 ## Branch preview
 
-Open **Dashboard** from the Board menu or your profile. Recent Boards, Library and new Spaces work locally. On the hosted beta, ChatGPT sign-in adds a Portal profile, friend requests, named browsers and optional encrypted snapshots. The public demo linked above runs an earlier version.
+Open **Dashboard** in the homepage header, Open Portal menu or Board menu. Bookmark `/dashboard` for direct access. Choose **Recent boards → Organize** to rename an archived Board, file it under a project or pin it to the Dashboard. Click the Space name in the workspace to edit its local title. Recent Boards, Library and new Spaces work locally. On the hosted beta, ChatGPT sign-in adds a Portal profile, friend requests, named browsers and optional encrypted snapshots. The public demo linked above runs an earlier version.
 
 - Keep the snapshot passphrase separately. Portal cannot recover it.
 - Snapshots save explicit copies. Live collaboration uses a Space.
