@@ -667,7 +667,10 @@ test("Add keeps the same target, respects Escape and supports every viewport", a
       assert.ok(box.x>=0 && box.y>=0 && box.x+box.width<=width);
     }
     await q.keyboard.press("Escape");
-    await q.waitForFunction(()=>document.activeElement===plus && !panel.open && !panel.contains(plus));
+    await q.waitForFunction(()=>document.activeElement===plus && !panel.open && !panel.contains(plus),null,{timeout:3500}).catch(async error=>{
+      const state=await q.evaluate(()=>[innerWidth,document.activeElement.tagName,document.activeElement.id,panel.open,panel.contains(plus)]);
+      throw new Error("Add focus state "+JSON.stringify(state),{cause:error});
+    });
     assert.ok(await plus.isVisible());
   }
   await q.keyboard.press("a"); await q.locator("#plus").click();

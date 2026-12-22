@@ -34,10 +34,8 @@ function restoreAdd() {
   plus.setAttribute("aria-label",plus.title="Add items");
   if (!panel.open && !editing) plus.focus({preventScroll:true});
 }
-// Native close events can arrive a frame after the dialog becomes hidden.
-new MutationObserver(()=>{
-  if (!panel.open) restoreAdd();
-}).observe(panel,{attributes:true,attributeFilter:["open"]});
+// WebKit finishes native focus restoration before dispatching close.
+panel.addEventListener("close",()=>{ if (!panel.open) restoreAdd(); });
 function sheet(t, menu = false) {
   restoreAdd();
   panel.className = menu ? "menu" : "";
