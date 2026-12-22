@@ -10,7 +10,7 @@ Portal is a web preview for people who trust each other. Use sample content whil
 - The host can also select a participant in **People** and save their access. View permits reading and exporting, Comment adds feedback to host items, and Edit permits board changes.
 - A recipient can retain received material. Revoking access cannot recall a download or screenshot.
 
-Quick Send keeps the staged queue in tab memory until cleared or closed. It sends originals to the chosen participant. Received items can persist in that browser. Folder selection stages files individually and does not reconstruct the directory tree. A receipt means the receiving app verified the bytes. It does not confirm a download or durable save.
+Quick Send keeps the staged queue in tab memory until cleared or closed. It sends originals to the chosen participant. Received items can persist in that browser. Folder selection stages files individually and does not reconstruct the directory tree. Quick Send can have up to four small files awaiting receipts at once. Cancel cannot recall data already sent. Retrying uses the same item identifiers to suppress duplicates while the receiving Space and sender identity remain intact. A reload or new Space can lose this protection. A receipt means the receiving app verified the bytes. It does not confirm a download or durable save.
 
 Role and membership checks run at the coordinator and in receiving clients. The coordinator cannot inspect encrypted Board operations. Use current, compatible clients and trusted participants. A participant can redistribute their own copies. An old client may still broadcast earlier items.
 

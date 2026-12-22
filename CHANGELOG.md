@@ -2,6 +2,8 @@
 
 ## Branch preview · awaiting review
 
+- Send up to four small Quick Send files together, reopen progress from the Board and cancel pending receipt waits.
+
 - Show your profile before connecting. Apply its color to the hero, Canvas and previews.
 - Restore removed items directly from the notification, keeping later additions.
 - Find folders and accented names with flexible search. Add profile and settings to Quick actions.

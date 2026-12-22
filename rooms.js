@@ -293,6 +293,7 @@ function admit(pending, history = [], transferOnly = false) {
   post({ approve: pending, offer, transferOnly });
 }
 function reset(t) {
+  if (batch?.running) batch.controller.abort();
   warmConnection(null);
   reconnecting = false;
   version++;
@@ -324,6 +325,7 @@ function reset(t) {
   say(t + " Your board stays here.");
 }
 function pauseRoom() {
+  if (batch?.running) batch.controller.abort();
   version++;
   reconnecting = true;
   audience.textContent = "Reconnecting";

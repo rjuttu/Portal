@@ -25,6 +25,10 @@ The public demo can lag behind local changes. Run the preview below and use two 
 
 **Admit grants editing by default.** To send only selected files, stage them in Quick Send, approve the request with **Transfer only**, then reopen Quick Send and choose the recipient. Start a fresh Space for a different audience. Keep sensitive data out of this web preview. See [privacy and limitations](docs/privacy.md).
 
+### Follow a transfer
+
+Close Quick Send to keep working. Use the status button above the Board controls to return to the queue. **Cancel remaining** stops waiting for receipts and skips files that have not started. Files already in transit may still arrive. Check the receiving Board before retrying after a disconnect.
+
 ## Inside Portal
 
 - **Find** items across names, notes and folder paths with Ctrl/Cmd + F. Use Ctrl/Cmd + K for quick actions. Search ignores accents and word order.

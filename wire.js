@@ -511,9 +511,11 @@ function requestFallback(p, x) {
     post({ to: x, fallback: true });
 }
 
-async function sendCompact(p, b, layout) {
+async function sendCompact(p, b, layout, signal) {
+  signal?.throwIfAborted();
   const d = p.dc;
   const raw = await b.arrayBuffer(), digest = await hashBytes(raw);
+  signal?.throwIfAborted();
   if (
     p.dc !== d ||
     d.readyState !== "open" ||
@@ -538,10 +540,13 @@ async function sendCompact(p, b, layout) {
   await new Promise((resolve, reject) => {
     const finish = (ok) => {
       clearTimeout(timer);
+      signal?.removeEventListener("abort", abort);
       p.receipts.delete(layout.key);
       ok ? resolve() : reject();
     };
     const timer = setTimeout(() => finish(false), 30000);
+    const abort = () => finish(false);
+    signal?.addEventListener("abort", abort, {once:true});
     p.receipts.set(layout.key, finish);
     try {
       d.send(frame);

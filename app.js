@@ -750,10 +750,60 @@ function copyTile(i) {
   copiedFile = null; panel.close(); copy(i.text);
 }
 let batch = null;
+const queueButton = btn("", quickSend, false, board);
+queueButton.id="queueButton";
+queueButton.hidden=true;
+function updateQueue(job) {
+  if (batch!==job) return;
+  const count=job?.rows.length || 0;
+  queueButton.hidden=!count;
+  if (!count) return;
+  const done=job.running ? job.delivered : job.rows.filter(r=>r.status==="Delivered").length;
+  const label=job.running ? "Sending "+done+"/"+count :
+    done===count ? "Delivered "+done : job.id ? (count-done)+" unconfirmed" : count+" staged";
+  queueButton.textContent=label;
+  queueButton.title="Quick Send · "+label;
+  queueButton.setAttribute("aria-label",queueButton.title);
+}
+function compactLimit(peer) {
+  return peer.compact ? peer.pipeline ? (peer.relay ? 262144 : 32768) : 10500 : -1;
+}
+async function deliverBatch(job,peer,generation) {
+  const rows=job.rows;
+  const active=()=>!job.cancel && !job.controller.signal.aborted && generation===version && peers.get(job.id)===peer && peer.live && peer.dc?.readyState==="open";
+  async function deliver(index) {
+    const row=rows[index];
+    row.status="Sending";
+    try {
+      const i=make(row.file,index%3*260,Math.floor(index/3)*210);
+      await sendToPerson(i,job.id,row,job.controller.signal);
+      row.status="Delivered";
+      row.verified=row.file.size;
+      job.delivered++;
+    } catch { row.status="Unconfirmed"; }
+  }
+  // Compact messages have individual receipts. A stream owns the channel until its final block.
+  let index=0;
+  while(index<rows.length && active()) {
+    const group=[];
+    while(index<rows.length && group.length<4) {
+      if(rows[index].status==="Delivered"){index++;continue;}
+      const compact=rows[index].file.size<=compactLimit(peer);
+      if(!compact && group.length) break;
+      group.push(deliver(index++));
+      if(!compact) break;
+    }
+    await Promise.all(group);
+    updateQueue(job);
+  }
+  for(;index<rows.length;index++) if(rows[index].status!=="Delivered")
+    rows[index].status=job.cancel?"Cancelled":"Interrupted";
+}
 function quickSend() {
   const out = sheet("Quick Send");
   out.className = "quickPanel";
   const job = batch ??= {rows:[], running:false};
+  updateQueue(job);
   const total = job.rows.reduce((n,r)=>n+r.file.size,0);
   const complete = job.rows.filter(r=>r.status==="Delivered").length;
   if (job.rows.length) el(out,"strong",job.rows.length+(job.rows.length===1?" file":" files")+" · "+bytes(total));
@@ -805,7 +855,7 @@ function quickSend() {
     const meter = el(out,"progress"); meter.setAttribute("aria-label","Verified bytes"); meter.max=total||1;
     const info = el(out,"small"); info.setAttribute("role","status");
     const update=()=>{
-      if (!panel.open || !meter.isConnected || !job.running) return;
+      if (!panel.open || !meter.isConnected || !job.running || job.cancel) return;
       const n=job.rows.reduce((sum,r)=>sum+r.verified,0);
       job.rows.forEach((row,index)=>{
         const line=list.children[index];
@@ -819,7 +869,8 @@ function quickSend() {
       setTimeout(update,300);
     };
     update();
-    btn("Cancel remaining",()=>{
+    const cancel=btn("Cancel remaining",()=>{
+      cancel.disabled=true;
       job.cancel=true;
       job.controller?.abort();
       info.textContent="Cancelling · already delivered files cannot be recalled";
@@ -844,39 +895,29 @@ function quickSend() {
     if (job.id && (job.id!==id || job.peer!==p || complete===job.rows.length)) continue;
     const name=device(id);
     btn((job.id?"Retry remaining for ":"Send to ")+name,async()=>{
+      if (job.running || batch!==job) return;
       if (generation!==version || peers.get(id)!==p || device(id)!==name) {
         quickSend(); return say("People changed. Check the recipient again.");
       }
       if (!p.live || p.dc?.readyState!=="open" || p.sending) return say("Device busy or connecting. Try again.");
       for (const row of job.rows) if(row.status!=="Delivered") row.verified=0;
-      Object.assign(job,{id,name,peer:p,controller:new AbortController(),running:true,cancel:false,start:performance.now(),startBytes:job.rows.reduce((n,r)=>n+r.verified,0)});
+      Object.assign(job,{id,name,peer:p,delivered:complete,controller:new AbortController(),running:true,cancel:false,start:performance.now(),startBytes:job.rows.reduce((n,r)=>n+r.verified,0)});
       quickSend();
-      for (const [index,row] of job.rows.entries()) {
-        if (row.status==="Delivered") continue;
-        if (job.cancel || generation!==version || peers.get(id)!==p) {
-          row.status=job.cancel?"Cancelled":"Interrupted"; continue;
-        }
-        row.status="Sending"; row.verified=0;
-        try {
-          const i=make(row.file,index%3*260,Math.floor(index/3)*210);
-          await sendToPerson(i,id,row,job.controller.signal);
-          row.status="Delivered"; row.verified=row.file.size;
-        } catch { row.status="Unconfirmed"; }
-      }
+      await deliverBatch(job,p,generation);
       job.running=false;
+      updateQueue(job);
       if (panel.open && bodyPanel.classList.contains("quickPanel")) quickSend();
       say(job.rows.filter(r=>r.status==="Delivered").length+" of "+job.rows.length+" delivered");
     },true);
   }
-  btn(complete===job.rows.length?"Done":"Clear queue",()=>{batch=null;panel.close();});
+  btn(complete===job.rows.length?"Done":"Clear queue",()=>{batch=null;updateQueue(null);panel.close();});
 }
 async function sendToPerson(i, id, row, signal) {
   const p = peers.get(id);
   if (!p?.live || p.dc?.readyState !== "open" || p.sending) throw Error("Person is busy or disconnected");
   const layout = {key:row?.key || crypto.randomUUID(), name:i.name, x:i.x, y:i.y, w:i.w, h:i.h, ink:!!i.ink};
   const b = blob(i);
-  const limit = p.pipeline ? (p.relay ? 262144 : 32768) : 10500;
-  if (p.compact && b.size <= limit) await sendCompact(p, b, layout);
+  if (b.size <= compactLimit(p)) await sendCompact(p, b, layout, signal);
   else {
     p.sending = true;
     try { await transfer(p, b, version, layout, row, signal); }

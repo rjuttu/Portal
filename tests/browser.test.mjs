@@ -829,3 +829,29 @@ test("Undo removal preserves later additions and search matches accented folder 
   await q.keyboard.press("Enter");
   assert.equal(await q.evaluate(()=>chosen()[0].text),"Original");
 });
+
+test("Quick Send bounds parallel delivery, cancels lost receipts and retries without duplicates", {timeout:60000}, async t=>{
+  const {a,p,click}=await pair(await setup(t));
+  await a.evaluate(()=>{
+    const peer=[...peers.values()][0];
+    peer.receipts.get=key=>batch?.rows.some(row=>row.key===key) ? undefined : Map.prototype.get.call(peer.receipts,key);
+    batch={rows:Array.from({length:6},(_,i)=>({
+      file:new File(["payload-"+i],i+".txt"),key:crypto.randomUUID(),verified:0,status:"Staged"
+    }))};
+    quickSend();
+  });
+  await click(a,/^Send to /);
+  await p.waitForFunction(()=>items.filter(i=>i.direct).length===4);
+  assert.equal(await a.evaluate(()=>batch.rows.filter(r=>[...peers.values()][0].receipts.has(r.key)).length),4);
+  await a.keyboard.press("Escape");
+  await a.locator("#queueButton").click();
+  await click(a,"Cancel remaining");
+  await a.waitForFunction(()=>!batch.running,null,{timeout:2500});
+  assert.deepEqual(await a.evaluate(()=>[batch.rows.filter(r=>[...peers.values()][0].receipts.has(r.key)).length,batch.rows.filter(r=>r.status==="Cancelled").length]),[0,2]);
+  await a.evaluate(()=>{delete [...peers.values()][0].receipts.get});
+  await click(a,/^Retry remaining for /);
+  await a.waitForFunction(()=>batch.rows.every(r=>r.status==="Delivered"));
+  assert.deepEqual(await p.evaluate(async()=> (await Promise.all(items.filter(i=>i.direct).map(i=>i.file.text()))).sort()),Array.from({length:6},(_,i)=>"payload-"+i));
+  await click(a,"Done");
+  assert.equal(await a.locator("#queueButton").isVisible(),false);
+});
