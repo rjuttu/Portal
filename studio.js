@@ -169,7 +169,24 @@ let sent = [],
   round = 0,
   playing = false,
   assignments;
-const hintDemo = el(demo, "div", "Drag a file into the logo or tap it");
+const slots=Array.from({length:6},(_,i)=>{
+  const slot=el(scene.querySelector(".target"),"i");
+  slot.className="landingSlot";
+  slot.style.left=(37+(i%3)*89)+"px";
+  slot.style.top=(55+Math.floor(i/3)*88)+"px";
+  return slot;
+});
+const stageWaves=demo.querySelector(".waves");
+for(let i=0;i<28;i++){
+  const path=document.createElementNS("http://www.w3.org/2000/svg","path");
+  const offset=i*8;
+  path.setAttribute("d", "M-60 "+(148+offset)+" C200 "+(-110+offset)+" 300 "+(247+offset*.16)+" 450 254 S680 "+(520-offset*.35)+" 970 "+(210-offset));
+  stageWaves.appendChild(path);
+}
+new ResizeObserver(([entry])=>{
+  scene.style.scale=String(Math.min(1.08,entry.contentRect.width/870));
+}).observe(demo);
+const hintDemo = el(demo, "div", "Drag a file into Portal");
 hintDemo.className = "demoHint";
 Object.assign(paths, {
   Document: paths.File,
@@ -198,6 +215,7 @@ const tiles = shuffle([
     n.className = "token";
     n.setAttribute("aria-label", "Move example " + kind);
     n.innerHTML = "<span>" + glyph(kind) + "</span>";
+    n.title=kind;
     const vary = () => Math.random() * 14 - 7;
     const home = at(
       32 + (i % 3) * 87 + vary(),
@@ -265,6 +283,7 @@ const tiles = shuffle([
     };
     function fly() {
       if (sent.includes(n)) return;
+      slots[sent.length].classList.add("occupied");
       const i = sent.push(n) - 1,
         id = round,
         start = n.style.transform,
@@ -364,6 +383,7 @@ function resetDemo() {
   round++;
   sent = [];
   tiles.forEach((t) => t.reset());
+  slots.forEach(t=>t.classList.remove("occupied"));
   avatars.forEach((a, i) => (a.hidden = i > 0));
   assignments = shuffle([0, 0, 1, 1]);
   const j = Math.floor(Math.random() * 4);

@@ -942,3 +942,19 @@ test("Returning home leaves the Space and keeps later drops private", {timeout:6
   await p.waitForFunction(()=>!state || state.users.length===1);
   assert.equal(await p.evaluate(()=>items.some(i=>i.text==="new private work")),false);
 });
+
+test("Phone toolbar keeps time and privacy separate and the interactive demo completes",async t=>{
+  const page=await (await setup(t))({viewport:{width:390,height:844},reducedMotion:"reduce"});
+  await page.evaluate(()=>document.fonts.ready);
+  for(const width of [320,390,430]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await page.evaluate(()=>{
+      const privacy=privacyControl.getBoundingClientRect(),timer=clock.getBoundingClientRect();
+      return privacy.right<timer.left && timer.right<=innerWidth && privacy.left>=0;
+    }),"Space controls overlap at "+width);
+  }
+  await page.goto(new URL("/",page.url()).href);
+  await page.getByRole("button",{name:"Play handoff"}).click();
+  await page.waitForFunction(()=>document.querySelectorAll(".landingSlot.occupied").length===6);
+  assert.equal(await page.locator(".scene .token").count(),6);
+});

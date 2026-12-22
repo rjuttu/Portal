@@ -2,6 +2,8 @@
 
 ## Branch preview · awaiting review
 
+- Redesign the interactive handoff, Board and Dashboard. Separate phone privacy and timer controls and test both alongside demo playback.
+
 - Surface Dashboard in the homepage header and Open Portal menu, with a direct /dashboard entry.
 - Add local Space titles, project grouping, pinning, recent Board search and a local save indicator.
 - Disconnect from the current Space when confirming a return home. Keep the Board on this device.

@@ -11,7 +11,8 @@ export default {async fetch(request,env){
  const entry=assets[path==="/"||path==="/board"||path==="/dashboard"?"/index.html":path];
  if(!entry)return new Response("Not found",{status:404});
  const [data,type]=entry;
- return new Response(type==="image/png"?Uint8Array.from(atob(data),c=>c.charCodeAt(0)):data,{headers:{...headers,"Content-Type":type+(type==="image/png"?"":"; charset=utf-8")}});
+ const binary=type==="image/png" || type==="font/woff2";
+ return new Response(binary?Uint8Array.from(atob(data),c=>c.charCodeAt(0)):data,{headers:{...headers,"Content-Type":type+(binary?"":"; charset=utf-8")}});
 }}
 
 

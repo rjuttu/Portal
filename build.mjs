@@ -11,6 +11,7 @@ for (const name of [
   "wire.js",
   "style.css",
   "studio.css",
+  "design.css",
   "app.webmanifest",
   "192.png",
   "512.png",
@@ -39,6 +40,11 @@ for (const name of [
   if (name === "sw.js")
     value = value.replace('"/zip.js",', '"/channel.js","/zip.js",');
   assets["/" + name] = [value, type];
+}
+for(const family of ["dm-sans","manrope"]){
+  const dir="node_modules/@fontsource-variable/"+family;
+  assets["/"+family+".woff2"]=[fs.readFileSync(dir+"/files/"+family+"-latin-wght-normal.woff2").toString("base64"),"font/woff2"];
+  assets["/"+family+"-license.txt"]=[fs.readFileSync(dir+"/LICENSE","utf8"),"text/plain"];
 }
 assets["/channel.js"] = [
   (

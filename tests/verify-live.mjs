@@ -5,12 +5,12 @@ const { homepage } = JSON.parse(readFileSync("package.json", "utf8"));
 const paths = [
   "/", "/board", "/app.js", "/rooms.js", "/studio.js", "/persist.js", "/dashboard.js",
   "/wire.js", "/channel.js", "/zip.js", "/sw.js", "/style.css",
-  "/studio.css", "/app.webmanifest", "/192.png", "/512.png",
+  "/design.css", "/manrope.woff2", "/dm-sans.woff2", "/studio.css", "/app.webmanifest", "/192.png", "/512.png",
 ];
 
 async function content(response, path) {
   if (!response.ok) throw Error("HTTP " + response.status);
-  if (path.endsWith(".png")) return Buffer.from(await response.arrayBuffer());
+  if (/\.(png|woff2)$/.test(path)) return Buffer.from(await response.arrayBuffer());
   let text = await response.text();
   // Cloudflare adds a per-request challenge immediately before the closing body.
   if (path === "/" || path === "/board") {

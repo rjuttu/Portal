@@ -4,6 +4,7 @@ The lockfile pins the install graph. See each package for its license and notice
 
 | Package | Use |
 | --- | --- |
+| @fontsource-variable/dm-sans and @fontsource-variable/manrope | Self-hosted Latin variable fonts with SIL Open Font License notices |
 | [fflate](https://www.npmjs.com/package/fflate) | Browser ZIP creation and archive verification |
 | [jsQR](https://www.npmjs.com/package/jsqr) | Local QR decoding |
 | [qrcode](https://www.npmjs.com/package/qrcode) | Invitation code generation |

@@ -20,6 +20,8 @@
     <link rel="icon" href="/192.png" />
     <meta name="theme-color" content="#6735c5" />
     <link rel="stylesheet" href="/studio.css" />
+    <link rel="preload" as="font" type="font/woff2" crossorigin href="/dm-sans.woff2" />
+    <link rel="stylesheet" href="/design.css" />
   </head>
   <body>
     <svg width="0" height="0" style="position: absolute" aria-hidden="true">
@@ -112,16 +114,19 @@
       </header>
       <main>
         <section class="hero">
-          <h1>Drop it here.<br /><em>Pick it up anywhere.</em></h1>
+          <div class="intro">
+          <h1>One space.<br><em>Every device.</em></h1>
           <p>
-            Skip the email to yourself. Move files, notes and links straight
-            between devices.
+            Move files, notes and links between your devices without emailing yourself.
           </p>
           <div class="heroActions">
             <button class="primary" onclick="startChoice()">Open Portal <span aria-hidden="true">↗</span></button>
             <button class="quickEntry" onclick="enter();quickSend()"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 21 3l-7 18-3-8-8-3ZM11 13 21 3"/></svg>Quick Send</button>
           </div>
+          <div class="guestLine">Private until you invite someone.</div>
+          </div>
           <div id="demo">
+            <svg class="waves" viewBox="0 0 900 580" aria-hidden="true" preserveAspectRatio="none"></svg>
             <div class="scene">
               <div class="solo"><span></span> Your files</div>
               <div class="folder"></div>
@@ -148,21 +153,21 @@
             <div>
               <div class="illustrate"></div>
               <h3>Invite</h3>
-              <p>Scan the code and approve the device.</p>
+              <p>Scan the code. Approve the device.</p>
             </div>
             <div>
               <div class="illustrate"></div>
               <h3>Pick up</h3>
-              <p>See updates as they happen. Download or export anytime.</p>
+              <p>Open the original on any connected device.</p>
             </div>
           </div>
         </section>
         <section class="devices" id="why">
           <div>
             <small>02 &nbsp; / &nbsp; SHORTCUTS</small>
-<h2>Just use Portal.</h2>
-<p>Email it to yourself. Send it in a chat. Upload it to a drive. By the time everyone has the file, you’ve got extra copies taking up space, and someone’s asking for the original.</p>
-<p>Open one Space for your devices and the people you’re working with. Drop in files, notes and links, and see new work appear on every connected screen.</p>
+<h2>Skip the inbox.</h2>
+<p>Emailing yourself a file leaves a copy in your inbox. Sending it in a chat can shrink it. Uploading it to a drive means managing another link.</p>
+<p>With Portal, the original goes straight to the devices you choose. Keep working together on the Board, or use Quick Send for a single handoff.</p>
 </div>
 <figure class="shortcutMap" aria-label="The long route completes each step, sometimes fails and retries. Portal takes a direct route.">
 <svg viewBox="0 0 480 270" aria-hidden="true">
@@ -289,7 +294,7 @@
         ></div>
         <div id="box" hidden></div>
       </div>
-      <div id="hint">Drop anywhere or tap +</div>
+      <div id="hint"><div class="blankMark" aria-hidden="true"><i></i><i></i><i><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V3m-5 5 5-5 5 5M4 14v5q0 2 2 2h12q2 0 2-2v-5"/></svg></i></div><strong>Drop anything here</strong><span>Paste from your clipboard or tap + to add.</span></div>
       <div class="bar left">
         <button aria-label="Portal home" onclick="logoHome()">
           <svg><use href="#logo" /></svg></button

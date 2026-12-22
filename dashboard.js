@@ -40,6 +40,9 @@ function dashboard(){
   btn("Recent boards",recentBoards,false,tools);
   btn("Library",library,false,tools);
   btn("New Space",()=>state||items.length||past.length?departure("Start a new Space?","New Space",()=>changeWorkspace()):changeWorkspace(),false,tools);
+  [...tools.children].forEach((button,i)=>{
+    button.insertAdjacentHTML("afterbegin",glyph(["Space","File","Create"][i]));
+  });
   const recents=el(area,"div");
   recents.className="dashRecents";
   portalWorkspaces.list().then(list=>{
