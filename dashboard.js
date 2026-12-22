@@ -65,13 +65,29 @@ function dashboard(){
       el(row,"small",[item.project,item.count+" items",new Date(item.savedAt).toLocaleDateString()].filter(Boolean).join(" · "));
     }
   });
+  renderHosted(out,false);
+}
+function accountSettings(){
+  const out=sheet("Account & privacy");
+  out.className="dashboard";
+  renderHosted(out,true);
+  btn("Back to Settings",settingsPanel);
+}
+function renderHosted(out,managing){
+  const refresh=managing?accountSettings:dashboard;
   const cloud=el(out,"section");
   cloud.className="dashCloud";
-  const pending=el(cloud,"small","Checking account…");
+  const pending=el(cloud,"small",managing?"Checking account…":"Loading snapshots…");
   pending.setAttribute("role","status");
   accountCall("list").then(data=>{
     if(!cloud.isConnected || !panel.open)return;
     cloud.replaceChildren();
+    if(!managing && !data.profile && !data.local){
+      el(cloud,"h3","Saved Boards");
+      el(cloud,"p","Open Recent boards to find local versions, projects and Trash.");
+      btn("Trash",showTrash,false,cloud);
+      return;
+    }
     if(data.local){el(cloud,"small","Local preview · Boards stay in this browser.");return}
     function nav(text,path){
       const link=el(cloud,"a",text);link.href=path;link.target="_top";
@@ -79,7 +95,7 @@ function dashboard(){
     if(data.guest){
       el(cloud,"h3","Across devices");
       el(cloud,"p","Sign in for private snapshots, friends and device settings. Nothing uploads automatically.");
-      nav("Sign in with ChatGPT","/signin-with-chatgpt?return_to=%2Fboard%3Fdashboard%3D1");
+      nav("Sign in with ChatGPT","/signin-with-chatgpt?return_to=%2Fboard%3Faccount%3D1");
       return;
     }
     const me=data.profile;
@@ -89,7 +105,7 @@ function dashboard(){
       const b=btn(label,async()=>{
         b.disabled=true;
         const error=parent.querySelector(".dashError");error?.remove();
-        try{await fn();if(b.isConnected && panel.open)dashboard()}
+        try{await fn();if(b.isConnected && panel.open)refresh()}
         catch(e){if(b.isConnected){
           const msg=el(parent,"p",e.message);msg.className="dashError";msg.setAttribute("role","alert");
           b.disabled=false;
@@ -99,13 +115,25 @@ function dashboard(){
     }
     function confirmChange(title,detail,label,fn){
       const box=sheet(title);el(box,"p",detail);
-      action(box,label,fn,true);btn("Cancel",dashboard);
+      action(box,label,fn,true);btn("Cancel",refresh);
     }
     function profile(){
       const box=sheet("Account profile");
       const name=field("Display name",me?.name||alias);name.maxLength=32;
       el(box,"p","Friends see this name and your current profile color. Your local Boards stay separate.");
       action(box,"Save account profile",()=>call("profile",{name:name.value,color:chosenPresenceColor||personPalette[6]}),true);
+    }
+    if(!managing){
+      el(cloud,"h3","Encrypted snapshots");
+      btn("Save current Board",()=>snapshot(),true,cloud);
+      if(!data.boards.length)el(cloud,"p","Save a copy to open on another signed-in device.");
+      for(const record of data.boards){
+        const row=el(cloud,"div");row.className="dashRow";
+        const open=btn(record.title,()=>snapshot(record),false,row);
+        el(open,"small",new Date(record.created).toLocaleString());
+        btn("Delete",()=>confirmChange("Delete snapshot?",record.title,"Delete snapshot",()=>call("delete",{id:record.id})),false,row);
+      }
+      return;
     }
     if(!me){
       el(cloud,"h3","Your account");
@@ -121,16 +149,7 @@ function dashboard(){
       btn("Profile",profile,false,navRow);
       btn("Friends",friends,false,navRow);
       btn("Devices",devices,false,navRow);
-      el(cloud,"h3","Encrypted snapshots");
-      btn("Save current Board",()=>snapshot(),true,cloud);
-      if(!data.boards.length)el(cloud,"p","Save a copy to open on another signed-in device.");
-      for(const record of data.boards){
-        const row=el(cloud,"div");row.className="dashRow";
-        const open=btn(record.title,()=>snapshot(record),false,row);
-        el(open,"small",new Date(record.created).toLocaleString());
-        btn("Delete",()=>confirmChange("Delete snapshot?",record.title,"Delete snapshot",()=>call("delete",{id:record.id})),false,row);
-      }
-      const privacy=el(cloud,"details");el(privacy,"summary","Account & privacy");
+      const privacy=el(cloud,"details");el(privacy,"summary","Delete account");
       btn("Delete Portal account",()=>confirmChange("Delete Portal account?","Deletes all Portal snapshots, device records, connections and your hosted profile. Local Boards and your ChatGPT account remain.","Delete my Portal data",()=>call("erase")),false,privacy);
     }
     el(cloud,"small","Signing out leaves local Boards in this browser.");
@@ -147,7 +166,7 @@ function dashboard(){
         btn("Remove",()=>confirmChange("Remove connection?",p.name,"Remove",()=>call("remove",{id:p.handle})),false,row);
       }
       el(box,"p","Friends still need an invitation and approval to enter a Space.");
-      btn("Dashboard",dashboard);
+      btn("Back to account",accountSettings);
     }
     function devices(){
       const box=sheet("Devices");box.className="dashboard";
@@ -167,7 +186,7 @@ function dashboard(){
         action(row,"Forget",()=>call("forget",{id:d.id}));
       }
       el(box,"p","These labels identify browsers. Forgetting a browser does not sign it out or change Space permissions.");
-      btn("Dashboard",dashboard);
+      btn("Back to account",accountSettings);
     }
     function snapshot(record){
       const box=sheet(record?"Open private copy":"Save snapshot");
@@ -196,9 +215,12 @@ function dashboard(){
       },true);
       btn("Cancel",dashboard);
     }
-  }).catch(()=>{if(cloud.isConnected){cloud.replaceChildren();el(cloud,"p","Account unavailable. Your local Boards are still here.");btn("Try again",dashboard,false,cloud)}});
+  }).catch(()=>{if(cloud.isConnected){cloud.replaceChildren();el(cloud,"p",managing?"Account unavailable.":"Snapshots unavailable. Local Boards are still here.");btn("Try again",refresh,false,cloud)}});
 }
-if(location.pathname==="/dashboard" || new URLSearchParams(location.search).get("dashboard")==="1"){
+if(new URLSearchParams(location.search).get("account")==="1"){
+  history.replaceState({},"","/board");
+  accountSettings();
+}else if(location.pathname==="/dashboard" || new URLSearchParams(location.search).get("dashboard")==="1"){
   history.replaceState({},"",location.pathname==="/dashboard"?"/":"/board");
   dashboard();
 }

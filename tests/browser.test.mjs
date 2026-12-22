@@ -896,10 +896,16 @@ test("Dashboard saves a private copy and opens it in a second browser", {timeout
   const click=(q,name)=>q.getByRole("button",{name,exact:true}).click({timeout:5000});
   const phrase="test only snapshot 123";
   await a.evaluate(()=>{add(["Team brief",new File(["original"],"clip.txt")]);dashboard()});
-  await a.waitForFunction(()=>!bodyPanel.innerText.includes("Checking account"));
-  assert.match(await a.locator("#bodyPanel").innerText(),/Create profile/);
+  await a.getByText("Saved Boards",{exact:true}).waitFor({timeout:5000});
+  assert.doesNotMatch(await a.locator("#bodyPanel").innerText(),/Create profile|Sign out|Account & privacy/);
+  await a.evaluate(()=>settingsPanel());
+  await click(a,"Account & privacy");
   await click(a,"Create profile");await click(a,"Save account profile");
+  await a.getByText("Sign out",{exact:true}).waitFor({timeout:5000});
+  await click(a,"Back to Settings");
+  await click(a,"Dashboard");
   await click(a,"Save current Board");
+  assert.doesNotMatch(await a.locator("#bodyPanel").innerText(),/Sign out|Delete Portal account/);
   await a.getByLabel("Snapshot title").fill("Sample");
   await a.getByLabel("Snapshot passphrase").fill(phrase);
   await a.getByLabel("Repeat passphrase").fill(phrase);

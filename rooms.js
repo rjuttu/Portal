@@ -1134,6 +1134,7 @@ function settingsPanel() {
     btn("Canvas", patterns);
   }
   section("Preferences");
+  btn("Account & privacy",accountSettings);
   btn("Display",displaySettings);
   btn("Profile",()=>profilePanel(settingsPanel));
   btn("Shortcuts",keyGuide);
