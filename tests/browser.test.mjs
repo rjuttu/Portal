@@ -128,7 +128,7 @@ test("Switching spaces isolates boards, preserves the old board and shows people
   await other.waitForFunction(() => Object.values(state.colors).includes("#2765c4") &&
     Object.values(state.names).includes("Test Voyager"));
   await p.evaluate(() => recentBoards());
-  await p.getByRole("button",{name:/My space ·/}).first().click();
+  await p.getByRole("button",{name:/My Space ·/i}).first().click();
   await click(p,"Open board");
   await p.waitForFunction(() => !state && items.some(i => i.text === "first space work"));
   assert.equal(await p.evaluate(() => items.some(i => i.text === "other space")),false);
@@ -796,11 +796,12 @@ test("Quick Send drops stay private and can be removed individually",async t=>{
 
 test("Local profile is available before Invite and tints hero and Canvas",async t=>{
   const q=await (await setup(t))({viewport:{width:390,height:844}});
-  await q.locator("#presenceDock").click({timeout:4000});
+  await q.locator("#boardProfile").click({timeout:4000});
+  await q.getByRole("button",{name:"Profile",exact:true}).click();
   await q.getByRole("button",{name:"Blue",exact:true}).click();
   await q.getByText("Save profile",{exact:true}).click();
   await q.reload();
-  assert.equal(await q.locator("#presenceDock .personAvatar").count(),1);
+  assert.equal(await q.locator("#boardProfile .personAvatar").count(),1);
   assert.equal(await q.evaluate(()=>state?.users?.length||0),0);
   for(const mode of ["light","dark"]){
     const result=await q.evaluate(mode=>{
@@ -817,6 +818,7 @@ test("Local profile is available before Invite and tints hero and Canvas",async 
   }
   await q.goto(new URL("/",q.url()).href);
   await q.locator("#homeProfile").click();
+  await q.getByRole("button",{name:"Profile",exact:true}).click();
   assert.equal(await q.getByRole("button",{name:"Blue",exact:true}).getAttribute("aria-pressed"),"true");
   assert.equal(await q.evaluate(()=>getComputedStyle(document.querySelector(".scene .token span")).getPropertyValue("--deep").trim()),"#2765c4");
 });
@@ -1029,7 +1031,7 @@ test("Long notes move both ways without resending the text", {timeout:45000},asy
   }
 });
 
-test("Homepage cycles in order and profile settings can stop it", {timeout:30000},async t=>{
+test("Homepage cycles in order and respects system motion", {timeout:30000},async t=>{
   const q=await (await setup(t))({viewport:{width:320,height:760},reducedMotion:"no-preference"});
   await q.goto(new URL("/",q.url()).href);
   for(const word of ["device.","file.","idea.","person."]){
@@ -1039,7 +1041,8 @@ test("Homepage cycles in order and profile settings can stop it", {timeout:30000
   await q.locator("#homeProfile").click();
   assert.ok(await q.locator("dialog").getByRole("button",{name:"Dashboard"}).isVisible());
   await q.locator("dialog").getByRole("button",{name:"Settings"}).click();
-  await q.getByLabel("Keep the homepage headline still").check();
+  assert.equal(await q.getByRole("checkbox").count(),0);
+  await q.emulateMedia({reducedMotion:"reduce"});
   await q.reload();
   await q.waitForTimeout(3800);
   assert.equal(await q.locator("#heroWord").textContent(),"device.");
@@ -1080,4 +1083,82 @@ test("Concurrent changes keep the shared edit and recover the unfinished draft p
   await p.waitForTimeout(500);
   for(const q of [p,a]) assert.deepEqual(await q.evaluate(()=>items.map(i=>i.text)),["their edit"]);
   assert.equal(await a.evaluate(async()=> (await portalWorkspaces.list()).length),0);
+});
+
+test("Settings detects new builds without reloading a Board",async t=>{
+  const q=await (await setup(t))({viewport:{width:390,height:844}});
+  q.setDefaultTimeout(4000);
+  await q.evaluate(()=>{add(["unsaved"]);settingsPanel()});
+  const check=q.getByText("Check for updates",{exact:true});
+  await check.click();
+  await q.getByText(/Up to date ·/).waitFor();
+  await q.route("**/build.json",route=>route.fulfill({json:{release:"000000000000"}}));
+  await check.click();
+  await q.getByText(/Update available/).waitFor();
+  assert.equal(await q.evaluate(()=>items[0].text),"unsaved");
+});
+test("Solid Pencil responds to pen pressure and keeps fixed mode",async t=>{
+  const q=await (await setup(t))();
+  const widths=await q.evaluate(()=>{
+    const c=document.createElement("canvas");c.width=180;c.height=80;
+    const ctx=c.getContext("2d");
+    const measure=(variablePressure)=>{
+      ctx.clearRect(0,0,180,80);
+      trace(ctx,{...pens.Pencil,tool:"Pencil",width:20,variablePressure,points:[[20,40,.1],[150,40,.95]]});
+      return [20,150].map(x=>ctx.getImageData(x,0,1,80).data.filter((a,i)=>i%4===3&&a>0).length);
+    };
+    return [measure(true),measure(false)];
+  });
+  assert.ok(widths[0][1]>widths[0][0]*2);
+  assert.equal(widths[1][0],widths[1][1]);
+});
+
+test("Tab titles follow renamed, restored and switched Spaces; launcher stays aligned",async t=>{
+  const q=await (await setup(t))({viewport:{width:320,height:760}});
+  await q.evaluate(()=>portalWorkspaces.ready);
+  assert.equal(await q.title(),"Portal · My Space");
+  await q.getByLabel("Space name").fill("Field notes");
+  assert.equal(await q.title(),"Portal · Field notes");
+  await q.waitForTimeout(500);
+  await q.reload();
+  await q.waitForFunction(()=>document.title==="Portal · Field notes",null,{timeout:4000});
+  await q.evaluate(()=>changeWorkspace());
+  assert.equal(await q.title(),"Portal · My Space");
+  await q.evaluate(()=>goHome(true));
+  assert.equal(await q.title(),"Portal");
+  await q.evaluate(()=>startChoice());
+  const rows=await q.locator("dialog #bodyPanel button").evaluateAll(bs=>bs.slice(-2).map(b=>b.getBoundingClientRect().top));
+  assert.equal(rows[0],rows[1]);
+});
+
+test("Avatar beside theme links to settings, display and installation",async t=>{
+  const q=await (await setup(t))();
+  q.setDefaultTimeout(5000);
+  for(const width of [320,360,390,412,768,1366]){
+    await q.setViewportSize({width,height:844});
+    const positions=await q.evaluate(()=>["#board .left","#board .right","#boardProfile","#boardTheme"].map(s=>{
+      const r=document.querySelector(s).getBoundingClientRect();return [r.left,r.right];
+    }));
+    assert.ok(positions.every(([left,right],i)=>left>=0&&right<=width&&(!i||left>=positions[i-1][1])),JSON.stringify({width,positions}));
+  }
+  const click=name=>q.locator("dialog").getByRole("button",{name,exact:true}).click();
+  await q.locator("#boardProfile").click();await click("Settings");await click("Display");
+  await click("Dark");await click("Green");await click("Done");
+  assert.ok(await q.evaluate(()=>document.documentElement.classList.contains("dark")&&chosenPresenceColor==="#08775e"));
+  await click("Install app");await q.getByRole("heading",{name:"Install Portal"}).waitFor();
+});
+
+test("Canvas pairs all twelve designs and restores the selected pattern",async t=>{
+  const q=await (await setup(t))({viewport:{width:320,height:760}});
+  await q.evaluate(()=>portalWorkspaces.ready);
+  const names=["Plain","Dark","Checks","Radial","Dots","Grid","Horizontal","Vertical","Diagonal","Crosses","Diagonal grid","Triangles"];
+  for(const label of names){
+    await q.evaluate(()=>patterns());
+    assert.deepEqual(await q.locator(".swatches button").allTextContents(),names);
+    await q.getByRole("button",{name:label,exact:true}).click({timeout:3000});
+    assert.equal(await q.evaluate(()=>surface.dataset.paper),label==="Diagonal grid"?"Diamond":label);
+  }
+  await q.waitForTimeout(500);
+  await q.reload();
+  await q.waitForFunction(()=>surface.dataset.paper==="Triangles",null,{timeout:4000});
 });

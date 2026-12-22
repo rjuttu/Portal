@@ -251,7 +251,7 @@
       if (saved && !items.length) {
         items = saved.items.map(i => ({ ...i, restored: true }));
         serial = Math.max(saved.serial || 0, ...items.map(i => i.id));
-        boardTitle.value = saved.title || "My space";
+        boardTitle.value = saved.title || "My Space";
         listing = !!saved.listing;
         compactView = !!saved.compactView;
         sel = new Set(items.filter(i=>saved.selected?.includes(i.id)).map(i=>i.id));

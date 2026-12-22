@@ -1,3 +1,4 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { build } from "esbuild";
 const assets = {};
@@ -58,6 +59,10 @@ assets["/channel.js"] = [
   ).outputFiles[0].text,
   "text/javascript",
 ];
+// Fingerprint public assets only. No deployment credentials or user data.
+const release = createHash("sha256").update(JSON.stringify(assets)).digest("hex").slice(0,12);
+assets["/index.html"][0]=assets["/index.html"][0].replace("<head>",'<head><meta name="portal-build" content="'+release+'">');
+assets["/build.json"]=[JSON.stringify({release}),"application/json"];
 const src =
   'import {signal,relayBase64} from "./signal.mjs";import {account} from "./account.mjs";\n' +
   "const hostedIdentity="+Boolean(process.env.PORTAL_SITE_ID)+";\n" +

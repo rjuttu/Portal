@@ -53,7 +53,11 @@ const homeProfile=el(document.querySelector("#home header"),"button");
 homeProfile.id="homeProfile";
 homeProfile.setAttribute("aria-label","Your profile");
 document.querySelector("#home .theme").before(homeProfile);
-homeProfile.onclick=()=>profilePanel(()=>panel.close());
+const boardProfile=el(board,"button");
+boardProfile.id="boardProfile";
+boardProfile.setAttribute("aria-label","Your profile");
+boardTheme.before(boardProfile);
+homeProfile.onclick=boardProfile.onclick=userMenu;
 presenceDock.onclick=()=>state?.users?.length ? presencePanel() : profilePanel(()=>panel.close());
 let presenceSignature = "", activityAt = Date.now(), presenceSentAt = 0, lastPresence = "";
 function personAvatar(id, color, status) {
@@ -91,7 +95,7 @@ function personColor(id) {
 }
 function renderPresence() {
   const users = state?.users || [];
-  presenceDock.hidden=false;
+  presenceDock.hidden=!users.length;
   const color=chosenPresenceColor || personPalette[6];
   const status=document.hidden || Date.now()-activityAt>=60000?"Idle":"Active";
   const localKey=JSON.stringify([alias,color,status]);
@@ -99,6 +103,8 @@ function renderPresence() {
     homeProfile.dataset.key=localKey;
     homeProfile.title=alias+" · Edit profile";
     homeProfile.replaceChildren(personAvatar("you",color,status));
+    boardProfile.title=alias+" · Your profile";
+    boardProfile.replaceChildren(personAvatar("you",color,status));
   }
   if(!users.length){
     if(presenceSignature!==localKey){
@@ -212,6 +218,52 @@ function presencePanel() {
     el(row, "span", state.users[0] === id ? "Host" : accessLabel(state.roles?.[id])).className = "roleTag";
     row.append(statusBadge(id));
   }
+}
+function userMenu(){
+  const out=sheet("You");
+  out.className="spaceSettings";
+  const row=el(out,"div");
+  row.className="userIdentity";
+  row.append(personAvatar("you",chosenPresenceColor||personPalette[6],"Active"));
+  const label=el(row,"div");
+  el(label,"strong",alias);
+  el(label,"small",state?.users ? (state.id===state.users[0]?"Host":accessLabel(state.roles?.[state.id]))+" · "+boardTitle.value : "Local profile");
+  btn("Profile",()=>profilePanel(userMenu));
+  btn("Settings",settingsPanel);
+  btn("Dashboard",dashboard);
+  if(state?.users)btn("People",presencePanel);
+  icons(out);
+}
+function displaySettings(){
+  const out=sheet("Display");
+  out.className="profilePanel";
+  el(out,"h3","Appearance");
+  const modes=el(out,"div");modes.className="modeOptions";
+  for(const value of ["light","dark","system"]){
+    const button=btn(value[0].toUpperCase()+value.slice(1),()=>{
+      setAppearance(value);
+      for(const other of modes.children)other.setAttribute("aria-pressed",other===button);
+    },false,modes);
+    button.setAttribute("aria-pressed",mode===value);
+  }
+  el(out,"h3","Profile color");
+  const palette=el(out,"div");palette.className="personSwatches";
+  palette.setAttribute("role","group");palette.setAttribute("aria-label","Profile color");
+  personPalette.forEach((color,index)=>{
+    const b=btn("",()=>{
+      chosenPresenceColor=color;
+      applyProfileColor(color);
+      setAppearance(mode,false);
+      try{localStorage.setItem("portal-person-color",color)}catch{}
+      if(state?.users)post({alias,color});
+      renderPresence();
+      for(const other of palette.children)other.setAttribute("aria-pressed",other===b);
+    },false,palette);
+    b.title=personColorNames[index];b.setAttribute("aria-label",b.title);
+    b.style.setProperty("--swatch",color);
+    b.setAttribute("aria-pressed",color===(chosenPresenceColor||personPalette[6]));
+  });
+  btn("Done",settingsPanel,true);
 }
 function profilePanel(returnTo = presencePanel) {
   const out = sheet("Your profile");
@@ -664,7 +716,7 @@ async function changeWorkspace(target = null, after = null, end = false) {
     listing = !!saved?.listing;
     compactView = !!saved?.compactView;
     sel = new Set(items.filter(i=>saved?.selected?.includes(i.id)).map(i=>i.id));
-    boardTitle.value = saved?.title || "My space";
+    boardTitle.value = saved?.title || "My Space";
     z = saved?.z > 0 ? saved.z : 1;
     ox = Number.isFinite(saved?.ox) ? saved.ox : 0;
     oy = Number.isFinite(saved?.oy) ? saved.oy : 0;
@@ -1082,22 +1134,31 @@ function settingsPanel() {
     btn("Canvas", patterns);
   }
   section("Preferences");
-  btn("Appearance", () => {
-    sheet("Appearance");
-    for (const value of ["light","dark","system"]) {
-      const b=btn(value[0].toUpperCase()+value.slice(1),()=>{setAppearance(value);panel.close()},mode===value);
-      b.setAttribute("aria-pressed",mode===value);
-    }
-    btn("Profile color",()=>profilePanel(settingsPanel));
-  });
-  const still=checkBox("Keep the homepage headline still",document.documentElement.classList.contains("stillHome"));
-  still.parentElement.className="headlinePreference";
-  still.onchange=()=>{
-    document.documentElement.classList.toggle("stillHome",still.checked);
-    try{ localStorage.setItem("portal-still",still.checked?"1":"0") }catch{}
-    scheduleHeadline();
-  };
-  btn("Shortcuts", keyGuide);
+  btn("Display",displaySettings);
+  btn("Profile",()=>profilePanel(settingsPanel));
+  btn("Shortcuts",keyGuide);
+  section("Portal");
+  btn("Dashboard",dashboard);
+  btn("Install app",installApp);
+  const release=document.querySelector('meta[name="portal-build"]')?.content;
+  if(release){
+    const check=btn("Check for updates",async()=>{
+      check.disabled=true;
+      status.textContent="Checking…";
+      try{
+        const response=await fetch("/build.json",{cache:"no-store",signal:AbortSignal.timeout(8000)});
+        if(!response.ok)throw Error();
+        const latest=(await response.json()).release;
+        if(!/^[a-f0-9]{12}$/.test(latest))throw Error();
+        status.textContent=latest===release?"Up to date · "+release:
+          "Update available · Save your work and reload when ready.";
+      }catch{status.textContent="Unable to check · Current build "+release}
+      finally{check.disabled=false}
+    });
+    const status=el(advanced,"small","Build "+release);
+    status.setAttribute("role","status");
+    status.className="buildStatus";
+  }
   icons(advanced);
 }
 const received = new Set();

@@ -2376,7 +2376,7 @@ dialog.settings {
 #why p + p {
   padding-top: 16px;
 }
-#panel.choice #bodyPanel button:last-child {
+#panel.choice #bodyPanel button.wideEntry {
   grid-column: 1/-1;
 }
 @media (max-width: 760px) {

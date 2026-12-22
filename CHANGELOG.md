@@ -2,6 +2,11 @@
 
 ## Branch preview · awaiting review
 
+- Put the local profile beside Appearance on the Board. Group display mode and accent choices together, add installation access in Settings and pair twelve Canvas designs.
+
+- Use the Space name in Board tabs, simplify Open Portal, and follow system motion preferences automatically.
+- Add a manual build check under Settings and pressure-sensitive solid Pencil strokes for supported pens.
+
 - Add local Board versions, Trash, restore and confirmed permanent deletion.
 - Recover conflicting inline drafts locally and retain host comments across local saves.
 - Transfer large guest revisions using verified blocks between compatible clients.

@@ -146,7 +146,6 @@ button,input,select,textarea{font-family:inherit}
 #panel .alignmentRow button{min-width:0;justify-content:center;padding:8px 4px;min-height:44px}
 
 #heroWord{display:inline-block}
-.stillHome #demo .waves,.stillHome #home .intro{animation:none}
 #panel .profileLinks{display:flex;width:100%;gap:8px;margin-top:6px}
 #panel .profileLinks button{flex:1;min-width:0;padding:9px 4px;justify-content:center;gap:7px}
 #panel .profileLinks svg{height:17px;width:17px}
@@ -156,8 +155,6 @@ button,input,select,textarea{font-family:inherit}
 #panel .profileControls .primary{flex:1}
 #panel .profileLinks{border-top:1px solid var(--line);padding-top:14px}
 #panel .profileLinks button{margin:0}
-#panel .spaceSettings .headlinePreference{display:flex;align-items:center;gap:12px;font-size:14px;font-weight:600;min-height:48px;margin:0;padding:8px 14px;background:color-mix(in srgb,var(--ink) 2%,var(--panel));border-block:1px solid var(--line);cursor:pointer}
-#panel .headlinePreference input{margin:0;accent-color:var(--deep);height:18px;width:18px;flex:none}
 
 .trashRow{display:grid;grid-template-columns:1fr 1fr;gap:6px;border-top:1px solid var(--line);padding:14px 0}
 .trashRow strong,.trashRow small{grid-column:1/-1;overflow-wrap:anywhere}
@@ -168,3 +165,55 @@ button,input,select,textarea{font-family:inherit}
 #panel.dashboardShell .dashTools.withVersions button{flex-direction:row;justify-content:flex-start;min-height:50px;padding:8px 12px;text-align:left}
 #panel.dashboardShell .dashTools.withVersions svg{flex:none;width:18px;height:18px}
 @media(max-width:360px){#panel.dashboardShell .dashTools.withVersions button{padding:8px 6px;font-size:12px;gap:4px}}
+
+#panel .buildStatus{display:block;margin:8px 14px 0;color:var(--muted);font-size:12px;line-height:1.5;overflow-wrap:anywhere}
+
+#panel.choice #bodyPanel{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+#panel.choice #bodyPanel button{margin:0;min-width:0;text-decoration:none}
+#panel.choice #bodyPanel button:nth-child(n+3){border:1px solid var(--hair);border-radius:13px;min-height:46px;color:var(--ink);font-weight:600;gap:8px}
+#panel.choice #bodyPanel button:nth-child(n+3):hover{background:var(--soft);translate:none}
+#panel.choice #bodyPanel button:nth-child(n+3) svg{color:var(--accent);flex:none}
+#panel.choice small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media(max-width:380px){#panel.choice #bodyPanel button:nth-child(-n+2){padding:12px}#panel.choice #bodyPanel button:nth-child(n+3){gap:5px;font-size:12px}}
+
+#panel .spaceSettings button:has(+.buildStatus){border-radius:0 0 14px 14px}
+@media(max-width:600px){
+  dialog#panel.choice{width:100%;max-width:100%;border-radius:24px 24px 0 0}
+  dialog#panel.settings{border-radius:22px}
+}
+
+#board #boardProfile{position:fixed;top:21px;right:72px;width:42px;height:42px;display:grid;place-items:center;z-index:5;border:1px solid var(--hair);border-radius:50%;background:var(--panel);padding:0;box-shadow:var(--lift)}
+#board .right{right:124px}
+#panel .userIdentity{display:flex;gap:14px;align-items:center;margin:6px 0 18px}
+#panel .userIdentity .personAvatar{width:48px;height:48px;flex:none}
+.userIdentity strong,.userIdentity small{display:block;overflow-wrap:anywhere}
+.userIdentity small{color:var(--muted);margin-top:3px}
+#panel .userIdentity+button{border-radius:14px 14px 0 0}
+#panel .modeOptions{display:grid;grid-template-columns:repeat(3,1fr);width:100%;background:var(--soft);border-radius:15px;padding:4px}
+#panel .modeOptions button{margin:0;border:0;justify-content:center;padding:10px 4px;background:transparent;color:var(--ink)}
+#panel .modeOptions button[aria-pressed=true]{background:var(--panel);box-shadow:var(--lift);color:var(--accent)}
+@media(max-width:760px){
+ #board #boardProfile{top:13px;right:54px;width:39px;height:39px}
+ #board .right{right:100px}
+ #board .left{max-width:calc(100vw - 275px)}
+}
+@media(max-width:385px){
+ #board .right #gear{display:none}
+ #board .left{max-width:calc(100vw - 245px)}
+}
+@media(max-width:365px){
+ #board #boardProfile{right:46px;width:35px;height:36px}
+ #board .right{right:86px}
+ #board .left{max-width:calc(100vw - 206px)}
+}
+
+#panel.canvasPicker .swatches{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:3px}
+#panel.canvasPicker .swatches button{min-width:0;margin:0;display:flex;flex-direction:column-reverse;gap:6px;align-items:center;justify-content:center;border-radius:14px;border:1px solid var(--line);color:var(--ink);font-size:13px;line-height:1.2;padding:6px 6px 8px}
+#panel.canvasPicker .swatches button[aria-pressed=true]{background:var(--soft);border-color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#panel.canvasPicker .swatches .dots{width:100%;height:clamp(26px,4dvh,40px);border:1px solid var(--hair);border-radius:9px;margin:0}
+#panel.canvasPicker .swatches .dots[data-paper=Crosses]{background-size:16px 16px}
+#board .bottom #pattern[data-paper=Crosses]:before{background-size:10px 10px}
+
+#panel .profilePanel:has(.modeOptions) h3{font-size:13px;letter-spacing:.01em;color:var(--muted);margin:16px 0 8px}
+#panel .profilePanel:has(.modeOptions) .primary{width:100%;justify-content:center;margin:16px 0 0}
+#panel.canvasPicker .swatches .dots[data-paper=Crosses]{--dot:color-mix(in srgb,var(--accent) 55%,var(--panel))}

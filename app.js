@@ -164,6 +164,12 @@ const chosen = () => items.filter((i) => sel.has(i.id)),
   center = () => [innerWidth / 2, innerHeight / 2];
 const point = ([x, y]) => [(x - ox) / z, (y - oy) / z];
 const crop = (n, min, max) => Math.min(max, Math.max(min, n));
+function updateTabTitle(){
+  const next=board.hidden ? "Portal" : "Portal · "+(boardTitle.value.trim() || "My Space");
+  if(document.title!==next) document.title=next;
+}
+boardTitle.addEventListener("input",updateTabTitle);
+boardTitle.addEventListener("blur",updateTabTitle);
 function route() {
   notice.hidden = true;
   board.hidden = location.pathname != "/board";
@@ -457,6 +463,7 @@ function refreshCaption(i) {
 }
 const tileNodes = new WeakMap();
 function paint(preserveEditor = false) {
+  updateTabTitle();
   if (media.size) {
     const keep=new Set(items.map(i=>i.file));
     for (const [file,url] of media) if (!keep.has(file)) {
@@ -1118,37 +1125,22 @@ function popup(anchor) {
 function startChoice() {
   sheet("Open Portal");
   panel.classList.add("choice");
-  btn(items.length || state ? "Return to board" : "Create", enter, true);
-  btn("Join", () => joinRoom());
-  if (items.length || state)
-    btn("New Space", () => departure("Start a new Space?", "New Space", () => changeWorkspace()));
-  btn("Dashboard",dashboard);
-  btn("Install app", installApp);
-  const buttons = bodyPanel.querySelectorAll("button");
-  buttons.forEach((b, j) => {
-    b.insertAdjacentHTML(
-      "afterbegin",
-      j === 0
-        ? glyph("Create")
-        : glyph(
-            j === 1
-              ? "Join"
-              : b.textContent === "Dashboard" ? "Dashboard" : b.textContent === "Install app"
-                ? "Install"
-                : "Arrow",
-          ),
-    );
-    if (j < 2)
-      el(
-        b,
-        "small",
-        j ? "Use an invitation" : "Your private board",
-      ).setAttribute("aria-hidden", "true");
-  });
-  void window.portalWorkspaces?.list().then(boards => {
-    if (boards.length && panel.open && heading.textContent === "Open Portal")
-      btn("Recent boards", recentBoards);
-  });
+  const returning=!!(items.length || state || boardTitle.value.trim().toLowerCase()!=="my space");
+  function entry(title,icon,fn,hint,primary=false){
+    const button=btn(title,fn,primary);
+    button.insertAdjacentHTML("afterbegin",glyph(icon));
+    if(hint) el(button,"small",hint).setAttribute("aria-hidden","true");
+    return button;
+  }
+  entry(returning?"Resume":"Create",returning?"Dashboard":"Create",enter,
+    returning?boardTitle.value:"Start a Space",true);
+  entry("Join","Join",()=>joinRoom(),"Use an invitation");
+  if(returning)
+    entry("New Space","Create",()=>departure("Start a new Space?","New Space",()=>changeWorkspace())).className="wideEntry";
+  const installed=matchMedia("(display-mode:standalone)").matches || navigator.standalone;
+  const dash=entry("Dashboard","Dashboard",dashboard);
+  if(installed) dash.className="wideEntry";
+  else entry("Install app","Install",installApp);
 }
 function keyGuide() {
   const out = sheet("Shortcuts");

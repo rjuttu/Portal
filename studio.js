@@ -78,7 +78,12 @@ const paths = {
   Appearance: "M12 3a9 9 0 1 0 0 18 9 9 0 1 0 0-18v18",
   Tidy: "M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z",
   Reset: "M4 10A8 8 0 1 1 5 17M4 4v6h6",
-  Install: "M4 3h16v18H4zM12 7v9m-4-4 4 4 4-4",
+  People:"M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 7 0 0 1 14 0M16 5a4 4 0 0 1 0 7m2 3q4 1 4 6",
+  Profile:"M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0",
+  Settings:"M3 7h4m4 0h10M3 17h10m4 0h4M11 7a2 2 0 1 1-4 0 2 2 0 1 1 4 0M17 17a2 2 0 1 1-4 0 2 2 0 1 1 4 0",
+  Display:"M3 4h18v13H3zM12 17v4m-5 0h10",
+  Check: "M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 3l3-3m0 6v-6h-6",
+  Install: "M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4",
   Shortcuts: "M2 5h20v14H2zM6 9h1m4 0h1m4 0h1M7 15h10",
   Pencil: "M4 20l1-5L17 3l4 4L9 19zM14 6l4 4",
   Brush: "M9 13Q14 4 21 3Q20 10 12 15M12 15Q14 22 3 20C8 18 3 12 9 13Z",
@@ -460,6 +465,7 @@ const backgrounds = {
   Vertical: "linear-gradient(90deg,var(--dot) 1px,transparent 1px)",
   Triangles:
     "linear-gradient(60deg,transparent 49%,var(--dot) 49% 51%,transparent 51%),linear-gradient(-60deg,transparent 49%,var(--dot) 49% 51%,transparent 51%),linear-gradient(var(--dot) 1px,transparent 1px)",
+  Crosses: "radial-gradient(ellipse 3.6px 0.9px at center,var(--dot) 80%,transparent 100%),radial-gradient(ellipse 0.9px 3.6px at center,var(--dot) 80%,transparent 100%)",
   Diagonal:
     "linear-gradient(45deg,transparent 48%,var(--dot) 49% 51%,transparent 52%)",
   Diamond:
@@ -482,6 +488,7 @@ function setPaper(name) {
 }
 function patterns() {
   sheet("Canvas");
+  panel.classList.add("canvasPicker");
   const grid = el(bodyPanel, "div");
   grid.className = "swatches";
   for (const name of [
@@ -489,10 +496,12 @@ function patterns() {
     "Dark",
     "Checks",
     "Radial",
-    "Grid",
     "Dots",
+    "Grid",
     "Horizontal",
     "Vertical",
+    "Diagonal",
+    "Crosses",
     "Diamond",
     "Triangles",
   ]) {
@@ -548,7 +557,7 @@ const defaults = {
   weight: "normal",
 };
 const pens = {
-  Pencil: { ...defaults },
+  Pencil: { ...defaults, pressure:"Automatic" },
   Marker: { ...defaults, width: 24, opacity: 42, color: "#fb902a" },
   Line: { ...defaults },
   Shapes: { ...defaults },
@@ -785,6 +794,7 @@ function styles(name) {
     name === "Text" ? 160 : 90,
   );
   if (name !== "Eraser") option("opacity", "Opacity %", 100);
+  if (name === "Pencil") option("pressure","Pen pressure",["Automatic","Fixed"]);
   if (name === "Marker") option("flow", "Ink flow %", 100);
   if (name === "Text") {
     option("font", "Font", [
@@ -858,6 +868,29 @@ function drawPoint(e) {
   }
   return [x, y];
 }
+// A single filled path avoids dark seams where translucent segments overlap.
+function pressurePath(ctx,s){
+  ctx.beginPath();
+  let last;
+  for(const [x,y,force] of s.points){
+    const radius=s.width*(0.15+0.7*force);
+    ctx.moveTo(x+radius,y);
+    ctx.arc(x,y,radius,0,2*Math.PI);
+    if(last){
+      const [a,b,r]=last, dx=x-a, dy=y-b, length=Math.hypot(dx,dy);
+      if(length){
+        const nx=-dy/length,ny=dx/length;
+        ctx.moveTo(a+nx*r,b+ny*r);
+        ctx.lineTo(a-nx*r,b-ny*r);
+        ctx.lineTo(x-nx*radius,y-ny*radius);
+        ctx.lineTo(x+nx*radius,y+ny*radius);
+        ctx.closePath();
+      }
+    }
+    last=[x,y,radius];
+  }
+  ctx.fill();
+}
 function trace(ctx, s) {
   const [x, y] = s.points[0],
     [u, v] = s.points.at(-1);
@@ -930,7 +963,8 @@ function trace(ctx, s) {
       ctx.lineWidth = 0.8;
       ctx.globalAlpha *= 0.55;
       for (let j = -s.width * 0.45; j < s.width * 0.5; j += 3) line(j);
-    } else line();
+    } else if(s.variablePressure) pressurePath(ctx,s);
+    else line();
     ctx.setLineDash([]);
     function end([a, b], [c, d], kind) {
       if (kind === "None") return;
@@ -1090,6 +1124,10 @@ pad.onpointerdown = (e) => {
     a.focus();
     return;
   }
+  if(active==="Pencil" && e.pointerType==="pen" && s.pressure==="Automatic" && s.line==="Solid"){
+    s.variablePressure=true;
+    p[2]=e.pressure || 0.5;
+  }
   drawing = s;
   s.strokeId = crypto.randomUUID();
   pad.setPointerCapture(e.pointerId);
@@ -1110,6 +1148,15 @@ pad.onpointermove = (e) => {
         12;
     p[0] = x + Math.cos(a) * r;
     p[1] = y + Math.sin(a) * r;
+  }
+  if(drawing.variablePressure){
+    const samples=e.getCoalescedEvents?.() || [];
+    for(const sample of samples.slice(0,-1)){
+      const xy=drawPoint(sample);
+      xy[2]=sample.pressure || drawing.points.at(-1)[2];
+      drawing.points.push(xy);
+    }
+    p[2]=e.pressure || drawing.points.at(-1)[2];
   }
   drawing.points.push(p);
   if (!inkFrame)
@@ -1608,7 +1655,7 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
 let headlineIndex=0, headlineTimer;
 function scheduleHeadline(){
   clearTimeout(headlineTimer);
-  if(quietMotion.matches || document.documentElement.classList.contains("stillHome")){
+  if(quietMotion.matches){
     headlineIndex=0;
     headline.textContent=headlineWords[0];
     return;
@@ -1622,7 +1669,6 @@ function scheduleHeadline(){
     scheduleHeadline();
   },3400);
 }
-try{document.documentElement.classList.toggle("stillHome",localStorage.getItem("portal-still")==="1")}catch{}
 quietMotion.addEventListener("change",scheduleHeadline);
 document.addEventListener("visibilitychange",scheduleHeadline);
 const headlineObserver=new MutationObserver(scheduleHeadline);
