@@ -797,7 +797,7 @@ test("Quick Send drops stay private and can be removed individually",async t=>{
 test("Local profile is available before Invite and tints hero and Canvas",async t=>{
   const q=await (await setup(t))({viewport:{width:390,height:844}});
   await q.locator("#boardProfile").click({timeout:4000});
-  await q.getByRole("button",{name:"Profile",exact:true}).click();
+  await q.getByRole("button",{name:"Edit profile",exact:true}).click();
   await q.getByRole("button",{name:"Blue",exact:true}).click();
   await q.getByText("Save profile",{exact:true}).click();
   await q.reload();
@@ -818,7 +818,7 @@ test("Local profile is available before Invite and tints hero and Canvas",async 
   }
   await q.goto(new URL("/",q.url()).href);
   await q.locator("#homeProfile").click();
-  await q.getByRole("button",{name:"Profile",exact:true}).click();
+  await q.getByRole("button",{name:"Edit profile",exact:true}).click();
   assert.equal(await q.getByRole("button",{name:"Blue",exact:true}).getAttribute("aria-pressed"),"true");
   assert.equal(await q.evaluate(()=>getComputedStyle(document.querySelector(".scene .token span")).getPropertyValue("--deep").trim()),"#2765c4");
 });
@@ -899,11 +899,16 @@ test("Dashboard saves a private copy and opens it in a second browser", {timeout
   await a.getByText("Saved Boards",{exact:true}).waitFor({timeout:5000});
   assert.doesNotMatch(await a.locator("#bodyPanel").innerText(),/Create profile|Sign out|Account & privacy/);
   await a.evaluate(()=>settingsPanel());
-  await click(a,"Account & privacy");
+  await click(a,"Account");
   await click(a,"Create profile");await click(a,"Save account profile");
   await a.getByText("Sign out",{exact:true}).waitFor({timeout:5000});
   await click(a,"Back to Settings");
-  await click(a,"Dashboard");
+  await click(a,"Privacy");
+  await click(a,"Back to Settings");
+  await a.evaluate(()=>dashboard());
+  await click(a,"Friends");
+  await a.getByLabel("Friend code",{exact:true}).waitFor({timeout:4000});
+  await click(a,"Back to Dashboard");
   await click(a,"Save current Board");
   assert.doesNotMatch(await a.locator("#bodyPanel").innerText(),/Sign out|Delete Portal account/);
   await a.getByLabel("Snapshot title").fill("Sample");

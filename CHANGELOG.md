@@ -2,6 +2,8 @@
 
 ## Branch preview · awaiting review
 
+- Open Friends from Dashboard, edit the local profile from the avatar pencil and separate Account and Privacy in Settings.
+
 - Put the local profile beside Appearance on the Board. Group display mode and accent choices together, add installation access in Settings and pair twelve Canvas designs.
 
 - Use the Space name in Board tabs, simplify Open Portal, and follow system motion preferences automatically.

@@ -224,15 +224,21 @@ function userMenu(){
   out.className="spaceSettings";
   const row=el(out,"div");
   row.className="userIdentity";
-  row.append(personAvatar("you",chosenPresenceColor||personPalette[6],"Active"));
+  const avatar=el(row,"div");
+  avatar.className="editableAvatar";
+  avatar.append(personAvatar("you",chosenPresenceColor||personPalette[6],"Active"));
   const label=el(row,"div");
   el(label,"strong",alias);
   el(label,"small",state?.users ? (state.id===state.users[0]?"Host":accessLabel(state.roles?.[state.id]))+" · "+boardTitle.value : "Local profile");
-  btn("Profile",()=>profilePanel(userMenu));
+
   btn("Settings",settingsPanel);
   btn("Dashboard",dashboard);
   if(state?.users)btn("People",presencePanel);
   icons(out);
+  const pencil=btn("",()=>profilePanel(userMenu),false,avatar);
+  pencil.title="Edit profile";
+  pencil.setAttribute("aria-label",pencil.title);
+  pencil.innerHTML=glyph("Pencil");
 }
 function displaySettings(){
   const out=sheet("Display");
@@ -304,10 +310,6 @@ function profilePanel(returnTo = presencePanel) {
     say("Profile saved");
   }, true, controls);
   btn("Cancel", () => returnTo ? returnTo() : panel.close(),false,controls);
-  const links=el(out,"div");
-  links.className="profileLinks";
-  btn("Dashboard",dashboard,false,links);
-  btn("Settings",settingsPanel,false,links);
 }
 function personDetails(id) {
   if (!state?.users?.includes(id)) return presencePanel();
@@ -1119,6 +1121,20 @@ function manageUsers() {
     );
   else btn("Done", () => panel.close(), true);
 }
+function privacySettings(){
+  const out=sheet("Privacy");
+  out.className="dashboard";
+  el(out,"h3","On this device");
+  el(out,"p","Local Boards stay in this browser after sign-out. Review saved versions and empty Trash to remove copies.");
+  btn("Recent boards",recentBoards);
+  btn("Trash",showTrash);
+  if(!board.hidden){
+    el(out,"h3","This Space");
+    btn("Space access",roomInfo);
+    if(state?.users)btn("People and pointer sharing",presencePanel);
+  }
+  btn("Back to Settings",settingsPanel);
+}
 function settingsPanel() {
   const advanced = sheet("Settings");
   advanced.className = "spaceSettings";
@@ -1127,19 +1143,19 @@ function settingsPanel() {
   }
   if (!board.hidden) {
     section("Space");
-    btn("Privacy", roomInfo);
+    btn("Space access", roomInfo);
     btn("Space timer", timeOptions);
     if (state?.users) btn("Manage users", manageUsers);
     section("Board");
     btn("Canvas", patterns);
   }
   section("Preferences");
-  btn("Account & privacy",accountSettings);
-  btn("Display",displaySettings);
   btn("Profile",()=>profilePanel(settingsPanel));
+  btn("Display",displaySettings);
   btn("Shortcuts",keyGuide);
   section("Portal");
-  btn("Dashboard",dashboard);
+  btn("Account",accountSettings);
+  btn("Privacy",privacySettings);
   btn("Install app",installApp);
   const release=document.querySelector('meta[name="portal-build"]')?.content;
   if(release){

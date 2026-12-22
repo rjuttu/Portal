@@ -65,23 +65,37 @@ function dashboard(){
       el(row,"small",[item.project,item.count+" items",new Date(item.savedAt).toLocaleDateString()].filter(Boolean).join(" · "));
     }
   });
+  const friendsButton=btn("Friends",()=>friendsPanel(),false,area);
+  friendsButton.className="friendsEntry";
+  friendsButton.insertAdjacentHTML("afterbegin",glyph("People"));
   renderHosted(out,false);
 }
+function friendsPanel(){
+  const out=sheet("Friends");
+  out.className="dashboard";
+  renderHosted(out,false,true);
+  btn("Back to Dashboard",dashboard);
+}
 function accountSettings(){
-  const out=sheet("Account & privacy");
+  const out=sheet("Account");
   out.className="dashboard";
   renderHosted(out,true);
   btn("Back to Settings",settingsPanel);
 }
-function renderHosted(out,managing){
-  const refresh=managing?accountSettings:dashboard;
+function renderHosted(out,managing,peopleOnly=false){
+  const refresh=peopleOnly?friendsPanel:managing?accountSettings:dashboard;
   const cloud=el(out,"section");
   cloud.className="dashCloud";
-  const pending=el(cloud,"small",managing?"Checking account…":"Loading snapshots…");
+  const pending=el(cloud,"small",peopleOnly?"Loading friends…":managing?"Checking account…":"Loading snapshots…");
   pending.setAttribute("role","status");
   accountCall("list").then(data=>{
     if(!cloud.isConnected || !panel.open)return;
     cloud.replaceChildren();
+    if(peopleOnly && !data.profile){
+      el(cloud,"p",data.local?"Friends are available on the hosted site.":"Sign in and create a Portal profile to add friends.");
+      if(!data.local)btn("Open account",accountSettings,false,cloud);
+      return;
+    }
     if(!managing && !data.profile && !data.local){
       el(cloud,"h3","Saved Boards");
       el(cloud,"p","Open Recent boards to find local versions, projects and Trash.");
@@ -123,6 +137,7 @@ function renderHosted(out,managing){
       el(box,"p","Friends see this name and your current profile color. Your local Boards stay separate.");
       action(box,"Save account profile",()=>call("profile",{name:name.value,color:chosenPresenceColor||personPalette[6]}),true);
     }
+    if(peopleOnly)return friends();
     if(!managing){
       el(cloud,"h3","Encrypted snapshots");
       btn("Save current Board",()=>snapshot(),true,cloud);
@@ -147,7 +162,6 @@ function renderHosted(out,managing){
       el(cloud,"h3","Account");
       const navRow=el(cloud,"div");navRow.className="dashTools";
       btn("Profile",profile,false,navRow);
-      btn("Friends",friends,false,navRow);
       btn("Devices",devices,false,navRow);
       const privacy=el(cloud,"details");el(privacy,"summary","Delete account");
       btn("Delete Portal account",()=>confirmChange("Delete Portal account?","Deletes all Portal snapshots, device records, connections and your hosted profile. Local Boards and your ChatGPT account remain.","Delete my Portal data",()=>call("erase")),false,privacy);
@@ -155,9 +169,9 @@ function renderHosted(out,managing){
     el(cloud,"small","Signing out leaves local Boards in this browser.");
     nav("Sign out","/signout-with-chatgpt?return_to=%2F");
     function friends(){
-      const box=sheet("Friends");box.className="dashboard";
+      const box=cloud;
       btn("Copy my friend code",()=>copy(handle));
-      const code=field("Friend code");code.autocomplete="off";
+      const code=field("Friend code");code.autocomplete="off";box.append(code);
       action(box,"Send request",()=>call("request",{id:code.value.trim()}),true);
       for(const p of data.people){
         const row=el(box,"div");row.className="dashRow";
@@ -166,7 +180,6 @@ function renderHosted(out,managing){
         btn("Remove",()=>confirmChange("Remove connection?",p.name,"Remove",()=>call("remove",{id:p.handle})),false,row);
       }
       el(box,"p","Friends still need an invitation and approval to enter a Space.");
-      btn("Back to account",accountSettings);
     }
     function devices(){
       const box=sheet("Devices");box.className="dashboard";
@@ -215,7 +228,7 @@ function renderHosted(out,managing){
       },true);
       btn("Cancel",dashboard);
     }
-  }).catch(()=>{if(cloud.isConnected){cloud.replaceChildren();el(cloud,"p",managing?"Account unavailable.":"Snapshots unavailable. Local Boards are still here.");btn("Try again",refresh,false,cloud)}});
+  }).catch(()=>{if(cloud.isConnected){cloud.replaceChildren();el(cloud,"p",peopleOnly?"Friends unavailable.":managing?"Account unavailable.":"Snapshots unavailable. Local Boards are still here.");btn("Try again",refresh,false,cloud)}});
 }
 if(new URLSearchParams(location.search).get("account")==="1"){
   history.replaceState({},"","/board");

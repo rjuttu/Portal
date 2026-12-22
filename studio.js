@@ -80,7 +80,7 @@ const paths = {
   Reset: "M4 10A8 8 0 1 1 5 17M4 4v6h6",
   People:"M13 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M2 21a7 7 0 0 1 14 0M16 5a4 4 0 0 1 0 7m2 3q4 1 4 6",
   Profile:"M16 8a4 4 0 1 1-8 0 4 4 0 1 1 8 0M4 21a8 7 0 0 1 16 0",
-  Account:"M12 2 3 6v6q0 6 9 10 9-4 9-10V6zM8 12l3 3 5-6",
+  Account:"M2 5h20v14H2zM12 11a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M5 17a5 4 0 0 1 9 0M16 10h3m-3 4h3",
   Settings:"M10.3 2h3.4l.5 2.3 1.7.7 2-1.2 2.3 2.3-1.2 2 .7 1.7 2.3.5v3.4l-2.3.5-.7 1.7 1.2 2-2.3 2.3-2-1.2-1.7.7-.5 2.3h-3.4l-.5-2.3-1.7-.7-2 1.2-2.3-2.3 1.2-2-.7-1.7-2.3-.5v-3.4l2.3-.5.7-1.7-1.2-2 2.3-2.3 2 1.2 1.7-.7Z M15.4 12a3.4 3.4 0 1 1-6.8 0 3.4 3.4 0 1 1 6.8 0Z",
   Display:"M3 4h18v13H3zM12 17v4m-5 0h10",
   Check: "M20 10a8 8 0 0 0-14-3L3 10m0-6v6h6m-5 4a8 8 0 0 0 14 3l3-3m0 6v-6h-6",
@@ -116,7 +116,7 @@ function icons(n, iconOnly = false) {
   n.classList.add("iconMenu");
   for (const b of n.querySelectorAll("button")) {
     b.title = b.textContent;
-    const action = b.textContent.trim().split(" ")[0];
+    const action = b.textContent.trim()==="Space access" ? "Lock" : b.textContent.trim().split(" ")[0];
     if (iconOnly && Object.hasOwn(paths, action)) {
       b.setAttribute("aria-label", b.textContent);
       b.textContent = "";

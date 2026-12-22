@@ -146,15 +146,10 @@ button,input,select,textarea{font-family:inherit}
 #panel .alignmentRow button{min-width:0;justify-content:center;padding:8px 4px;min-height:44px}
 
 #heroWord{display:inline-block}
-#panel .profileLinks{display:flex;width:100%;gap:8px;margin-top:6px}
-#panel .profileLinks button{flex:1;min-width:0;padding:9px 4px;justify-content:center;gap:7px}
-#panel .profileLinks svg{height:17px;width:17px}
 
 #panel .profileControls{display:flex;width:100%;gap:8px;margin-top:12px}
 #panel .profileControls button{margin:0;min-height:44px;justify-content:center}
 #panel .profileControls .primary{flex:1}
-#panel .profileLinks{border-top:1px solid var(--line);padding-top:14px}
-#panel .profileLinks button{margin:0}
 
 .trashRow{display:grid;grid-template-columns:1fr 1fr;gap:6px;border-top:1px solid var(--line);padding:14px 0}
 .trashRow strong,.trashRow small{grid-column:1/-1;overflow-wrap:anywhere}
@@ -217,3 +212,11 @@ button,input,select,textarea{font-family:inherit}
 #panel .profilePanel:has(.modeOptions) h3{font-size:13px;letter-spacing:.01em;color:var(--muted);margin:16px 0 8px}
 #panel .profilePanel:has(.modeOptions) .primary{width:100%;justify-content:center;margin:16px 0 0}
 #panel.canvasPicker .swatches .dots[data-paper=Crosses]{--dot:color-mix(in srgb,var(--accent) 55%,var(--panel))}
+
+.editableAvatar{position:relative;flex:none}
+#panel .userIdentity .editableAvatar button{position:absolute;bottom:-5px;right:-6px;width:26px;height:26px;min-height:26px;min-width:26px;padding:4px;display:grid;place-items:center;border:2px solid var(--panel);background:var(--deep);color:white;border-radius:50%}
+#panel .editableAvatar button svg{width:14px;height:14px;color:white}
+#panel .editableAvatar button:after{display:none}
+#panel .dashboard .friendsEntry{display:flex;gap:10px;align-items:center;width:100%;margin:10px 0 0;min-height:46px;justify-content:flex-start}
+#panel .friendsEntry svg{width:20px;height:20px;color:var(--accent)}
+#panel .dashboard:not(.dashboardShell) .dashCloud .dashTools:has(button:nth-child(2):last-child){grid-template-columns:1fr 1fr}
