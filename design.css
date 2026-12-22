@@ -193,13 +193,15 @@ button,input,select,textarea{font-family:inherit}
  #board .left{max-width:calc(100vw - 275px)}
 }
 @media(max-width:385px){
- #board .right #gear{display:none}
- #board .left{max-width:calc(100vw - 245px)}
+ #board .right #gear{display:grid;place-items:center}
+ #board .right{gap:0;padding:3px}
+ #board .right button{min-width:25px;padding:4px}
+ #board .left{max-width:calc(100vw - 260px)}
 }
 @media(max-width:365px){
  #board #boardProfile{right:46px;width:35px;height:36px}
  #board .right{right:86px}
- #board .left{max-width:calc(100vw - 206px)}
+ #board .left{max-width:calc(100vw - 240px)}
 }
 
 #panel.canvasPicker .swatches{display:grid;width:100%;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;padding:3px}

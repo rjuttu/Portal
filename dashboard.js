@@ -80,7 +80,7 @@ function accountSettings(){
   const out=sheet("Account");
   out.className="dashboard";
   renderHosted(out,true);
-  btn("Back to Settings",settingsPanel);
+  btn("Back to Settings",portalSettings);
 }
 function renderHosted(out,managing,peopleOnly=false){
   const refresh=peopleOnly?friendsPanel:managing?accountSettings:dashboard;

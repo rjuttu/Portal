@@ -898,7 +898,7 @@ test("Dashboard saves a private copy and opens it in a second browser", {timeout
   await a.evaluate(()=>{add(["Team brief",new File(["original"],"clip.txt")]);dashboard()});
   await a.getByText("Saved Boards",{exact:true}).waitFor({timeout:5000});
   assert.doesNotMatch(await a.locator("#bodyPanel").innerText(),/Create profile|Sign out|Account & privacy/);
-  await a.evaluate(()=>settingsPanel());
+  await a.evaluate(()=>portalSettings());
   await click(a,"Account");
   await click(a,"Create profile");await click(a,"Save account profile");
   await a.getByText("Sign out",{exact:true}).waitFor({timeout:5000});
@@ -1099,7 +1099,7 @@ test("Concurrent changes keep the shared edit and recover the unfinished draft p
 test("Settings detects new builds without reloading a Board",async t=>{
   const q=await (await setup(t))({viewport:{width:390,height:844}});
   q.setDefaultTimeout(4000);
-  await q.evaluate(()=>{add(["unsaved"]);settingsPanel()});
+  await q.evaluate(()=>{add(["unsaved"]);portalSettings()});
   const check=q.getByText("Check for updates",{exact:true});
   await check.click();
   await q.getByText(/Up to date ·/).waitFor();
@@ -1172,4 +1172,18 @@ test("Canvas pairs all twelve designs and restores the selected pattern",async t
   await q.waitForTimeout(500);
   await q.reload();
   await q.waitForFunction(()=>surface.dataset.paper==="Triangles",null,{timeout:4000});
+});
+
+test("Board sliders stay separate from Portal settings after navigation",async t=>{
+  const q=await (await setup(t))({viewport:{width:390,height:844}});
+  q.setDefaultTimeout(4000);
+  const click=name=>q.locator("dialog").getByRole("button",{name,exact:true}).click();
+  await q.locator("#gear").click();
+  await click("Display");await click("Done");
+  assert.match(await q.locator("#bodyPanel").innerText(),/Canvas/);
+  assert.doesNotMatch(await q.locator("#bodyPanel").innerText(),/Account|Install app|Check for updates/);
+  await q.keyboard.press("Escape");
+  await q.locator("#boardProfile").click();await click("Settings");
+  await click("Privacy");await click("Back to Settings");
+  assert.match(await q.locator("#bodyPanel").innerText(),/Install app/);
 });

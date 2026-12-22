@@ -231,7 +231,7 @@ function userMenu(){
   el(label,"strong",alias);
   el(label,"small",state?.users ? (state.id===state.users[0]?"Host":accessLabel(state.roles?.[state.id]))+" · "+boardTitle.value : "Local profile");
 
-  btn("Settings",settingsPanel);
+  btn("Settings",portalSettings);
   btn("Dashboard",dashboard);
   if(state?.users)btn("People",presencePanel);
   icons(out);
@@ -240,7 +240,7 @@ function userMenu(){
   pencil.setAttribute("aria-label",pencil.title);
   pencil.innerHTML=glyph("Pencil");
 }
-function displaySettings(){
+function displaySettings(back=settingsPanel){
   const out=sheet("Display");
   out.className="profilePanel";
   el(out,"h3","Appearance");
@@ -269,7 +269,7 @@ function displaySettings(){
     b.style.setProperty("--swatch",color);
     b.setAttribute("aria-pressed",color===(chosenPresenceColor||personPalette[6]));
   });
-  btn("Done",settingsPanel,true);
+  btn("Done",back,true);
 }
 function profilePanel(returnTo = presencePanel) {
   const out = sheet("Your profile");
@@ -1133,15 +1133,18 @@ function privacySettings(){
     btn("Space access",roomInfo);
     if(state?.users)btn("People and pointer sharing",presencePanel);
   }
-  btn("Back to Settings",settingsPanel);
+  btn("Back to Settings",portalSettings);
 }
-function settingsPanel() {
+function portalSettings(){ settingsPanel("portal"); }
+function settingsPanel(scope) {
+  const local=scope!=="portal" && !board.hidden;
+  const back=local?settingsPanel:portalSettings;
   const advanced = sheet("Settings");
   advanced.className = "spaceSettings";
   function section(title) {
     el(advanced, "h3", title);
   }
-  if (!board.hidden) {
+  if (local) {
     section("Space");
     btn("Space access", roomInfo);
     btn("Space timer", timeOptions);
@@ -1150,9 +1153,10 @@ function settingsPanel() {
     btn("Canvas", patterns);
   }
   section("Preferences");
-  btn("Profile",()=>profilePanel(settingsPanel));
-  btn("Display",displaySettings);
+  btn("Profile",()=>profilePanel(back));
+  btn("Display",()=>displaySettings(back));
   btn("Shortcuts",keyGuide);
+  if(local){icons(advanced);return}
   section("Portal");
   btn("Account",accountSettings);
   btn("Privacy",privacySettings);
