@@ -189,3 +189,35 @@ test("Invalid signal envelopes return a controlled response",async t=>{
     assert.equal((await r.json()).error,"Invalid request.");
   }
 });
+
+import {previewDatabase} from "../preview.mjs";
+import {account} from "../account.mjs";
+test("Hosted profiles isolate snapshots, require mutual friendship and support deletion",async t=>{
+  const {DB,db}=previewDatabase();t.after(()=>db.close());
+  const call=async(identity,op,params={})=>(await account(new Request("https://test.invalid/account",{
+    method:"POST",headers:{origin:"https://test.invalid","content-type":"application/json"},
+    body:JSON.stringify({op,...params})
+  }),DB,identity)).json();
+  assert.ok((await call(null,"list")).error);
+  for(const user of ["one","two"])assert.ok((await call(user,"profile",{name:user,color:"#08775e"})).ok);
+  const a=(await call("one","list")).profile.handle,b=(await call("two","list")).profile.handle;
+  const {id}=await call("one","save",{handle:a,name:"Draft",body:"A".repeat(100)});
+  assert.equal((await call("two","list")).boards.length,0);
+  assert.ok((await call("two","read",{handle:b,id})).error);
+  await call("two","delete",{handle:b,id});
+  assert.equal((await call("one","read",{handle:a,id})).body.length,100);
+  await call("one","request",{handle:a,id:b});
+  await call("one","accept",{handle:a,id:b});
+  assert.equal((await call("two","list")).people[0].accepted,0);
+  await call("two","accept",{handle:b,id:a});
+  assert.equal((await call("one","list")).people[0].accepted,1);
+  const device=crypto.randomUUID();
+  await call("one","remember",{handle:a,id:device,name:"Tablet"});
+  assert.equal((await call("one","list")).devices.length,1);
+  await call("one","forget",{handle:a,id:device});
+  assert.equal((await call("one","list")).devices.length,0);
+  await call("one","erase",{handle:a});
+  assert.equal((await call("two","list")).people.length,0);
+  assert.equal((await call("one","list")).profile,null);
+  assert.equal(db.prepare("SELECT count(*) AS n FROM vault").get().n,0);
+});

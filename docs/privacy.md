@@ -38,3 +38,13 @@ Camera frames are decoded locally. The coordinator exchanges public keys. It see
 ## Invitation request limits
 
 The preview counts failed six-digit entry requests in fixed 15-minute windows. After five failures, further attempts in that window are blocked. Requests that reach the host for approval release their slot. The existing 30-per-minute limit covers creation and entry together. These limits use a digest of the connecting address and window. Local previews without a forwarded client address share a single counter. A shared network can therefore affect several people. Only rely on a client address supplied by a trusted hosting layer.
+
+## Hosted accounts and snapshots
+
+The optional hosted dashboard uses ChatGPT Sites identity. The local preview has no provider sign-in. Requests to the account API use a server-derived account identifier and an account-specific request budget. Only deploy this build with PORTAL_SITE_ID set behind the Sites identity gateway. Do not forward identity headers from untrusted clients.
+
+Creating a profile stores the display name, selected color and a random friend code. A friend request shows the sender's profile to the recipient. Either side can remove a connection. Browser labels can be forgotten but have no authority to sign in, grant access or revoke provider sessions.
+
+Snapshot contents use Web Crypto AES-GCM in the browser with a fresh salt and IV and a passphrase-derived key. The service receives encrypted bytes, the title, timestamp and owner reference. Titles are visible to the service. Choose a unique passphrase. There is no recovery service. The preview allows 24 snapshots per account, each up to 1,000,000 bytes before encryption. Deleting a snapshot removes its hosted record. Deleting your Portal profile also removes connections, browser labels and snapshots. It leaves your ChatGPT account intact.
+
+Opening a snapshot creates a local copy. Local Boards and original files remain in this browser after sign-out or profile deletion. Avoid shared browser profiles for private work. Offline browser storage and downloaded exports have their own retention.

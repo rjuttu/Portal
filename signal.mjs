@@ -478,3 +478,12 @@ export async function signal(request, DB, binaryFrames = null) {
   }
   return fail("Space busy. Retry shortly.");
 }
+
+export {digest,validColor,newId};
+
+export function relayBase64(bytes) {
+  let text = "";
+  for (let i = 0; i < bytes.length; i += 8192)
+    text += String.fromCharCode(...bytes.subarray(i, i + 8192));
+  return btoa(text);
+}

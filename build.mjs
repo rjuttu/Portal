@@ -7,6 +7,7 @@ for (const name of [
   "rooms.js",
   "studio.js",
   "persist.js",
+  "dashboard.js",
   "wire.js",
   "style.css",
   "studio.css",
@@ -51,7 +52,8 @@ assets["/channel.js"] = [
   "text/javascript",
 ];
 const src =
-  fs.readFileSync("signal.mjs", "utf8").replace("export async", "async") +
+  'import {signal,relayBase64} from "./signal.mjs";import {account} from "./account.mjs";\n' +
+  "const hostedIdentity="+Boolean(process.env.PORTAL_SITE_ID)+";\n" +
   "\nconst assets=" +
   JSON.stringify(assets) +
   ";\n" +
@@ -70,4 +72,7 @@ if (process.env.PORTAL_SITE_ID)
   );
 else if (fs.existsSync(config)) fs.unlinkSync(config);
 fs.cpSync("drizzle", "dist/.openai/drizzle", { recursive: true });
-fs.writeFileSync("dist/server/index.js", src);
+await build({
+  stdin:{contents:src,resolveDir:process.cwd()},bundle:true,format:"esm",
+  platform:"browser",outfile:"dist/server/index.js"
+});

@@ -42,3 +42,7 @@ flowchart LR
 `npm run build` writes `dist/server/index.js` and copies migration metadata into the build directory. The local adapter uses Node’s built-in SQLite support. Run `npm run db:generate` after editing the schema and review the resulting SQL.
 
 A hosted runtime needs HTTPS, same-origin routing for the application and its signaling endpoint, and a D1-compatible binding named `DB`. Apply the migrations before serving traffic. For the Sites packaging format, setting `PORTAL_SITE_ID` at build time generates the deployment descriptor inside the ignored output directory. Supply your own configuration through the hosting environment. The repository contains no deployment credentials or automatic publication workflow.
+
+## Optional dashboard
+
+The hosted worker routes account operations to account.mjs and scopes records to a Sites-provided visitor identity. The build flag is off for local development. The same SQLite migrations run in preview tests with synthetic identities passed directly into the handler. No local login endpoint is provided. Dashboard snapshots contain the portable Board format inside an encrypted envelope. The ordinary Space relay never reads these records.

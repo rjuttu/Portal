@@ -855,3 +855,56 @@ test("Quick Send bounds parallel delivery, cancels lost receipts and retries wit
   await click(a,"Done");
   assert.equal(await a.locator("#queueButton").isVisible(),false);
 });
+
+test("Dashboard keeps guest work local and encrypted snapshots restore originals",async t=>{
+  const q=await (await setup(t))({viewport:{width:320,height:720}});
+  await q.evaluate(()=>{add(["guest",new File(["data"],"test.txt")]);more()});
+  await q.getByRole("button",{name:"Dashboard",exact:true}).click();
+  await q.getByText(/Local preview/).waitFor();
+  assert.equal(await q.evaluate(()=>panel.scrollWidth<=panel.clientWidth),true);
+  const result=await q.evaluate(async()=>{
+    const original=boardBlob();
+    const phrase="temporary test only";
+    const sealed=await sealSnapshot(original,phrase);
+    const decoded=new Blob([decode64(encode64(new Uint8Array(await sealed.arrayBuffer())))]);
+    let failed=false;
+    try{await sealSnapshot(decoded,"wrong",true)}catch{failed=true}
+    const opened=await sealSnapshot(decoded,phrase,true);
+    return [failed,await hash(opened)===await hash(original),items.length];
+  });
+  assert.deepEqual(result,[true,true,2]);
+});
+
+import {previewDatabase} from "../preview.mjs";
+import {account} from "../account.mjs";
+test("Dashboard saves a private copy and opens it in a second browser", {timeout:60000},async t=>{
+  const page=await setup(t),a=await page({serviceWorkers:"block"}),b=await page({serviceWorkers:"block",viewport:{width:390,height:844}});
+  const {DB,db}=previewDatabase();t.after(()=>db.close());
+  for(const q of [a,b]){
+    await q.route("**/account",async route=>{
+      const request=new Request("https://example.invalid/account",{method:"POST",
+        headers:{origin:"https://example.invalid","content-type":"application/json"},body:route.request().postData()});
+      const response=await account(request,DB,"test-profile");
+      await route.fulfill({status:response.status,contentType:"application/json",body:await response.text()});
+    });
+  }
+  const click=(q,name)=>q.getByRole("button",{name,exact:true}).click({timeout:5000});
+  const phrase="test only snapshot 123";
+  await a.evaluate(()=>{add(["Team brief",new File(["original"],"clip.txt")]);dashboard()});
+  await a.waitForFunction(()=>!bodyPanel.innerText.includes("Checking account"));
+  assert.match(await a.locator("#bodyPanel").innerText(),/Create profile/);
+  await click(a,"Create profile");await click(a,"Save account profile");
+  await click(a,"Save current Board");
+  await a.getByLabel("Snapshot title").fill("Sample");
+  await a.getByLabel("Snapshot passphrase").fill(phrase);
+  await a.getByLabel("Repeat passphrase").fill(phrase);
+  await click(a,"Encrypt and save");
+  await a.getByRole("button",{name:/^Sample/}).waitFor({timeout:6000});
+  await b.evaluate(()=>{add(["Prior work"]);dashboard()});
+  await b.getByRole("button",{name:/^Sample/}).click({timeout:5000});
+  await b.getByLabel("Snapshot passphrase").fill(phrase);
+  await click(b,"Open privately");
+  await b.waitForFunction(()=>items.length===2,null,{timeout:5000});
+  assert.deepEqual(await b.evaluate(async()=>[items[0].text,await items[1].file.text(),state?.users?.length||0]),["Team brief","original",0]);
+  assert.equal(await b.evaluate(async()=> (await portalWorkspaces.list()).length),1);
+});

@@ -14,6 +14,17 @@
 
 Start with a private Board. Use **Quick Send** for a one-person delivery or invite collaborators into a Space for ongoing work. No account required.
 
+## Branch preview
+
+Open **Dashboard** from the Board menu or your profile. Recent Boards, Library and new Spaces work locally. On the hosted beta, ChatGPT sign-in adds a Portal profile, friend requests, named browsers and optional encrypted snapshots. The public demo linked above runs an earlier version.
+
+- Keep the snapshot passphrase separately. Portal cannot recover it.
+- Snapshots save explicit copies. Live collaboration uses a Space.
+- Friend links and device labels never grant automatic access.
+- On supported devices, Quick Send can open the system share sheet for a batch.
+
+[Account and storage details](docs/privacy.md) · [Preview images](docs/launch)
+
 ## Try a handoff in this checkout
 
 The public demo can lag behind local changes. Run the preview below and use two separate browser profiles for a local test.

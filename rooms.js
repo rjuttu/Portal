@@ -195,6 +195,7 @@ function profilePanel(returnTo = presencePanel) {
     returnTo?.();
     say("Profile saved");
   }, true);
+  btn("Dashboard",dashboard);
   btn("Cancel", () => returnTo ? returnTo() : panel.close());
 }
 function personDetails(id) {

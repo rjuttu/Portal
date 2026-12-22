@@ -2855,3 +2855,17 @@ body.readOnlySpace #pad {pointer-events:none}
 }
 #queueButton:before {content:"↗";color:var(--accent);font-size:18px}
 #queueButton:hover {background:var(--soft)}
+
+#panel .dashboard section+section {border-top:1px solid var(--line);margin-top:20px;padding-top:12px}
+.dashboard h3 {font-size:14px;color:var(--muted);margin:12px 0}
+.dashboard small,.dashboard a {display:block;margin:8px 0}
+.dashboard a {color:var(--accent);font-weight:600;padding:8px 0}
+.dashboard small {font-weight:400;color:var(--muted)}
+#panel .dashboard .currentBoard {width:100%;display:grid;text-align:left;grid-template-columns:44px 1fr;background:var(--soft);border:none;padding:18px;overflow-wrap:anywhere}
+.dashboard .currentBoard svg {grid-row:span 2;color:var(--accent);width:28px}
+.dashboard .currentBoard small {margin:0}
+.dashRow,.dashTools {display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+#panel .dashRow {padding:8px 0;border-bottom:1px solid var(--line)}
+#panel .dashRow>*:first-child {flex:1;min-width:100px;text-align:left;overflow-wrap:anywhere;background:none;border:0}
+#panel .dashTools button {flex:1;margin:0;padding:10px 6px;min-height:44px;font-size:13px}
+.dashError {color:var(--ink);font-weight:600}

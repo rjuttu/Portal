@@ -5,7 +5,7 @@ import { pathToFileURL } from "node:url";
 import site from "./dist/server/index.js";
 
 // Minimal D1-compatible adapter. Each preview/test starts with an empty database.
-export function createPreview() {
+export function previewDatabase() {
   const db = new DatabaseSync(":memory:");
   for (const file of fs
     .readdirSync("drizzle")
@@ -20,7 +20,7 @@ export function createPreview() {
           return {
             first: () => stmt.get(...args),
             all: () => ({ results: stmt.all(...args) }),
-            run: () => ({ meta: stmt.run(...args) }),
+            run: () => stmt.columns().length ? {results:stmt.all(...args)} : { meta: stmt.run(...args) },
           };
         },
       };
@@ -37,6 +37,10 @@ export function createPreview() {
       }
     },
   };
+  return { DB, db };
+}
+export function createPreview() {
+  const { DB, db } = previewDatabase();
   const server = http.createServer(async (req, res) => {
     try {
       const host = "127.0.0.1:" + server.address().port;

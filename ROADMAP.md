@@ -12,6 +12,8 @@ The priority is a dependable handoff between two unfamiliar devices. Each step b
 
 ## 2. Optional accounts and saved work
 
+The private beta now includes ChatGPT sign-in integration, profile deletion, friend requests, browser labels and manual encrypted snapshots. The release gates below remain open, including real-device and recovery testing.
+
 Keep the first Board available without sign-in. Add accounts only for features that need an identity.
 
 | Area | Intended experience | Release gate |

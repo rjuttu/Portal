@@ -1,6 +1,11 @@
 export default {async fetch(request,env){
  const path=new URL(request.url).pathname;
  const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer"};
+ if(path==="/account"){
+   if(!hostedIdentity || new URL(request.url).protocol!=="https:")return Response.json({local:true},{headers});
+   try{return await account(request,env.DB,request.headers.get("oai-authenticated-user-id"))}
+   catch{return Response.json({error:"Account service unavailable."},{headers,status:503})}
+ }
  if(path==="/relay"){try{return await binaryRelay(request,env.DB,headers)}catch{return Response.json({error:"Relay unavailable."},{status:503,headers})}}
  if(path==="/signal"){try{return Response.json(await signal(request,env.DB),{headers})}catch{return Response.json({error:"Connection unavailable. Retry shortly."},{headers,status:503})}}
  const entry=assets[path==="/"||path==="/board"?"/index.html":path];
@@ -9,12 +14,7 @@ export default {async fetch(request,env){
  return new Response(type==="image/png"?Uint8Array.from(atob(data),c=>c.charCodeAt(0)):data,{headers:{...headers,"Content-Type":type+(type==="image/png"?"":"; charset=utf-8")}});
 }}
 
-function relayBase64(bytes) {
-  let text = "";
-  for (let i = 0; i < bytes.length; i += 8192)
-    text += String.fromCharCode(...bytes.subarray(i, i + 8192));
-  return btoa(text);
-}
+
 function relayBytes(text) {
   return Uint8Array.from(atob(text), c => c.charCodeAt(0));
 }

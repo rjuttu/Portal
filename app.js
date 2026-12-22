@@ -799,6 +799,19 @@ async function deliverBatch(job,peer,generation) {
   for(;index<rows.length;index++) if(rows[index].status!=="Delivered")
     rows[index].status=job.cancel?"Cancelled":"Interrupted";
 }
+function offerDeviceShare(out,data) {
+  if(!navigator.share || (data.files && !navigator.canShare) || (navigator.canShare && !navigator.canShare(data)))return;
+  const button=btn("Share via device",async()=>{
+    button.disabled=true;
+    try { await navigator.share(data); }
+    catch(e) {
+      if(e.name!=="AbortError" && button.isConnected) {
+        const warning=el(out,"small","Device sharing failed. Try fewer files or use Quick Send.");
+        warning.setAttribute("role","alert");
+      }
+    }finally{button.disabled=false}
+  },false,out);
+}
 function quickSend() {
   const out = sheet("Quick Send");
   out.className = "quickPanel";
@@ -877,6 +890,7 @@ function quickSend() {
     });
     return;
   }
+  if (!job.id) offerDeviceShare(out,{files:job.rows.map(r=>r.file)});
   if (!job.id && !peers.size) {
     el(out,"p","Choose Transfer only when approving a device to keep your Board private.");
     btn("Invite a device",sharing);
@@ -946,8 +960,7 @@ function sendTile(i) {
     }, false, out);
   } else el(out, "p", "No connected people in this space.");
   const data = i.file ? {files:[i.file]} : {text:i.text};
-  if (navigator.share && (!navigator.canShare || navigator.canShare(data)))
-    btn("Share via device", () => navigator.share(data).catch(() => {}), false, out);
+  offerDeviceShare(out,data);
 }
 function openItem(i) {
   const out = sheet(i.name);
@@ -1195,6 +1208,7 @@ function more() {
   };
   btn("Quick Send", quickSend);
   btn("Library", library);
+  btn("Dashboard", dashboard);
   btn("Search", searchBoard);
   btn(
     listing ? "Back to board" : "List",
@@ -1254,6 +1268,7 @@ function searchBoard(quick = false) {
   count.setAttribute("role","status");
   let current = 0;
   const actions = [
+    ["Dashboard","Dashboard",dashboard],
     ["Person","Edit profile",()=>profilePanel(()=>panel.close())],
     ["Privacy","Space settings",settingsPanel],
     ["Search", "Open Library", library],

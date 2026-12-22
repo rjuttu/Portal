@@ -2,6 +2,10 @@
 
 ## Branch preview · awaiting review
 
+- Add Dashboard with optional hosted profiles, friend requests, named browsers and encrypted private snapshots.
+- Offer the system share sheet for compatible Quick Send batches.
+- Verify account boundaries and two-browser snapshot recovery with test identities.
+
 - Send up to four small Quick Send files together, reopen progress from the Board and cancel pending receipt waits.
 
 - Show your profile before connecting. Apply its color to the hero, Canvas and previews.
