@@ -1044,3 +1044,40 @@ test("Homepage cycles in order and profile settings can stop it", {timeout:30000
   await q.waitForTimeout(3800);
   assert.equal(await q.locator("#heroWord").textContent(),"device.");
 });
+
+test("Guest edits beyond the small message limit keep one original", {timeout:45000},async t=>{
+  const {a,p}=await pair(await setup(t,true));
+  await p.evaluate(()=>{items.find(i=>i.text==="private").text="京都".repeat(70000);paint();syncBoards()});
+  for(const q of [a,p]){
+    await q.waitForFunction(()=>items.length===1 && items[0].text==="京都".repeat(70000),null,{timeout:9000});
+  }
+  await a.evaluate(()=>{items[0].text="next";paint();syncBoards()});
+  await p.waitForFunction(()=>items.length===1 && items[0].text==="next",null,{timeout:6000});
+});
+test("Local versions survive trash, restore and confirmed removal",async t=>{
+  const q=await (await setup(t))({viewport:{width:390,height:844}});
+  q.setDefaultTimeout(4000);
+  const click=name=>q.getByRole("button",{name,exact:true}).click();
+  await q.evaluate(()=>{boardTitle.value="Draft";add(["one",new File(["original"],"sample.txt")]);dashboard()});
+  await click("Save local version");
+  await q.locator(".dashRecents button").first().waitFor();
+  await click("Recent boards");
+  await click("Organize Draft");await click("Move to Trash");
+  await click("Trash");await click("Restore");await click("Organize Draft");
+  await click("Move to Trash");await click("Trash");await click("Delete");await click("Cancel");
+  await click("Delete");await click("Delete permanently");
+  await q.getByText("Trash is empty.").waitFor();
+  assert.equal(await q.evaluate(()=>items.find(i=>i.file).file.text()),"original");
+});
+
+test("Concurrent changes keep the shared edit and recover the unfinished draft privately", {timeout:45000},async t=>{
+  const {a,p}=await pair(await setup(t,true));
+  await p.evaluate(()=>{edit(items[0]);editing.value="my draft"});
+  await a.evaluate(()=>{items[0].text="their edit";paint();syncBoards()});
+  await p.waitForFunction(()=>items[0].text==="their edit",null,{timeout:6000});
+  await p.evaluate(()=>editing.blur());
+  await p.waitForFunction(async()=> (await portalWorkspaces.list()).some(b=>b.title.startsWith("Recovered")),null,{timeout:4000});
+  await p.waitForTimeout(500);
+  for(const q of [p,a]) assert.deepEqual(await q.evaluate(()=>items.map(i=>i.text)),["their edit"]);
+  assert.equal(await a.evaluate(async()=> (await portalWorkspaces.list()).length),0);
+});

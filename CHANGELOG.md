@@ -2,6 +2,10 @@
 
 ## Branch preview · awaiting review
 
+- Add local Board versions, Trash, restore and confirmed permanent deletion.
+- Recover conflicting inline drafts locally and retain host comments across local saves.
+- Transfer large guest revisions using verified blocks between compatible clients.
+
 - Cycle the homepage headline in a fixed sequence with a still option, rework the handoff wave and add profile shortcuts.
 - Move inline handlers and startup code into local scripts and restrict script sources and device permissions.
 

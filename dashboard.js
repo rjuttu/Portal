@@ -43,6 +43,18 @@ function dashboard(){
   [...tools.children].forEach((button,i)=>{
     button.insertAdjacentHTML("afterbegin",glyph(["Space","File","Create"][i]));
   });
+  if(items.length){
+    const backup=btn("Save local version",async()=>{
+      backup.disabled=true;
+      try {
+        await portalWorkspaces.checkpoint();
+        if(backup.isConnected && panel.open) dashboard();
+        say("Version saved in Recent boards");
+      } catch {backup.disabled=false;say("Could not save · export a copy instead")}
+    },false,tools);
+    backup.insertAdjacentHTML("afterbegin",glyph("Save"));
+    tools.classList.add("withVersions");
+  }
   const recents=el(area,"div");
   recents.className="dashRecents";
   portalWorkspaces.list().then(list=>{

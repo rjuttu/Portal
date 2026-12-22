@@ -14,6 +14,14 @@
 
 Start with a private Board. Use **Quick Send** for a one-person delivery or invite collaborators into a Space for ongoing work. No account required.
 
+## Saving and recovering work
+
+Choose **Dashboard → Save local version** to preserve a copy of the current Board, including original files. Open it from **Recent boards**. Versions use browser storage on this device. Export a separate copy before clearing site data.
+
+Use **Recent boards → Organize → Move to Trash** to hide a saved Board. **Recent boards → Trash** lets you restore it or confirm permanent deletion. There is no automatic purge. Deleting one local version leaves other copies intact.
+
+When an incoming edit changes a note while you are typing, Portal keeps the incoming text and saves your divergent draft locally under **Recent boards** on blur. If storage fails the draft lasts only in that tab. This covers overlapping inline editing, not every simultaneous write or network partition.
+
 ## Working together on the revamp branch
 
 Open **People** and turn on **Show my pointer on the Board** to point things out. Only Board participants receive your pointer. The indicator disappears after 2.5 seconds without movement. Leaving the Space turns sharing off.

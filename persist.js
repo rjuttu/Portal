@@ -63,13 +63,54 @@
       if(local)memory.set(target,updated);
       else await transaction("readwrite",store=>store.put(updated));
     },
-    async list() {
+    async recoverDraft(item,text) {
+      // A competing edit must never send a second, private copy into the Space.
+      const note={id:1,text,name:item.name,x:0,y:0,w:item.w,h:item.h};
+      const record={id:crypto.randomUUID(),title:"Recovered · "+item.name,paper:paperName,
+        items:[note],serial:1,selected:[],listing:false,compactView:false,z:1,ox:0,oy:0,
+        savedAt:Date.now(),archived:true};
+      memory.set(record.id,record);
+      if(db) try {
+        await transaction("readwrite",store=>store.add(record));
+        memory.delete(record.id);
+        return true;
+      } catch {}
+      return false;
+    },
+    async checkpoint() {
+      await initialization;
+      if (!db) throw Error("Storage unavailable");
+      const record={...snapshot(),id:crypto.randomUUID(),archived:true};
+      if(binaryFallback) await pack(record);
+      await transaction("readwrite",store=>store.add(record));
+    },
+    async purge(target,stamp) {
+      await initialization;
+      if (!stamp || target===id) throw Error("Board unavailable");
+      const local=memory.get(target);
+      if(local && local.trashed!==stamp) throw Error("Board changed");
+      if(db) await new Promise((resolve,reject)=>{
+        const tx=db.transaction("workspaces","readwrite");
+        const store=tx.objectStore("workspaces"), request=store.get(target);
+        request.onsuccess=()=>{
+          const record=request.result;
+          if(!record && local)return;
+          if(!record?.archived || (!local && record.trashed!==stamp)) return tx.abort();
+          store.delete(target);
+        };
+        tx.oncomplete=resolve;
+        tx.onabort=tx.onerror=reject;
+      });
+      memory.delete(target);
+    },
+    async list(trash=false) {
       await initialization;
       // Keep only metadata while walking archived Boards, including binary fallback records.
       const summaries=new Map();
       function remember(record){
         const {id:key,title,savedAt,items,project,pinned,archived}=record;
-        if(archived && key!==id)summaries.set(key,{id:key,title,savedAt,project,pinned,count:items.length});
+        if(!!record.trashed!==trash){summaries.delete(key);return}
+        if(archived && key!==id)summaries.set(key,{id:key,trashed:record.trashed,title,savedAt,project,pinned,count:items.length});
       }
       if(db)try{
         await new Promise((resolve,reject)=>{
@@ -92,7 +133,7 @@
       if (target) {
         next = memory.get(target);
         if (!next && db) next = await transaction("readonly", store => store.get(target));
-        if (!next?.archived) throw Error("Saved board unavailable");
+        if (!next?.archived || next.trashed) throw Error("Saved board unavailable");
       }
       clearTimeout(timer);
       const old = {...snapshot(), archived: true};

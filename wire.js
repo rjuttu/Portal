@@ -120,6 +120,7 @@ function bind(p, x, d) {
         p.receipts.get(m.receipt)?.(true);
         return;
       }
+      if (m.layout?.revision && (!boardPeer(x) || !canRevise(x) || !p.revisions)) return;
       if (m.layout?.live && !canRevise(x)) return;
       if (m.compact) {
         const raw = decode64(m.compact.data);
@@ -249,7 +250,7 @@ async function transfer(p, b, v, layout, progress = null, signal) {
   const d = p.dc, stream = p.live;
   function check() {
     signal?.throwIfAborted();
-    if ((layout.live && !canModifyBoard()) || p.dc !== d || reconnecting || ws?.readyState !== 1 || !state ||
+    if (((layout.live || layout.revision) && !canModifyBoard()) || p.dc !== d || reconnecting || ws?.readyState !== 1 || !state ||
       (state.end && Date.now() >= state.end) ||
       (layout.live ? !stream || stream !== p.live || ![...peers.values()].includes(p) : v !== version) ||
       d.readyState !== "open") throw Error("Transfer closed");

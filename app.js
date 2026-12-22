@@ -655,6 +655,7 @@ function edit(i, fresh = false) {
   inside.remove();
   const a = el(n, "textarea");
   a.value = i.text;
+  const originalText=i.text;
   a.placeholder = "Write a note…";
   a.setAttribute("aria-label", "Edit note");
   editing = a;
@@ -670,7 +671,13 @@ function edit(i, fresh = false) {
   a.onblur = () => {
     editing = null;
     tileNodes.delete(i);
-    if (canModifyBoard() && i.text !== a.value) {
+    const conflicting=i.text!==originalText || !items.includes(i) || !canModifyBoard();
+    if(conflicting && a.value!==i.text && a.value!==originalText){
+      portalWorkspaces.recoverDraft(i,a.value).then(saved=>say(saved
+        ? "Note changed · your draft is in Recent boards"
+        : "Draft in Recent boards for this tab only · export before closing"));
+    }
+    if (!conflicting && i.text !== a.value) {
       if (!fresh) commit();
       i.text = a.value;
       i.sent = false;
@@ -684,6 +691,7 @@ function edit(i, fresh = false) {
     preview(div, i);
     a.replaceWith(div);
     n.querySelector("small").before(div);
+    if(conflicting) queueMicrotask(()=>paint(true));
     controls();
   };
 }

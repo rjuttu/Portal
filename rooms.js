@@ -352,7 +352,9 @@ function admit(pending, history = [], transferOnly = false) {
       : undefined;
   post({ approve: pending, offer, transferOnly });
 }
+let reconnectTimeout;
 function reset(t) {
+  clearTimeout(reconnectTimeout);
   sharePointer=false;
   if (batch?.running) batch.controller.abort();
   warmConnection(null);
@@ -386,6 +388,7 @@ function reset(t) {
   say(t + " Your board stays here.");
 }
 function pauseRoom() {
+  if (reconnecting) return;
   if (batch?.running) batch.controller.abort();
   version++;
   reconnecting = true;
@@ -399,7 +402,7 @@ function pauseRoom() {
   peers.clear();
   if (panel.open && heading.textContent === "Invite") panel.close();
   say("Space paused · reconnecting for up to 30 seconds");
-  setTimeout(() => {
+  reconnectTimeout=setTimeout(() => {
     if (reconnecting) reset("Connection timed out.");
   }, 30000);
 }
@@ -410,7 +413,7 @@ function connect(m) {
   ));
   socket.onopen = () => {
     if (ws === socket)
-      post({ ...m, alias, color: chosenPresenceColor || undefined, auto: true, compact: true, previews: true, geometry: true, pipeline: true, fastRelay: true, instant: true });
+      post({ ...m, alias, color: chosenPresenceColor || undefined, auto: true, compact: true, previews: true, revisions:true, geometry: true, pipeline: true, fastRelay: true, instant: true });
   };
   socket.onclose = () => {
     if (ws !== socket) return;
@@ -463,6 +466,7 @@ function connect(m) {
     for (const [id,p] of peers) if(!boardPeer(id)) hideCursor(p);
     if (m.paused) return pauseRoom();
     if (reconnecting) {
+      clearTimeout(reconnectTimeout);
       reconnecting = false;
       say("Space restored");
     }
@@ -507,6 +511,7 @@ function connect(m) {
             since: serial,
             previews: m.previews?.includes(x),
             compact: m.compact?.includes(x),
+            revisions: m.revisions?.includes(x),
             geometry: m.geometry?.includes(x),
             pipeline: m.pipeline?.includes(x),
             fastRelay: m.fastRelay?.includes(x),
@@ -696,6 +701,37 @@ function organizeArchive(board) {
     }
   },true);
   btn("Cancel",recentBoards);
+  btn("Move to Trash",()=>archiveAction(board,"trash"));
+}
+async function archiveAction(board,action) {
+
+  try {
+    if(action==="purge") await portalWorkspaces.purge(board.id,board.trashed);
+    else await portalWorkspaces.organize(board.id,{trashed:action==="trash"?Date.now():null});
+    if(panel.open && ["Organize Board","Trash","Delete permanently?"].includes(heading.textContent))
+      action==="purge"?showTrash():recentBoards();
+    say(action==="restore"?"Board restored":action==="trash"?"Moved to Trash":"Board deleted");
+  } catch {say("Board unavailable · reopen Recent boards")}
+}
+async function showTrash(){
+  const out=sheet("Trash");out.className="dashboard";
+  const list=el(out,"section");list.className="archives";
+  const boards=await portalWorkspaces.list(true);
+  if(!list.isConnected)return;
+  el(list,"p",boards.length?"On this device until you restore or permanently delete them.":"Trash is empty.");
+  for(const item of boards){
+    const row=el(list,"div");row.className="trashRow";
+    el(row,"strong",item.title||"My Space");
+    el(row,"small",new Date(item.trashed).toLocaleString());
+    btn("Restore",()=>archiveAction(item,"restore"),false,row);
+    btn("Delete",()=>{
+      const box=sheet("Delete permanently?");
+      el(box,"p","Remove “"+item.title+"” and its contents from this device? This cannot be undone.");
+      btn("Cancel",showTrash);
+      btn("Delete permanently",()=>archiveAction(item,"purge"));
+    },false,row);
+  }
+  btn("Recent boards",recentBoards);
 }
 async function recentBoards() {
   const out=sheet("Recent boards");out.className="dashboard";
@@ -727,7 +763,7 @@ async function recentBoards() {
     }
     if(!groups.size)el(list,"p",boards.length?"No matching Boards.":"Previous Boards appear here when you switch Spaces.");
   }
-  query.oninput=render;render();btn("Dashboard",dashboard);
+  query.oninput=render;render();btn("Trash",showTrash);btn("Dashboard",dashboard);
 }
 function roomInfo() {
   const out = sheet("Privacy settings");
@@ -1083,6 +1119,14 @@ function paintReceived() {
 }
 function receive(value, m, x) {
   if (m.layout?.live && (!boardPeer(x) || !canRevise(x))) return;
+  if(m.layout?.revision){
+    const peer=peers.get(x);
+    if(peer?.revisions && boardPeer(x) && canRevise(x) && typeof value==="string" && typeof m.layout.revision==="string"){
+      const {revision,name,x:left,y,w,h}=m.layout;
+      reviseShared(peer,x,{revise:revision,name,x:left,y,w,h,text:value});
+    }
+    return;
+  }
   const key = x + ":" + m.layout?.key;
   if (m.layout?.key && received.has(key)) return;
   if (m.layout?.key) received.add(key);
@@ -1193,6 +1237,7 @@ function itemDiscussion(i) {
   btn("Comment", () => {
     sheet("Comment to host");
     const f = el(bodyPanel, "textarea");
+    f.setAttribute("aria-label","Comment to host");
     f.maxLength = 2000;
     btn(
       "Send comment",
@@ -1206,10 +1251,14 @@ function itemDiscussion(i) {
     btn("Edit shared item", () => {
       sheet(i.file ? "Edit shared title" : "Edit shared note");
       const f = el(bodyPanel, "textarea");
+      f.setAttribute("aria-label",i.file?"Shared title":"Shared note");
       f.value = i.file ? i.name : i.text;
       btn(
         "Apply to host",
         () => {
+          if (!i.file && i.liveKey && peers.get(host)?.revisions && canModifyBoard()) {
+            commit();i.text=f.value;panel.close();paint();syncBoards();return;
+          }
           if (!f.value || new Blob([f.value]).size > 12000)
             return say("Send longer edits as a new item");
           send("edit", f.value);
@@ -1235,6 +1284,7 @@ function discussion(x, m) {
   if (!i) return;
   if (m.discussion === "comment") {
     i.comments = [...(i.comments || []), device(x) + " · " + m.value];
+    window.portalLocalChange?.();
     say("New comment · " + i.name);
     return;
   }
@@ -1321,7 +1371,22 @@ function sendRevisions(p) {
       ? { revise:key, geometry:true, name, x, y, w, h }
       : { revise:key, name, text, x, y, w, h });
     if (new Blob([message]).size < 60000) p.dc.send(message);
-    else say("Edit too large to sync. Add a new note instead.");
+    else if (p.revisions && !i.file) {
+      if (p.sending || rec.retryAt>Date.now()) continue;
+      p.sending=true;
+      const channel=p.dc;
+      const layout={revision:key,key:crypto.randomUUID(),name,x,y,w,h};
+      transfer(p,blob(i),version,layout).then(()=>{
+        if(p.incoming.get(key)===rec) rec.sig=sig;
+        rec.failures=0;
+      }).catch(()=>{
+        if(channel===p.dc && channel.readyState==="open") channel.send(JSON.stringify({stop:true}));
+        rec.failures=(rec.failures||0)+1;
+        rec.retryAt=Date.now()+Math.min(30000,1000*2**rec.failures);
+        say("Note update interrupted · retrying");
+      }).finally(()=>{p.sending=false;syncBoards()});
+      continue;
+    } else say("Update the other device to sync this long edit.");
     rec.sig = sig;
   }
 }
