@@ -34,3 +34,7 @@ Camera frames are decoded locally. The coordinator exchanges public keys. It see
 - Local ZIP export is capped at 128 MiB per archive. Browser memory and available storage constrain file handling.
 - Simultaneous changes to one object may conflict. Some formats require opening a downloaded file in another application.
 - The current Board is saved locally in this browser. Reopening it does not restore an expired Space or its participants. Browser storage can be cleared or evicted, and private browsing may discard it on close. Export important work or save a `.portal` copy. Local data can be accessed by anyone using the same browser profile.
+
+## Invitation request limits
+
+The preview counts failed six-digit entry requests in fixed 15-minute windows. After five failures, further attempts in that window are blocked. Requests that reach the host for approval release their slot. The existing 30-per-minute limit covers creation and entry together. These limits use a digest of the connecting address and window. Local previews without a forwarded client address share a single counter. A shared network can therefore affect several people. Only rely on a client address supplied by a trusted hosting layer.

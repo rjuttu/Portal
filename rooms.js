@@ -491,7 +491,10 @@ function joinRoom(value = "") {
     "Your current Board stays saved on this device.",
   );
   const a = field("Space code or link", value);
-  a.autocomplete = "off";
+  a.autocomplete = "one-time-code";
+  a.enterKeyHint = "go";
+  a.spellcheck = false;
+  a.autocapitalize = "none";
   const submit = btn(
     "Request entry",
     () => {
@@ -504,7 +507,7 @@ function joinRoom(value = "") {
           v = "";
         }
       }
-      v = v.replace(/\s/g, "");
+      v = v.replace(/[\s-]/g, "");
       if (!/^\d{6}$/.test(v)) {
         a.setCustomValidity(
           "Use six digits or a link from this Portal address.",

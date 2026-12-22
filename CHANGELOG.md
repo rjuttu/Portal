@@ -1,6 +1,12 @@
 # Changelog
 
-## Local candidate · awaiting review
+## Branch preview · awaiting review
+
+- Show your profile before connecting. Apply its color to the hero, Canvas and previews.
+- Restore removed items directly from the notification, keeping later additions.
+- Find folders and accented names with flexible search. Add profile and settings to Quick actions.
+- Validate request envelopes and limit unsuccessful invitation requests.
+- Accept Quick Send drops and allow removal of staged files before delivery.
 
 - Keep earlier content private by default and support transfer-only admission.
 - Stage file batches in Quick Send, check delivery receipts and retry unconfirmed items.

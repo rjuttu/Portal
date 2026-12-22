@@ -2832,3 +2832,16 @@ body.readOnlySpace #pad {pointer-events:none}
 .personal #home .primary,.personal #board .primary {box-shadow:0 5px 16px var(--halo)}
 .personal .scene .solo span,.personal .scene .people span:first-child {background:var(--deep);color:white}
 .personal #surface[data-paper="Checks"],.personal #panel .swatches .dots[data-paper="Checks"],.personal #board .bottom #pattern[data-paper="Checks"]:before {background-color:var(--shade2)}
+
+#notice:has(button) {display:flex;align-items:center;gap:12px;padding:4px 6px 4px 16px;pointer-events:auto}
+#notice[hidden] {display:none!important}
+#notice button {background:var(--soft);color:var(--accent);min-height:40px;padding-inline:16px;border:none}
+#panel .searchSummary {display:block;color:var(--muted);font-variant-numeric:tabular-nums}
+#clock,.queueList small,.quickPanel progress {font-variant-numeric:tabular-nums}
+#home h1,#home h2 {text-wrap:balance}
+@media (pointer:coarse){#panel .searchSummary {display:none}}
+@media (prefers-reduced-motion:no-preference){
+ #panel .quickFind button.current {transition:background-color .1s ease-out}
+ #notice:has(button):not([hidden]) button {animation:restoreIn .16s ease-out}
+ @keyframes restoreIn {from{opacity:.25;scale:.95}}
+}

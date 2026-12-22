@@ -25,7 +25,15 @@ export async function signal(request, DB, binaryFrames = null) {
     return fail("Invalid origin.");
   const raw = await request.text();
   if (raw.length > 720000) return fail("Invalid request.");
-  const { id, secret, action: m = {}, ack, relayOnly, fastRelay } = JSON.parse(raw);
+  let payload;
+  try { payload = JSON.parse(raw); } catch { return fail("Invalid request."); }
+  if (!payload || typeof payload !== "object" || Array.isArray(payload)) return fail("Invalid request.");
+  const { id, secret, action: m = {}, ack, relayOnly, fastRelay } = payload;
+  if (!m || typeof m !== "object" || Array.isArray(m) ||
+      (id != null && (typeof id !== "string" || id.length !== 36)) ||
+      (m.join !== undefined && typeof m.join !== "string") ||
+      (m.create !== undefined && typeof m.create !== "boolean"))
+    return fail("Invalid request.");
   if (!/^[a-f0-9-]{36}$/.test(secret) || typeof secret !== "string")
     return fail("Invalid session.");
   const key = await digest(secret),
@@ -133,6 +141,7 @@ export async function signal(request, DB, binaryFrames = null) {
       prefix + m.seq, JSON.stringify({seq: m.seq, box: m.box}), now + 120000).run();
     return { accepted: true };
   }
+  let admissionKey;
   if (!id) {
     if (!m.create && !/^\d{6}$/.test(m.join))
       return fail("Use a six-digit invitation.");
@@ -146,6 +155,15 @@ export async function signal(request, DB, binaryFrames = null) {
       now + 60000,
     ).first();
     if (count.hits > 30) return fail("Try again in a minute.");
+    if (!m.create) {
+      const windowMs = 15 * 60_000;
+      admissionKey = await digest("entry:" + (request.headers.get("cf-connecting-ip") || "local") + ":" + Math.floor(now/windowMs));
+      const attempt = await run(
+        "INSERT INTO attempts(id,hits,expires) VALUES(?,1,?) ON CONFLICT(id) DO UPDATE SET hits=hits+1 RETURNING hits",
+        admissionKey, now + windowMs,
+      ).first();
+      if (attempt.hits > 5) return fail("Too many entry attempts. Try again in up to 15 minutes.");
+    }
     await DB.batch([
       run("DELETE FROM spaces WHERE expires<=?", now),
       run("DELETE FROM attempts WHERE expires<=?", now),
@@ -202,6 +220,11 @@ export async function signal(request, DB, binaryFrames = null) {
       if (!id) {
         if (!s.code || s.pending || s.users.length >= maxSpaceMembers)
           return fail("Invitation unavailable or busy.");
+        // Accepted entry requests do not consume the failed-entry budget.
+        if (admissionKey) {
+          await run("UPDATE attempts SET hits=hits-1 WHERE id=?", admissionKey).run();
+          admissionKey = null;
+        }
         user = member();
         user.color ||= presenceColors.find(c => !s.users.some(p => p.color === c)) ||
           presenceColors[s.users.length % presenceColors.length];

@@ -34,7 +34,10 @@ function restoreAdd() {
   plus.setAttribute("aria-label",plus.title="Add items");
   if (!panel.open && !editing) plus.focus({preventScroll:true});
 }
-panel.addEventListener("close",()=>{ if (!panel.open) restoreAdd(); });
+// Native close events can arrive a frame after the dialog becomes hidden.
+new MutationObserver(()=>{
+  if (!panel.open) restoreAdd();
+}).observe(panel,{attributes:true,attributeFilter:["open"]});
 function sheet(t, menu = false) {
   restoreAdd();
   panel.className = menu ? "menu" : "";
@@ -663,10 +666,24 @@ function remove() {
   if (!requireBoardEdit()) return;
   latest.hidden = true;
   commit();
+  const removed=past.at(-1).filter(i=>sel.has(i.id));
   items = items.filter((i) => !sel.has(i.id));
   sel.clear();
   paint();
-  say("Removed · Undo to restore");
+  syncBoards();
+  const checkpoint = past.at(-1), generation = version;
+  say(removed.length===1 ? "Item removed" : removed.length+" items removed");
+  const restore=btn("Undo",()=>{
+    if (generation!==version || !past.includes(checkpoint) || !requireBoardEdit()) return;
+    const ids=new Set(items.map(i=>i.id));
+    const missing=removed.filter(i=>!ids.has(i.id));
+    if(!missing.length) return;
+    commit();
+    items=items.concat(missing.map(i=>({...i})));
+    paint();select(missing);syncBoards();
+    say("Restored");
+  },false,notice);
+  restore.setAttribute("aria-label","Undo removal");
 }
 function tidy() {
   if (!requireBoardEdit()) return;
@@ -1049,6 +1066,17 @@ function keyGuide() {
     el(row, "span", action);
   }
 }
+function searchKey(text) {
+  return text.normalize("NFKD").replace(/\p{M}/gu,"").toLowerCase().replace(/[_.\s-]+/g," ").trim();
+}
+function matchQuery(query) {
+  const words=searchKey(query).split(" ").filter(Boolean);
+  return value=>{
+    if(!words.length) return true;
+    const text=searchKey(value);
+    return words.every(word=>text.includes(word));
+  };
+}
 function library() {
   const out=sheet("Library");
   out.className="library";
@@ -1075,10 +1103,10 @@ function library() {
   const list=el(out,"div"); list.className="libraryList";
   function refresh(){
     list.replaceChildren();
-    const text=query.value.trim().toLowerCase();
+    const matches=matchQuery(query.value);
     const folder=filter.value.slice("Folder · ".length);
     const rows=items.filter(i=>{
-      if (![i.name,i.text,i.from,i.folder].join(" ").toLowerCase().includes(text)) return false;
+      if (!matches([i.name,i.text,i.from,i.folder,i.file?.name,i.assignee].join(" "))) return false;
       return [true,i.favorite,i.from||i.receivedCopy,i.file&&!i.ink,!i.file&&!safeLink(i.text),i.ink,!i.file&&safeLink(i.text)][filter.selectedIndex]
         || (filter.selectedIndex>=7 && (i.folder===folder || i.folder?.startsWith(folder+"/")));
     });
@@ -1182,8 +1210,13 @@ function searchBoard(quick = false) {
   );
   const out = el(bodyPanel, "div");
   out.className = "quickFind";
+  const count=el(bodyPanel,"small");
+  count.className="searchSummary";
+  count.setAttribute("role","status");
   let current = 0;
   const actions = [
+    ["Person","Edit profile",()=>profilePanel(()=>panel.close())],
+    ["Privacy","Space settings",settingsPanel],
     ["Search", "Open Library", library],
     ["Send", "Quick Send", quickSend],
     ["Write", "New note", () => add([""], null, true)],
@@ -1216,8 +1249,7 @@ function searchBoard(quick = false) {
   }
   q.oninput = () => {
     out.replaceChildren();
-    const words = q.value.trim().toLowerCase().split(/\s+/);
-    const matches = (t) => words.every((w) => t.includes(w));
+    const matches = matchQuery(q.value);
     const row = (icon, title, detail, fn) => {
       const b = btn(
         "",
@@ -1239,7 +1271,7 @@ function searchBoard(quick = false) {
     for (const i of items.slice().reverse()) {
       if (
         !matches(
-          [i.name, i.file?.name, i.text, i.from, i.assignee]
+          [i.name, i.file?.name, i.text, i.from, i.assignee, i.folder]
             .join(" ")
             .toLowerCase(),
         )
@@ -1261,11 +1293,13 @@ function searchBoard(quick = false) {
     if (!commands && items.length && q.value.trim())
       for (const [icon, title, fn] of actions)
         if (matches(title.toLowerCase())) row(icon, title, "Action", fn);
-    if (!out.childElementCount)
-      el(out, "p", "No matches. Try another name or keyword.");
+    const n=out.childElementCount;
+    count.textContent=n ? n+(n===1?" result":" results")+" · ↑ ↓ to navigate · Enter to open" : "";
+    if (!n) el(out,"p","No matches. Try a name, folder or keyword.");
     mark(0);
   };
   q.onkeydown = (e) => {
+    if(e.isComposing) return;
     if (e.key === "Enter") {
       e.preventDefault();
       out.querySelector(".current")?.click();

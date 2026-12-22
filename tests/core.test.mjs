@@ -173,3 +173,19 @@ test("Cross-origin requests and locked invitations fail", async (t) => {
   await host({ lock: true });
   assert.ok((await client(base)({ join: state.code })).error);
 });
+
+test("Entry budget limits failed requests without blocking the host",async t=>{
+  const base=await start(t), host=client(base);
+  const {state}=await host({create:true});
+  const expired=state.code==="000000"?"111111":"000000";
+  for(let i=0;i<5;i++) assert.match((await client(base)({join:expired})).error,/unavailable/);
+  assert.match((await client(base)({join:state.code})).error,/15 minutes/);
+  assert.equal((await host()).state.users.length,1);
+});
+test("Invalid signal envelopes return a controlled response",async t=>{
+  const base=await start(t);
+  for(const body of ["null","{","[]",JSON.stringify({action:null})]){
+    const r=await fetch(base+"/signal",{method:"POST",headers:{origin:base,"content-type":"application/json"},body});
+    assert.equal((await r.json()).error,"Invalid request.");
+  }
+});

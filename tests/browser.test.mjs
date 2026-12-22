@@ -667,7 +667,8 @@ test("Add keeps the same target, respects Escape and supports every viewport", a
       assert.ok(box.x>=0 && box.y>=0 && box.x+box.width<=width);
     }
     await q.keyboard.press("Escape");
-    await q.waitForFunction(()=>document.activeElement===plus && !panel.open);
+    await q.waitForFunction(()=>document.activeElement===plus && !panel.open && !panel.contains(plus));
+    assert.ok(await plus.isVisible());
   }
   await q.keyboard.press("a"); await q.locator("#plus").click();
   assert.equal(await q.locator("dialog").isVisible(),false);
@@ -812,4 +813,16 @@ test("Local profile is available before Invite and tints hero and Canvas",async 
   await q.locator("#homeProfile").click();
   assert.equal(await q.getByRole("button",{name:"Blue",exact:true}).getAttribute("aria-pressed"),"true");
   assert.equal(await q.evaluate(()=>getComputedStyle(document.querySelector(".scene .token span")).getPropertyValue("--deep").trim()),"#2765c4");
+});
+
+test("Undo removal preserves later additions and search matches accented folder names",async t=>{
+  const q=await (await setup(t))();
+  await q.evaluate(()=>{add(["Original"]);remove();add(["Later"]);});
+  await q.getByLabel("Undo removal").click({timeout:3000});
+  assert.deepEqual(await q.evaluate(()=>items.map(i=>i.text)),["Later","Original"]);
+  await q.evaluate(()=>{items[1].folder="Café_Projet";searchBoard(true)});
+  await q.getByLabel("Find an action or item").fill("projet cafe");
+  assert.equal(await q.locator(".quickFind button").count(),1);
+  await q.keyboard.press("Enter");
+  assert.equal(await q.evaluate(()=>chosen()[0].text),"Original");
 });

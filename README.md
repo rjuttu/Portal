@@ -2,7 +2,7 @@
   <img src="./192.png" alt="" width="84" height="84">
   <h1>Portal</h1>
   <p><strong>One Board for the devices in front of you.</strong></p>
-  <p>Drop a file on your laptop. Open it on your phone. Sketch the next idea together.</p>
+  <p>Move files, notes and links between devices without sending yourself another email.</p>
   <p><a href="https://portal.burlyhumor16.chatgpt.site">Try Portal</a> · <a href="https://portal.burlyhumor16.chatgpt.site/board">Open a Board</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="docs/architecture.md">Architecture</a></p>
 </div>
 
@@ -10,7 +10,9 @@
 ![Node 24](https://img.shields.io/badge/Node.js-24-5632ad)
 ![Preview](https://img.shields.io/badge/status-web_preview-7450df)
 
-Portal replaces the email-to-yourself routine with a temporary workspace. Open it without an account, put files, links, notes and sketches on a Board, then invite the devices or people you want to work with.
+![Portal home with six files ready to move to a shared Board](docs/portal-preview.png)
+
+Start with a private Board. Use **Quick Send** for a one-person delivery or invite collaborators into a Space for ongoing work. No account required.
 
 ## Try a handoff in this checkout
 
@@ -25,12 +27,7 @@ The public demo can lag behind local changes. Run the preview below and use two 
 
 ## Inside Portal
 
-| Concept | What it controls |
-| --- | --- |
-| Space | Participants, approval, invitation lock, timer and access settings |
-| Board | The items you arrange, draw, search, save and export |
-| Canvas | The surface behind the Board, including dot, line and grid patterns |
-
+- **Find** items across names, notes and folder paths with Ctrl/Cmd + F. Use Ctrl/Cmd + K for quick actions. Search ignores accents and word order.
 - **Capture** by dropping, pasting or attaching files. Double-click empty space to write.
 - **Organize** with selection, drag, resize, Tidy, compact rows and search. Use Library for favorites, local folder paths, sorting and storage estimates. Zoom out to see distant items.
 - **Draw** with pencil, marker, shapes, lines, text, a ruler and a stroke eraser. Ink stays behind tiles.
