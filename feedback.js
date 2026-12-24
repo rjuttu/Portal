@@ -101,4 +101,3 @@ function openFeedback(kind){
 }
 document.getElementById("surveyEntry").onclick=()=>openFeedback("survey");
 document.getElementById("feedbackTab").onclick=()=>openFeedback("feedback");
-

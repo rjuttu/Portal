@@ -418,13 +418,14 @@ replay.onclick = () => {
   playing = true;
   const id = round;
   replay.textContent = "↻ Replay handoff";
-  hintDemo.textContent = "Moving files in order…";
+  hintDemo.textContent = "Sample · Waiting for approval";
+  if(!reduce.matches)setTimeout(()=>{if(round===id)hintDemo.textContent="Approved · Sending samples"},900);
   tiles.forEach((t, i) =>
     setTimeout(
       () => {
         if (round === id) t.fly();
       },
-      reduce.matches ? 0 : i * 730,
+      reduce.matches ? 0 : 1100 + i * 730,
     ),
   );
 };
@@ -1750,6 +1751,20 @@ function redrawPointers() {
   }
 }
 
+const visibilityStory=new IntersectionObserver(entries=>{
+  for(const entry of entries)entry.target.classList.toggle("storyPlaying",entry.isIntersecting);
+});
+for(const story of home.querySelectorAll(".entryStory,.shortcutMap"))visibilityStory.observe(story);
+const gatePreview=document.getElementById("gatePreview");
+gatePreview.onclick=()=>{
+  const section=gatePreview.closest("section");
+  const locked=section.classList.toggle("lockedPreview");
+  gatePreview.setAttribute("aria-pressed",String(locked));
+  gatePreview.textContent=locked?"Replay approval":"Preview locked gate";
+  section.querySelector(".entryStory").setAttribute("aria-label",locked
+    ?"Locked gate. The visitor stays outside. Existing members remain inside."
+    :"The visitor waits for host approval and then crosses the gate.");
+};
 const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
 document.getElementById("sharePortal").onclick=()=>copy(location.origin+"/");
 

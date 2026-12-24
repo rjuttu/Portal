@@ -2439,7 +2439,6 @@ dialog.settings {
 .entryStory .routeStatus {animation:none}
 @media(max-width:760px){.entryStory{width:158px;margin:-16px 0 0;float:right}#home #privacy h2{padding-top:10px}}
 @media(prefers-reduced-motion:no-preference){
-.detour {animation:retryPath 6s linear infinite}
 .directFlow {animation:directPath .48s linear infinite}
 .shortcutMap .routeStatus {animation:routeDone 6s ease both infinite}
 .entryLine {animation:entryFlow 6s linear infinite}
@@ -2447,9 +2446,8 @@ dialog.settings {
 .shackle {animation:liftLock 6s ease-in-out infinite}
 .admitted {animation:approveGuest 6s ease infinite}
 }
-@keyframes retryPath{0%{stroke-dashoffset:0}15%,22%{stroke-dashoffset:-40;stroke:#dc4356}31%{stroke-dashoffset:-18}47%,56%{stroke-dashoffset:-70;stroke:#cb7906}83%,100%{stroke-dashoffset:-150}}
 @keyframes directPath{to{stroke-dashoffset:-17}}
-@keyframes routeDone{0%,100%{opacity:0;scale:.6}4%,89%{opacity:1;scale:1}}
+@keyframes routeDone{0%,4%,75%,100%{opacity:0;scale:.6}9%,68%{opacity:1;scale:1}}
 @keyframes entryFlow{0%{stroke-dashoffset:0}38%{opacity:1;stroke-dashoffset:54}48%,100%{opacity:0}}
 @keyframes enterBoard{0%,29%,100%{transform:translateX(0)}54%,87%{transform:translateX(-108px)}0%,87%{opacity:1}92%,100%{opacity:0}}
 @keyframes liftLock{0%,23%,59%,100%{transform:translate(0)}30%,52%{transform:translate(-4px,-4px)}}
@@ -2558,21 +2556,13 @@ dialog.settings {
 }
 
 /* The long route pauses at failures and visibly retraces its steps. */
-.shortcutMap .stepFail {opacity:0}
 @media (prefers-reduced-motion:no-preference) {
- .shortcutMap .step1 {animation:stepOne 14s linear infinite}
- .shortcutMap .step2 {animation:stepTwo 14s linear infinite}
- .shortcutMap .step3 {animation:stepThree 14s linear infinite}
- .shortcutMap .step4 {animation:stepFour 14s linear infinite}
- .shortcutMap .fail2 {animation:failTwo 14s linear infinite}
- .shortcutMap .fail3 {animation:failThree 14s linear infinite}
+ .shortcutMap .stepCheck {animation:confirmStep 6s ease-in-out infinite}
+ .shortcutMap .step2 {animation-delay:.5s}
+ .shortcutMap .step3 {animation-delay:1s}
+ .shortcutMap .step4,.shortcutMap .routeStatus {animation-delay:1.5s}
 }
-@keyframes stepOne {0%,9%{opacity:0}10%,98%{opacity:1}100%{opacity:0}}
-@keyframes stepTwo {0%,48%{opacity:0}49%,98%{opacity:1}100%{opacity:0}}
-@keyframes stepThree {0%,87%{opacity:0}88%,98%{opacity:1}100%{opacity:0}}
-@keyframes stepFour {0%,95%{opacity:0}96%,98%{opacity:1}100%{opacity:0}}
-@keyframes failTwo {0%,19%,39%,100%{opacity:0}20%,37%{opacity:1}}
-@keyframes failThree {0%,60%,88%,100%{opacity:0}61%,87%{opacity:1}}
+@keyframes confirmStep {0%,4%,75%,100%{opacity:0}9%,68%{opacity:1}}
 #panel .swatches .dots[data-paper="Checks"] {background-size:32px 32px}
 #panel .swatches .dots[data-paper="Radial"] {background-size:100% 100%;--band:2px}
 #panel .swatches .dots[data-paper="Dark"] {background-image:none;background-color:var(--shade1)}

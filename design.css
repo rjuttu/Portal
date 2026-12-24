@@ -102,8 +102,8 @@ button,input,select,textarea{font-family:inherit}
  #home #demo .demoHint,#home #demo #replay{font-size:10px}
 }
 @media(prefers-reduced-motion:no-preference){
- #demo .waves {animation:passage 13s ease-in-out infinite alternate}
- @keyframes passage{to{transform:scaleY(1.05)}}
+ #demo:focus-within .waves {animation:passage .8s ease-in-out}
+ @keyframes passage{50%{transform:scaleY(1.05)}}
  #home .intro{animation:introIn .45s ease-out}
  @keyframes introIn{from{translate:0 7px;opacity:.2}}
 }
@@ -451,3 +451,15 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 @media(forced-colors:active){button:focus-visible{outline:3px solid Highlight}}
 
 #panel.dropdown .sectionStart{border-top:1px solid var(--hair);margin-top:5px}
+
+#home main #why .whyQuestion{margin-top:18px;color:var(--muted)}
+#privacy .gateCaption{display:block;margin-top:10px}
+#home #gatePreview{display:block;margin-top:16px;min-height:44px;font-size:14px;color:var(--accent);background:var(--soft);border:1px solid var(--hair)}
+#home #gatePreview[aria-pressed=true]{background:var(--accent);color:white}
+#privacy.lockedPreview .entryStory *{animation:none}
+#privacy.lockedPreview :is(.admitted,.entryLine){opacity:0}
+#home :is(.entryStory,.shortcutMap):not(.storyPlaying) *{animation-play-state:paused}
+@media(prefers-reduced-motion:reduce){
+ #privacy:not(.lockedPreview) .visitor{transform:translateX(-108px)}
+ #privacy .entryLine{opacity:0}
+}
