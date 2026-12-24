@@ -132,6 +132,7 @@ test("Home paste queues one private note and QR image entry reaches the same app
   await (await picker).setFiles({name:"fixture.png",mimeType:"image/png",buffer:Buffer.from(data,"base64")});
   await b.waitForFunction(()=>state?.words && state.transferOnly);
   await a.waitForFunction(()=>state?.pending);
-  assert.equal(await a.evaluate(()=>state.pending===undefined),false);
+  const matches=await b.evaluate(expected=>state.words===expected,await a.evaluate(()=>state.pending));
+  assert.ok(matches,"Approval phrase differs");
   assert.equal(await a.evaluate(()=>state.users.length),1);
 });

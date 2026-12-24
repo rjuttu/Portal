@@ -29,5 +29,6 @@ jobs:
       - run: npm test
       - run: npx playwright install --with-deps chromium
       - run: node --test tests/assurance.mjs
+      - run: node tests/board-check.mjs
       - run: node tests/layout.mjs
       - run: npm run test:browser

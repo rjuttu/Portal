@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `a1ec709` · public asset fingerprint `3ae70ca1423e` · SQLite migration 0002 · shell 52. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `8ff4f19` · public asset fingerprint `f05720bfce7e` · SQLite migration 0002 · shell 53. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
@@ -15,7 +15,7 @@ The supplied OneDrive directory contained an unborn master branch, dependency fi
 | GitHub main | Beta v24 | Review decision |
 |---|---|---|
 | Legacy homepage and fixed path list | /dashboard, build.json and hosted profiles | Preserve beta routes. Verify an explicit beta origin and all 26 public paths, including fonts, licenses and build metadata. Reject redirects and other hosts. |
-| Why ends with Just use Portal. | Rotating hero, survey and Skip the inbox | Restore the payoff. Give Send, Join and Board stable labels above the sample. Keep the violet ring, comparison, privacy gate and Como Board. Move the survey below help. |
+| Why ends with Just use Portal. | Rotating hero, survey and Skip the inbox | Restore the payoff. Give Send, Join and Board stable labels above the sample. Keep the violet ring, comparison, privacy gate and Como Board. Move the survey below help. Remove simulated failures and let visitors preview a locked gate. |
 | Board and ad hoc transfers | Private queue, Received, Library and optional hosted snapshots | Merge the full beta source. Connect a device binds scope at code creation, regeneration and approval. Separate transfer from Board membership rights. |
 | Original Board tools | More patterns, role controls, versions, Trash and conflict recovery | Preserve all 12 patterns in beta order. Repair People hit target. Move Show view into participant details. Reveal offscreen arrivals on request. |
 | Initial database | Profiles, device labels, friends, snapshots and feedback | Keep migrations 0000–0002 and optional identity. No changes to hosted data or keys. |
@@ -36,6 +36,7 @@ npm run test:browser
 node --test tests/assurance.mjs
 node tests/layout.mjs
 node tests/profile.mjs
+node tests/board-check.mjs
 npm start
 ```
 
@@ -43,7 +44,7 @@ For the public comparison use a disposable checkout of f99ce0d and run `npm run 
 
 ### Evidence and limits
 
-Windows, Node 24.18, Playwright 1.66. Main passed seven core tests. Its initial browser launch could not find the sandbox engine cache. Pointing PLAYWRIGHT_BROWSERS_PATH at the installed cache enabled the reconciled run. Baseline 10 core and 37/41 Chromium. Three People assertions failed because avatar clicks intercepted the People button. The fourth expected an outdated swatch order. Candidate 12 core and 45/45 Chromium. Firefox and WebKit each passed the same 10 focused cases. These are desktop engines with isolated contexts. Firefox required a normal headless launch outside the sandbox. No dependency advisory was reported by npm audit.
+Windows, Node 24.18, Playwright 1.66. Main passed seven core tests. Its initial browser launch could not find the sandbox engine cache. Pointing PLAYWRIGHT_BROWSERS_PATH at the installed cache enabled the reconciled run. Baseline 10 core and 37/41 Chromium. Three People assertions failed because avatar clicks intercepted the People button. The fourth expected an outdated swatch order. The first review push passed all 45 Chromium cases in CI. The final branch also runs 12 core and six assurance checks. Firefox and WebKit each passed the same 10 focused cases. These are desktop engines with isolated contexts. Firefox required a normal headless launch outside the sandbox. No dependency advisory was reported by npm audit.
 
 ```powershell
 foreach ($engine in "firefox","webkit") {
@@ -51,6 +52,8 @@ foreach ($engine in "firefox","webkit") {
   node --test --test-name-pattern="Home pickup|Homepage keeps|Quick Send drops|workspace survives|Transfer-only admission|Offline launch|A real sample|Board import previews|Clean referral|Concurrent changes" tests/browser.test.mjs
 }
 ```
+
+The [rollback rehearsal](../tests/rehearsal.mjs) requires PORTAL_V24_WORKER to point to the trusted archived v24 dist/server/index.js. Run `node tests/rehearsal.mjs` locally. The archive is intentionally outside GitHub. The [Board check](../tests/board-check.mjs) exercises sample isolation, selection and export.
 
 Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses disposable SQLite. [B](../tests/browser.test.mjs) covers guest workflows, forced relay and automatically negotiated peers. [A](../tests/assurance.mjs) checks transport, limits and failure handling. [L](../tests/layout.mjs) measures home reflow. [P](../tests/profile.mjs) profiles Board navigation. [V](../tests/verify-live.mjs) checks the public origin. Blocked includes incomplete evidence, even where a subtest passed.
 
@@ -68,15 +71,15 @@ Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses 
 | R10 | Blocked | B dropped receipts and A cancelled request. No physical connection cut during assembly. |
 | R11 | Blocked | B six-item batch held four receipts, cancelled two outstanding rows, retried without duplicate originals. A full interrupted recipient switch remains unverified. |
 | R12 | Blocked | A zero, 73 and 1048593 bytes with identical Unicode names and ZIP boundary. B duplicate ZIP names. No native nested directory picker trial. |
-| R13 | Blocked | C departure, transfer-only role protection and removal. B view/comment/edit changes. No full timed expiry trial during transfer. |
+| R13 | Blocked | C departure, transfer-only role protection and removal. B view/comment/edit changes. Rehearsal verified simulated Space expiry, with no active bytes in flight. |
 | R14 | Pass | B simultaneous strokes, view preservation, edit conflict recovered into Recent boards and undo after additions. No rich-text merge. |
-| R15 | Blocked | P 100 mixed items, B explicit Reveal and return, search, arrangement and undo. No combined 100-item sample reset trial. |
+| R15 | Pass | Board check isolated sample Tidy and Reset, navigated 100 items, undid Tidy and selected through List and Search. B exercised offscreen reveal. |
 | R16 | Pass | B reload and reopen original bytes. A missing storage and simulated quota failure both permitted export. |
-| R17 | Blocked | B duplicate ZIP bytes, portable folder restore and import cancellation/corrupt input. Exhaustive selected drawing archive round-trip remains open. ZIP is content only. |
+| R17 | Pass | Board check exported four of 104 items, exact PNG, duplicate Unicode names and note. B tested portable folder restore and import cancellation/corrupt input. ZIP is content only. |
 | R18 | Pass | B guest Dashboard, Library, local versions, Trash, hosted profile simulation. Friends is labeled before entry. |
 | R19 | Blocked | B keyboard, focus after removal, touch viewport and reduced motion. No screen reader or device conformance claim. |
 | R20 | Blocked | B warm offline entry and update notice. No physical lock, roaming or live upgrade during transfer. |
-| R21 | Blocked | L no horizontal overflow for 16 home combinations. B mobile privacy and demo. Full section-by-section visual matrix remains open. |
+| R21 | Pass | L checked 16 width and theme combinations, comparison, sample and locked preview bounds. B covered mobile approval story, reduced motion and demo. Desktop emulation only. |
 | R22 | Blocked | B four independent participants and Space switching passed. No extended join and leave soak. |
 | R23 | Pass | B clean referral excludes query and fragment. Invite retains temporary code, audience and expiry. |
 | R24 | Pass | B selected recipient already has Board rights. Private copy reaches only that recipient and uses no role mutation. |
@@ -84,9 +87,9 @@ Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses 
 | R26 | Pass | B browser download events and retained source. UI reports a request, never a confirmed disk write. |
 | R27 | Blocked | B guest recovery and private home. Shared-browser preference reset still needs manual review. |
 | R28 | Blocked | L small widths and A Unicode names. No physical virtual keyboard or full bidirectional translation review. |
-| R29 | Blocked | C acknowledged queue deletion and invitation invalidation. Physical cleanup lag depends on later activity. |
+| R29 | Blocked | C acknowledged queue deletion and invitation invalidation. Rehearsal verified expiry cleanup on next create. Wall-clock cleanup lag and provider backups remain unknown. |
 | R30 | Pass | B diagnostics and clean link tests. Static social title and description, private route noindex. No uploaded cover supplied. |
-| R31 | Blocked | Notice and compatible database tested locally. No sustained mixed-version pairing or deployment rollback. |
+| R31 | Pass | Local rehearsal switched a receiver from v24 to the candidate and back, retained original bytes and checked worker compatibility on migration 0002. No hosted rollback. |
 | R32 | Blocked | P measured logical writes only. Peak memory, repeated allocation and service load need a longer soak. |
 | R33 | Pass | A denied camera, B guest path without hosted account and private local queue. |
 | R34 | Blocked | Zero recruited participants. Completion, audience comprehension and comparison rates are undefined. |
