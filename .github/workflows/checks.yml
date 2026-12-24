@@ -1,7 +1,7 @@
 name: Checks
 on:
   push:
-    branches: [main]
+    branches: [main, codex/portal-pickup]
   pull_request:
   workflow_dispatch:
 
@@ -28,4 +28,5 @@ jobs:
       - run: npm audit --audit-level=high
       - run: npm test
       - run: npx playwright install --with-deps chromium
+      - run: node tests/layout.mjs
       - run: npm run test:browser

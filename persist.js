@@ -189,9 +189,26 @@
     timer = setTimeout(save, 180);
   }
   window.portalLocalChange = changed;
+  window.portalStorageStatus=()=>failed?"Save unavailable · Export a copy":!ready?"Checking":!db?"Memory only":pending?"Save pending":"Browser storage available";
   const originalPaint = paint, originalView = view;
   paint = function(...args) { const result = originalPaint.apply(this, args); changed(); return result; };
-  view = function(...args) { const result = originalView.apply(this, args); changed(); return result; };
+  // Keep navigation separate from original blobs. A full snapshot still records
+  // the view on content edits and archival. A tab remembers its last position.
+  const viewportKey="portal-view-v1";
+  let frame;
+  function rememberView(){
+    frame=0;
+    try{sessionStorage.setItem(viewportKey,JSON.stringify({id,z,ox,oy,overview}))}
+    catch{changed()}
+  }
+  view = function(...args) {
+    const result=originalView.apply(this,args);
+    if(ready && !frame)frame=requestAnimationFrame(rememberView);
+    return result;
+  };
+  window.addEventListener("pagehide",()=>{
+    if(frame){cancelAnimationFrame(frame);rememberView()}
+  });
   boardTitle.addEventListener("input", changed);
   boardTitle.addEventListener("keydown",event=>{
     if(event.key==="Enter"){event.preventDefault();boardTitle.blur()}
@@ -277,6 +294,12 @@
         if ([saved.z, saved.ox, saved.oy].every(Number.isFinite) && saved.z > 0) {
           overview=!!saved.overview;z = saved.z; ox = saved.ox; oy = saved.oy;
         }
+        try{
+          const v=JSON.parse(sessionStorage.getItem(viewportKey));
+          if(v?.id===id && [v.z,v.ox,v.oy].every(Number.isFinite) && v.z>0 && v.z<=4){
+            z=v.z;ox=v.ox;oy=v.oy;overview=!!v.overview;
+          }
+        }catch{}
         paint();
       }
       ready = true;

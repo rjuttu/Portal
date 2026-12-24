@@ -1,3 +1,4 @@
+import {maxSpaceMembers,inviteMinutes} from "./signal.mjs";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import { build } from "esbuild";
@@ -35,6 +36,7 @@ for (const name of [
   let value = ext === "png" ? file.toString("base64") : file.toString();
   if (name === "index.html")
     value = value
+      .replace("{{members}}",String(maxSpaceMembers)).replace("{{minutes}}",String(inviteMinutes))
       .replace(
         '<script src="/zip.js">',
         '<script src="/channel.js"></script><script src="/zip.js">',

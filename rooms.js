@@ -76,9 +76,7 @@ peopleStack.setAttribute("aria-label","Space participants");
 peopleStack.append(boardProfile,presenceDock);
 boardTheme.before(peopleStack);
 homeProfile.onclick=boardProfile.onclick=userMenu;
-presenceDock.onclick=e=>{
-  const id=e.target.closest("[data-peer]")?.dataset.peer;
-  if(e.detail && id && state?.users?.includes(id) && boardPeer(id))return watchView(id);
+presenceDock.onclick=()=>{
   if(state?.users?.length)presencePanel();
   else profilePanel(()=>panel.close());
 };
@@ -148,7 +146,7 @@ function renderPresence() {
   for(const id of others.slice(0,3)){
     const avatar=departing.get(id) || personAvatar(id,personColor(id),personStatus(id));
     avatar.dataset.peer=id;
-    if(!departing.has(id))avatar.title=device(id)+" · "+accessLabel(state.roles[id])+(boardPeer(id)?" · Show view":"");
+    if(!departing.has(id))avatar.title=device(id)+" · "+accessLabel(state.roles[id])+" · People";
     presenceDock.append(avatar);
   }
   if (others.length > 3) el(presenceDock,"span","+"+(others.length-3)).className="peopleExtra peopleDesktop";
@@ -510,6 +508,7 @@ function warmConnection(id) {
 const grants = new Map();
 function admit(pending, history = [], transferOnly = false, admitRole="Edit") {
   if (!state?.applicantId || pending !== state.pending) return;
+  if(state.transferOnly){transferOnly=true;history=[]}
   if(batch?.pairing && transferOnly)batch.expected=state.applicantId;
   grants.set(state.applicantId, new Set(history));
   const pc = waitingOffer?.pc;
@@ -526,6 +525,7 @@ function reset(t) {
   stopWatching();departing.clear();
   sharePointer=false;
   if (batch?.running) batch.controller.abort();
+  if(batch){delete batch.expected;delete batch.pairing}
   warmConnection(null);
   reconnecting = false;
   version++;
@@ -743,7 +743,7 @@ function joinRoom(value = "") {
   el(
     bodyPanel,
     "small",
-    "Your current Board stays saved on this device.",
+    "Use the sender’s code. Check the matching phrase before approval.",
   );
   const a = field("Space code or link", value);
   a.autocomplete = "one-time-code";
@@ -765,6 +765,8 @@ function joinRoom(value = "") {
         a.reportValidity();
         return;
       }
+      if(submit.disabled)return;
+      submit.disabled=true;
       switchRoom({ join: v });
     },
     true,
@@ -795,7 +797,7 @@ function joinRoom(value = "") {
     a.before(photo);
     if (!navigator.mediaDevices?.getUserMedia) scan.hidden=true;
   }
-  if (!matchMedia("(pointer: coarse)").matches) a.focus();
+  a.focus();
 }
 function switchRoom(request) {
   const proceed = () => changeWorkspace(null, () => {
@@ -961,8 +963,8 @@ function roomInfo() {
       state.discovery
         ? "Public on this server · Approval required"
         : state.code
-          ? "Invite only · Approval required"
-          : "Locked · New requests blocked",
+          ? "Requests open · Approval required"
+          : "Locked · No new requests",
     );
     if (state.code) {
       btn("Lock", () => {
@@ -1091,7 +1093,7 @@ function sharing() {
   if (!state) {
     sheet("Invite");
     el(bodyPanel, "p", "Opening a temporary space…");
-    connect({ create: true, end: plannedEnd });
+    connect({ create: true, transferOnly:!!batch?.pairing, end: plannedEnd });
     return;
   }
   const room = sheet("Invite");
@@ -1100,7 +1102,8 @@ function sharing() {
   room.dataset.pending=state.pending||"";
   if (state.words) {
     el(room, "h3", "◈ " + state.words);
-    el(room, "p", "Compare with the host. Waiting for approval…");
+    el(room,"p",state.transferOnly ? "Transfer only · No Board access. Host label: "+(state.sender || "Guest") : "The host chooses your Board access at approval.");
+    el(room,"p","Compare the phrase with the host. A name alone cannot verify a device. Ask the host to approve this request.");
     btn("Cancel request", () => post({ leave: true }));
     return;
   }
@@ -1108,15 +1111,25 @@ function sharing() {
     host = managesSpace();
 
   nameControl();
+  if(batch?.pairing && state.resume && state.code && !state.transferOnly){
+    el(room,"p","This invitation has Board access options. Create a transfer-only code before continuing Quick Send.");
+    btn("Create transfer code",()=>post({invite:true,transferOnly:true}),true);
+    btn("Back to queue",()=>{batch.pairing=false;quickSend()});
+    return;
+  }
   el(
     room,
     "small",
-    "New items sync with admitted people. Earlier items stay private unless included.",
+    state.transferOnly ? "Transfer only · No Board access. On your other device, open Portal and choose Join with code." :
+      "Board invitation · New items sync with Board members. Earlier items stay private unless included.",
   );
+  if(state.transferOnly)el(room,"small","Members can see names and presence. Compare the phrase before approval.");
+  if(state.transferOnly && batch?.rows.length)el(room,"strong",batch.rows.length+" queued · Choose the recipient after approval.");
   if (pending) {
     el(room, "b", state.applicant || "New device");
     el(room, "h3", "◈ " + pending);
     el(room, "p", "Compare with the other device before approving.");
+    if(!state.transferOnly){
     const access=el(room,"label","Access");
     access.className="admitAccess";
     const role=el(access,"select");
@@ -1133,7 +1146,8 @@ function sharing() {
     include.disabled = !history.length;
     label.append(" Include my earlier items (" + history.length + ")");
     btn("Admit", () => admit(pending, include.checked ? history.map(i=>i.id) : [],false,role.value), true);
-    btn("Transfer only", () => admit(pending, [], true));
+    }
+    btn("Transfer only", () => admit(pending, [], true),!!state.transferOnly);
     btn("Decline", () => post({ lock: true }));
   } else if (code) {
     const reachable =
@@ -1179,14 +1193,14 @@ function sharing() {
       b.innerHTML = glyph("Copy");
     }
     el(room, "small", "Valid until " + new Date(until).toLocaleTimeString());
-    btn("Regenerate", () => post({ invite: true }));
+    btn("Regenerate", () => post({ invite: true, transferOnly:state.transferOnly }));
     if (reachable && navigator.share)
       btn("Send link…", () => shareInvite(code));
   } else if (host) {
     if (users.length < (state.capacity ?? 3))
       btn(
         users.length === 1 ? "New invite" : "Invite another",
-        () => post({ invite: true }),
+        () => post({ invite: true, transferOnly:!!batch?.pairing }),
         true,
       );
     else el(room, "small", "Space full · " + users.length + " devices");
@@ -1262,6 +1276,7 @@ function privacySettings(){
   out.className="dashboard";
   el(out,"h3","On this device");
   el(out,"p","Local Boards stay in this browser after sign-out. Review saved versions and empty Trash to remove copies.");
+  el(out,"p","A coordinator handles invitations, participant labels and connection setup. Transfer-only members can see the Space roster. Devices try a direct connection first. Encrypted fallback packets expire after two minutes and cleanup runs on later activity. Ending a Space cannot recall received copies.");
   btn("Recent boards",recentBoards);
   btn("Trash",showTrash);
   if(!board.hidden){
@@ -1298,6 +1313,20 @@ function settingsPanel(scope) {
   btn("Account",accountSettings);
   btn("Privacy",privacySettings);
   btn("Install app",installApp);
+  btn("Diagnostics",()=>{
+    const out=sheet("Diagnostics");
+    const lines=[
+      "Build "+(document.querySelector('meta[name="portal-build"]')?.content || "unknown"),
+      navigator.onLine?"Browser online":"Browser offline",
+      "Storage: "+(window.portalStorageStatus?.() || "Checking"),
+      "Transport: "+(!peers.size?"Idle":[...peers.values()].some(p=>p.relay)?"Relay in use":"Direct or connecting"),
+      "Quick Send: "+(batch?.running?"Active":"Idle")
+    ];
+    el(out,"p","Only the lines below will be copied. Nothing is sent automatically.");
+    for(const line of lines)el(out,"small",line);
+    btn("Copy diagnostics",()=>copy(lines.join("\n")),true);
+    btn("Back to Settings",portalSettings);
+  });
   const release=document.querySelector('meta[name="portal-build"]')?.content;
   if(release){
     const check=btn("Check for updates",async()=>{
@@ -1320,8 +1349,7 @@ function settingsPanel(scope) {
   icons(advanced);
 }
 const received = new Set();
-let renderFrame = 0,
-  fitReceived = false;
+let renderFrame = 0;
 function paintReceived() {
   if (renderFrame) return;
   renderFrame = requestAnimationFrame(() => {
@@ -1331,9 +1359,7 @@ function paintReceived() {
       editing.addEventListener("blur", paintReceived, { once: true });
       return;
     }
-    if (fitReceived && !listing && !gesture && !drawing) focusItems(items);
-    else paint();
-    fitReceived = false;
+    paint();
   });
 }
 function receive(value, m, x) {
@@ -1404,18 +1430,6 @@ function receive(value, m, x) {
     i.liveKey = a.live;
   }
   items.push(i);
-  if (i.liveKey && !listing && !gesture && !editing && !drawing) {
-    const left = ox + i.x * z,
-      top = oy + i.y * z;
-    if (
-      left < 0 ||
-      left + i.w * z > innerWidth ||
-      top < 90 ||
-      top + i.h * z > innerHeight - 90
-    ) {
-      fitReceived = true;
-    }
-  }
   for (const stack of [past, future])
     for (const snapshot of stack) snapshot.push({ ...i });
   paintReceived();
@@ -1429,17 +1443,18 @@ function receive(value, m, x) {
   }
   if(!latest.hidden && latest.hasAttribute("aria-label"))return;
   latest.removeAttribute("aria-label");
-  latest.hidden = !!i.ink || listing;
+  const outside=ox+i.x*z<0 || oy+i.y*z<90 ||
+    ox+(i.x+i.w)*z>innerWidth || oy+(i.y+i.h)*z>innerHeight-90;
+  latest.hidden=listing || (i.ink && !outside);
   latest.textContent = i.ink
     ? "Show latest drawing ↗︎"
     : "Show " + i.name.slice(0, 28) + " ↗︎";
   clearTimeout(latest.hideTimer);
-  latest.hideTimer = setTimeout(() => (latest.hidden = true), 3200);
+  if(!outside)latest.hideTimer = setTimeout(() => (latest.hidden = true), 3200);
   latest.onclick = () => {
     latest.hidden = true;
     if (items.includes(i)) {
-      select([i]);
-      focusItems([i]);
+      revealReceived(i);
     }
   };
 }
@@ -1658,6 +1673,7 @@ async function syncPeer(x, p, ids) {
     }
   }
   for (const i of items) {
+    if(i.direct)continue;
     const attempt = p.attempts.get(i.id);
     if (attempt && (attempt.count >= 3 || attempt.until > Date.now())) continue;
     if (p.inflight.has(i.id) || editing?.itemId === i.id) continue;

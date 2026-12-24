@@ -6,7 +6,9 @@
       name="viewport"
       content="width=device-width, initial-scale=1, viewport-fit=cover"
     />
-    <meta name="description" content="Drop it here. Pick it up anywhere. Move original files, notes and sketches across devices with Portal." />
+    <meta name="description" content="Move original files, notes and links between devices. Keep both screens open for pickup." />
+    <meta property="og:title" content="Just use Portal." />
+    <meta property="og:description" content="Drop it here. Pick it up on another device." />
     <script src="/theme.js"></script>
     <title>Portal</title>
     <link rel="stylesheet" href="/style.css" />
@@ -110,16 +112,17 @@
       <main>
         <section class="hero">
           <div class="intro">
-          <button id="surveyEntry" type="button"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15V9m6 6V4m6 11v-4"/></svg>Quick survey <span aria-hidden="true"><svg class="portalArrow" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 16 4M5 4h11v11"/></svg></span></button>
-          <h1 aria-label="One space. Every device."><span aria-hidden="true">One space.<br><em>Every <span id="heroWord">device.</span></em></span></h1>
+
+          <h1>Drop it here.<br><em>Pick it up on another&nbsp;device.</em></h1>
           <p>
-            Move files, notes and links between your devices without emailing yourself.
+            Move original files, notes and links without emailing yourself. Open a shared Board when you want to work together.
           </p>
           <div class="heroActions">
-            <button class="primary" data-command="open">Open Portal <span aria-hidden="true"><svg class="portalArrow" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 16 4M5 4h11v11"/></svg></span></button>
-            <button class="quickEntry" data-command="quickSend"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 21 3l-7 18-3-8-8-3ZM11 13 21 3"/></svg>Quick Send</button>
+            <button class="primary" data-command="quickSend">Quick Send</button>
+            <button data-command="join">Join with code</button>
+            <button class="boardEntry" data-command="open">Open a Board <span aria-hidden="true">↗</span></button>
           </div>
-          <div class="guestLine">No account needed. Drop or paste here to prepare a private send.</div>
+          <div class="guestLine">No account needed. Keep both devices open during transfer.</div>
           </div>
           <div id="demo">
             <svg class="waves" viewBox="0 0 900 580" aria-hidden="true" preserveAspectRatio="none"></svg>
@@ -161,9 +164,9 @@
         <section class="devices" id="why">
           <div>
             <small>02 &nbsp; / &nbsp; SHORTCUTS</small>
-<h2>Skip the inbox.</h2>
+<h2>Just use Portal.</h2>
 <p>Email fills your inbox. Chat can compress your photos. A shared drive means another link to manage.</p>
-<p>With Portal, the original goes straight to the devices you choose. Keep working together on the Board, or use Quick Send for a single handoff.</p>
+<p>Approve a device, then send a copy of the original. Keep working together on the Board, or use Quick Send for a single handoff.</p>
 </div>
 <figure class="shortcutMap" aria-label="The long route completes each step, sometimes fails and retries. Portal takes a direct route.">
 <svg viewBox="0 0 480 270" aria-hidden="true">
@@ -232,7 +235,7 @@
           </details>
           <details>
             <summary>Do I need a code?</summary>
-            Choose Open Portal, then Create. Invite others later, or work solo.
+            Choose Open a Board. Invite others later, or work solo.
             Bookmark /board to return to your current Board in this browser.
           </details>
           <details>
@@ -259,7 +262,7 @@
           </details>
           <details>
             <summary>What are the limits?</summary>
-            Up to 32 devices per space. No fixed text or transfer quota. Memory,
+            Up to {{members}} devices per space. No fixed text or transfer quota. Memory,
             storage and network speed matter. Use small batches on phones.
             This experimental build is for test data.
           </details>
@@ -274,7 +277,26 @@
             Keep both tabs awake and check that you opened the same server.
             If direct connections are blocked, Portal automatically tries an encrypted relay. Check Invite for the connection status.
           </details>
+          <h3>Join and troubleshoot</h3>
+          <details>
+            <summary>What if the camera or code doesn’t work?</summary>
+            Choose Join with code and paste the full link, type six digits or open a QR image.
+            A code lasts up to {{minutes}} minutes. Approval, locking or regeneration invalidates it.
+            Ask for a fresh code and compare the phrase on both screens.
+          </details>
+          <details>
+            <summary>What if the transfer stops?</summary>
+            Check Received before retrying unconfirmed items. A retry starts those items again.
+            A receipt confirms the bytes reached Portal, not that a download finished.
+            Quick Send drafts disappear on reload. Keep the original until you check the copy.
+          </details>
           <h3>Keeping your work</h3>
+          <details>
+            <summary>What stays on this computer?</summary>
+            Boards and received copies can remain in this browser after leaving a Space or signing out.
+            Clearing browser data can remove them. Download originals before clearing storage.
+            ZIP exports contain content without the editable layout. Use Save for a Board copy.
+          </details>
           <details>
             <summary>Can I switch devices without a live Space?</summary>
             On the hosted version, open Settings → Account and sign in with ChatGPT to save an encrypted snapshot.
@@ -322,6 +344,7 @@
         <button type="button" id="returnTop">Back to top
           <svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14V2m-5 5 5-5 5 5"/></svg>
         </button>
+        <footer><button id="surveyEntry" type="button"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15V9m6 6V4m6 11v-4"/></svg>Quick survey <span aria-hidden="true"><svg class="portalArrow" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 16 4M5 4h11v11"/></svg></span></button> <button id="sharePortal">Copy Portal homepage</button></footer>
       </main>
       <button type="button" id="feedbackTab" aria-label="Feedback" title="Feedback"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M7 18H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-5 4zM8 9h8M8 13h5"/></svg><span>Feedback</span></button>
     </div>
@@ -406,7 +429,7 @@
     <div id="notice" role="status" hidden></div>
     <dialog id="panel" aria-labelledby="heading">
       <div class="row">
-        <h2 id="heading"></h2>
+        <h2 tabindex="-1" id="heading"></h2>
         <button aria-label="Close" data-command="close">×</button>
       </div>
       <div id="bodyPanel"></div>

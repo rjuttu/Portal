@@ -3,6 +3,7 @@ export default {async fetch(request,env){
  const headers={"Cache-Control":"no-store","X-Content-Type-Options":"nosniff","Referrer-Policy":"no-referrer",
    "Permissions-Policy":"geolocation=(), microphone=(), payment=(), camera=(self)",
    "Content-Security-Policy":"base-uri 'none'; object-src 'none'; form-action 'self'; script-src 'self'; script-src-attr 'none'"};
+ if(path==="/board" || path==="/dashboard")headers["X-Robots-Tag"]="noindex, nofollow";
  if(path==="/feedback-mode" && request.method==="GET")
    return Response.json({email:env.PORTAL_FEEDBACK_DELIVERY==="formsubmit"},{headers});
  if(path==="/feedback"){

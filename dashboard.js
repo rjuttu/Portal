@@ -69,6 +69,7 @@ function dashboard(){
       el(row,"small",[item.project,item.count+" items",new Date(item.savedAt).toLocaleDateString()].filter(Boolean).join(" · "));
     }
   });
+  el(area,"small","Friends requires sign-in and a Portal profile.");
   const friendsButton=btn("Friends",()=>friendsPanel(),false,area);
   friendsButton.className="friendsEntry";
   friendsButton.insertAdjacentHTML("afterbegin",glyph("People"));

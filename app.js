@@ -1,7 +1,7 @@
 // Bind static controls before feature modules customize their behavior.
 const pageCommands = {
   dashboard: (event) => { event.preventDefault();dashboard(); },
-  open: (event) => { startChoice(); },
+  open: (event) => { enter(); },
   quickSend: (event) => { enter();quickSend(); },
   home: (event) => { logoHome(); },
   privacy: (event) => { roomInfo(); },
@@ -71,6 +71,7 @@ function sheet(t, menu = false) {
   delete bodyPanel.dataset.kind;
   if (!panel.open) panel.showModal();
   panel.scrollTop = 0;
+  heading.focus({preventScroll:true});
   return bodyPanel;
 }
 function btn(t, fn, primary = false, parent = bodyPanel) {
@@ -683,9 +684,12 @@ function add(values, at, write = false) {
 function edit(i, fresh = false) {
   if (!requireBoardEdit()) return;
   panel.close();
-  const n = world.querySelector('[data-id="' + i.id + '"]'),
-    inside = n.querySelector(".preview");
-  inside.remove();
+  if(!items.includes(i))return;
+  // A receipt can precede the next animation frame. Render before opening the editor.
+  if(!world.querySelector('[data-id="' + i.id + '"]'))paint();
+  const n=world.querySelector('[data-id="' + i.id + '"]');
+  if(!n || !n.querySelector(".preview"))return;
+  n.querySelector(".preview").remove();
   const a = el(n, "textarea");
   a.value = i.text;
   const originalText=i.text;
@@ -695,6 +699,7 @@ function edit(i, fresh = false) {
   a.itemId = i.id;
   a.focus();
   a.onkeydown = (e) => {
+    if(e.isComposing)return;
     if (e.key === "Escape") {
       a.value = i.text;
       a.blur();
@@ -875,6 +880,7 @@ async function deliverBatch(job,peer,generation) {
       const i=make(row.text??row.file,index%3*260,Math.floor(index/3)*210);
       if(!i.file)i.name=safeLink(i.text)?"Link":"Message";
       await sendToPerson(i,job.id,row,job.controller.signal);
+      if(!active() || batch!==job)throw Error("Confirmation interrupted");
       row.status="Delivered";
       row.verified=row.file.size;
       job.delivered++;
@@ -960,6 +966,22 @@ function composePrivate(reply){
   input.focus();
 }
 const replyPeers=new WeakMap();
+function revealReceived(i){
+  clearTimeout(latest.hideTimer);
+  const previous={z,ox,oy,listing,overview,selection:[...sel],space:version};
+  select([i]);
+  focusItems([i]);
+  latest.hidden=false;
+  latest.removeAttribute("aria-label");
+  latest.textContent="Back to my view";
+  latest.onclick=()=>{
+    latest.hidden=true;
+    if(previous.space!==version)return;
+    ({z,ox,oy,listing,overview}=previous);
+    select(items.filter(item=>previous.selection.includes(item.id)));
+    paint();
+  };
+}
 function receivedItems(current){
   const entries=items.filter(i=>i.receivedCopy&&!i.ink).reverse();
   const i=entries.includes(current)?current:entries[0];
@@ -969,12 +991,29 @@ function receivedItems(current){
   const reply=replyPeers.get(i);
   el(out,"small",(i.from||"Saved copy")+" · "+(i.direct?"Direct":"Board")+" · "+i.time);
   el(out,"strong",i.name);
+  el(out,"small",bytes(blob(i).size)+" · Complete copy on this device");
   preview(out,i,true);
   if(i.file)btn("Download original",()=>{download(i);say("Download requested")},true);
   else btn("Copy text",()=>copy(i.text),true);
   if(reply && peers.get(reply.id)?.session===reply.session)
     btn("Reply with text or link",()=>composePrivate(reply));
-  btn("Show on Board",()=>{panel.close();if(items.includes(i)){select([i]);focusItems([i])}});
+  btn("Show on Board",()=>{panel.close();if(items.includes(i))revealReceived(i)});
+  if(i.direct)btn("Add to Board",()=>{
+    sheet("Copy to a new private Board?");
+    el(bodyPanel,"strong",i.name+" · "+bytes(blob(i).size));
+    el(bodyPanel,"p","Only this item will be copied. The new Board is just for you. Your current Board stays in this browser.");
+    if(state)el(bodyPanel,"p",state.resume && !state.users.slice(1).some(id=>["Owner","Edit"].includes(state.roles[id]))
+      ? "This ends the current Space for everyone. Other devices keep copies they already received."
+      : "You will leave this Space. No one joins the new Board.");
+    const room=state?.id;
+    btn("Create private Board",()=>{
+      if(batch?.running)return say("Wait for Quick Send to finish first.");
+      if(room!==state?.id || !items.includes(i))return receivedItems();
+      const value=i.file??i.text;
+      changeWorkspace(null,()=>add([value]));
+    },true);
+    btn("Back to Received",()=>receivedItems(i));
+  });
   if(entries.length>1){
     el(out,"h3","Other received items");
     for(const item of entries)if(item!==i)btn(item.name+" · "+item.time,()=>receivedItems(item));
@@ -985,11 +1024,14 @@ function quickSend() {
   out.className = "quickPanel";
   const job = batch ??= {rows:[], running:false};
   updateQueue(job);
+  queueMicrotask(()=>{if(panel.open && out.classList.contains("quickPanel"))out.querySelector("button.primary:not(:disabled),button:not(:disabled)")?.focus({preventScroll:true})});
   const total = job.rows.reduce((n,r)=>n+r.file.size,0);
   const complete = job.rows.filter(r=>r.status==="Delivered").length;
   if(job.rows.length){
+    const folders=new Set(job.rows.map(r=>r.file.webkitRelativePath?.split("/")[0]).filter(Boolean));
+    if(folders.size)el(out,"small",folders.size+" top-level folder(s) · Files arrive individually. Empty folders are omitted.");
     el(out,"strong",job.rows.length+(job.rows.length===1?" item":" items")+" · "+bytes(total));
-    if(!job.id)el(out,"small","Private queue · Cleared when this tab closes or reloads.");
+    if(complete!==job.rows.length)el(out,"small","Private queue · Cleared when this tab closes or reloads.");
   }
   function stage(files) {
     if (batch!==job || job.id || !files.length) return;
@@ -1001,9 +1043,9 @@ function quickSend() {
     drop.innerHTML=glyph("Import");
     el(drop,"strong",job.rows.length?"Add more files":matchMedia("(pointer:coarse)").matches?"Choose what to send":"Drop files here");
     el(drop,"small","Only the recipient you choose gets these files.");
-    drop.ondragover=e=>{e.preventDefault();e.stopPropagation();drop.classList.add("over")};
+    drop.ondragover=e=>{if(!e.dataTransfer.types.includes("Files"))return;e.preventDefault();e.stopPropagation();drop.classList.add("over")};
     drop.ondragleave=e=>{if(!drop.contains(e.relatedTarget)) drop.classList.remove("over")};
-    drop.ondrop=e=>{
+    drop.ondrop=e=>{if(!e.dataTransfer.files.length)return;
       e.preventDefault();e.stopPropagation();drop.classList.remove("over");
       if([...e.dataTransfer.items].some(i=>i.webkitGetAsEntry?.()?.isDirectory)) return say("Use Choose folder to include folder contents.");
       stage(e.dataTransfer.files);
@@ -1015,8 +1057,10 @@ function quickSend() {
     const line = el(list,"div");
     line.insertAdjacentHTML("afterbegin",glyph(row.text===undefined?"File":safeLink(row.text)?"Link":"Write"));
     const meta=el(line,"span");
-    el(meta,"b",row.text?.slice(0,90) || row.file.webkitRelativePath || row.file.name);
-    el(meta,"small",bytes(row.file.size)+" · "+row.status);
+    const label=row.text?.slice(0,90) || row.file.webkitRelativePath || row.file.name;
+    const title=el(meta,"b",label.length>64?label.slice(0,38)+"…"+label.slice(-24):label);
+    title.dir="auto";title.title=label;title.setAttribute("aria-label",label);
+    el(meta,"small",(row.text===undefined?"File":safeLink(row.text)?"Link":"Note")+" · "+bytes(row.file.size)+" · "+row.status);
     if(!job.id){
       const remove=btn("×",()=>{job.rows.splice(job.rows.indexOf(row),1);quickSend()},false,line);
       remove.setAttribute("aria-label",remove.title="Remove "+row.file.name);
@@ -1039,7 +1083,8 @@ function quickSend() {
   if (!job.rows.length) return;
   if (job.running) {
     const meter = el(out,"progress"); meter.setAttribute("aria-label","Verified bytes"); meter.max=total||1;
-    const info = el(out,"small"); info.setAttribute("role","status");
+    el(out,"strong","Sending to "+job.name+" · Keep both devices open");
+    const info = el(out,"small");
     const update=()=>{
       if (!panel.open || !meter.isConnected || !job.running || job.cancel) return;
       const n=job.rows.reduce((sum,r)=>sum+r.verified,0);
@@ -1051,7 +1096,7 @@ function quickSend() {
       });
       const speed=(n-job.startBytes)*1000/Math.max(1,performance.now()-job.start);
       meter.value=n;
-      info.textContent=device(job.id)+" · "+bytes(n)+" / "+bytes(total)+" verified"+(speed>0 ? " · "+bytes(speed)+"/s · ~"+Math.ceil((total-n)/speed)+"s left":"");
+      info.textContent=device(job.id)+" · "+bytes(n)+" / "+bytes(total)+" verified"+(speed>0 && performance.now()-job.start>2500 ? " · "+bytes(speed)+"/s · ~"+Math.ceil((total-n)/speed)+"s left":"");
       setTimeout(update,300);
     };
     update();
@@ -1065,11 +1110,20 @@ function quickSend() {
   }
   if(!job.id && peers.size)el(out,"small","Only the selected recipient gets this batch. Sending does not change Board access.");
   if (!job.id) offerDeviceShare(out,job.rows.length===1&&job.rows[0].text!==undefined?{text:job.rows[0].text}:{files:job.rows.map(r=>r.file)});
-  if (!job.id && !peers.size) {
-    el(out,"p","Choose Transfer only when approving a device to keep your Board private.");
+  if (!job.id && (!peers.size || managesSpace())) {
+    if(!peers.size)el(out,"p","Connect a device for a private copy. Approving it here gives no Board access.");
     const pair=el(out,"div");pair.className="pickActions";
-    btn("Invite a device",()=>{job.pairing=true;sharing()},true,pair);
-    btn("Join a Space",()=>{job.pairing=true;joinRoom()},false,pair);
+    if(!state || managesSpace())btn("Connect a device",()=>{
+      if(state?.pending)return say("Resolve the current Board request in Invite first.");
+      job.pairing=true;
+      if(state && !state.transferOnly){
+        sheet("Connect a device");
+        el(bodyPanel,"p","A transfer-only code replaces the current Board invitation. Existing members keep their access.");
+        btn("Create transfer code",()=>{sheet("Invite");post({invite:true,transferOnly:true})},true);
+        btn("Back to queue",()=>{job.pairing=false;quickSend()});
+      }else sharing();
+    },true,pair);
+    if(!peers.size)btn("Join a Space",()=>{job.pairing=true;joinRoom()},false,pair);
   }
   if(job.id && job.peer!==peers.get(job.id) && complete!==job.rows.length) {
     el(out,"p","Recipient disconnected. Check what arrived before sending again.");
@@ -1078,12 +1132,14 @@ function quickSend() {
       quickSend();
     });
   }
+  if (job.id && complete<job.rows.length)el(out,"small","Check Received before retrying. Unconfirmed items restart from the beginning.");
   if (job.id) el(out,"p",complete+" of "+job.rows.length+" delivered to "+job.name);
   if(deliveredBatch(job))btn("Send something else",()=>{batch=null;updateQueue(null);quickSend()},true);
   const generation=version;
   for (const [id,p] of peers) {
     if (job.id && (job.id!==id || job.peer!==p || complete===job.rows.length)) continue;
     const name=device(id);
+    if(!job.id)el(out,"small",name+" · "+(boardPeer(id)?"Existing Board access stays in place":"Transfer only · No Board access"));
     const send=btn((job.id?"Retry remaining for ":"Send to ")+name,async()=>{
       if (job.running || batch!==job) return;
       if (generation!==version || peers.get(id)!==p || device(id)!==name) {
@@ -1393,7 +1449,7 @@ function more() {
   btn("Received",()=>receivedItems());
   btn("Library", library);
   btn("Dashboard", dashboard);
-  btn("Search", searchBoard);
+  btn("Search", searchBoard).classList.add("sectionStart");
   btn(
     listing ? "Back to board" : "List",
     closeDo(() => {
@@ -1405,7 +1461,7 @@ function more() {
     compactView = !(listing && compactView); listing = true; paint();
   }));
   if(canModifyBoard()) btn("Tidy", tidy);
-  btn("Save", saveBoard);
+  btn("Save", saveBoard).classList.add("sectionStart");
   btn("Export", exportsPanel);
   btn("Import", () => {
     sheet("Import");
@@ -1426,7 +1482,7 @@ function clearOption() {
   };
   const clearButton=btn("Clear", () => {
     sheet("Clear board?");
-    el(bodyPanel, "p", "Clearing a shared Board removes items for everyone.");
+    el(bodyPanel,"p",items.length+" items. "+(peers.size?"Shared changes can affect other Board members. ":"")+"Downloaded copies remain. Export a copy first if you need a backup.");
     btn(
       "Clear board",
       closeDo(() => {
@@ -1552,7 +1608,8 @@ function searchBoard(quick = false) {
     const n=out.childElementCount;
     count.textContent=n ? n+(n===1?" result":" results")+" · ↑ ↓ to navigate · Enter to open" : "";
     if (!n) {
-      el(out,"p","No matches. Try another filter or keyword.");
+      const active=[kinds,author].filter(f=>f.value).map(f=>f.selectedOptions[0].textContent);
+      el(out,"p","No matches"+(active.length?" for "+active.join(" · "):"")+". Try another filter or keyword.");
       btn("Reset search",()=>{q.value=kinds.value=author.value="";q.oninput();q.focus()},false,out);
     }
     mark(0);
@@ -1650,6 +1707,7 @@ function ingest(data, at) {
   add(values, at);
 }
 ondragover = (e) => {
+  if(!e.dataTransfer.types.includes("Files"))return;
   if (panel.open) {
     e.preventDefault();
     return;
@@ -1661,7 +1719,7 @@ ondragover = (e) => {
 ondragleave = () => document.body.classList.remove("drag");
 ondrop = (e) => {
   ondragleave();
-  if (editable(e) && !e.dataTransfer.files.length) return;
+  if (!e.dataTransfer.files.length) return;
   e.preventDefault();
   if (!panel.open)
     ingest(e.dataTransfer, board.hidden ? null : [e.clientX, e.clientY]);
@@ -1841,7 +1899,7 @@ onkeyup = (e) => {
   if (e.key === " ") space = false;
 };
 onkeydown = (e) => {
-  if (board.hidden || panel.open || editable(e)) return;
+  if (board.hidden || panel.open || e.isComposing || editable(e)) return;
   const cmd = e.ctrlKey || e.metaKey,
     k = e.key.toLowerCase();
   if (k === "escape") {
@@ -1997,7 +2055,7 @@ function exportsPanel() {
       priv +
       " private · " +
       (all.length - priv) +
-      " sent or received\nOriginal files and UTF-8 text. Local ZIP up to 128 MiB. " +
+      " sent or received\nContent only, without Board layout. Original files and UTF-8 text. Local ZIP up to 128 MiB. " +
       (total > 134217728
         ? "Choose fewer items or download originals separately."
         : "");

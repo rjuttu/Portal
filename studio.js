@@ -204,7 +204,7 @@ for(let i=0;i<28;i++){
 new ResizeObserver(([entry])=>{
   scene.style.scale=String(Math.min(1.08,entry.contentRect.width/870));
 }).observe(demo);
-const hintDemo = el(demo, "div", "Drag a file into Portal");
+const hintDemo = el(demo, "div", "Try a sample file");
 hintDemo.className = "demoHint";
 Object.assign(paths, {
   Document: paths.File,
@@ -1317,9 +1317,10 @@ restore.hidden = true;
 restore.onchange = () => {
   const f = restore.files[0];
   restore.value = "";
-  if (f) openBlob(f);
+  if (f) openBlob(f,true);
 };
-async function openBlob(f) {
+async function openBlob(f, review=false) {
+  const room=state?.id,original=items;
   try {
     const size = new DataView(await f.slice(0, 4).arrayBuffer()).getUint32(0);
     if (size > 16777216) throw Error();
@@ -1331,6 +1332,8 @@ async function openBlob(f) {
       typeof info.title !== "string"
     )
       throw Error();
+    if(info.data.length>10000)throw Error();
+    let textBytes=0;
     const next = [];
     for (const entry of info.data) {
       const { name, x, y, w, h, ink, file, type, size } = entry;
@@ -1344,6 +1347,7 @@ async function openBlob(f) {
         offset + size > f.size
       )
         throw Error();
+      if(!file && (textBytes+=size)>32*1024*1024)throw Error();
       const body = f.slice(offset, offset + size);
       offset += size;
       const i = make(
@@ -1361,18 +1365,33 @@ async function openBlob(f) {
       next.push(i);
     }
     if (offset !== f.size) throw Error();
-    const empty = !items.length;
-    commit();
-    items = items.concat(next);
-    if (empty) {
-      boardTitle.value = info.title;
-      if (Object.hasOwn(backgrounds, info.background))
-        setPaper(info.background);
+    if(review){
+      if(original!==items || room!==state?.id || !panel.open)return;
+      const out=sheet("Import Board?");
+      el(out,"strong",info.title+" · "+next.length+" items");
+      const names=new Set(items.map(i=>i.name));
+      const collisions=next.filter(i=>{const duplicate=names.has(i.name);names.add(i.name);return duplicate}).length;
+      el(out,"p",collisions+(collisions===1?" matching name. ":" matching names. ")+"All copies will be kept. Imported items stay local.");
+      if(state)el(out,"p","Leave the Space first to import into a private Board.");
+      else btn("Import items",()=>{if(!state && items===original)applyImport()},true);
+      btn("Cancel",()=>panel.close());
+      return;
     }
-    panel.close();
-    select(next);
-    fitAll();
-    say("Opened " + next.length + " items · Private");
+    applyImport();
+    function applyImport(){
+      const empty = !items.length;
+      commit();
+      items = items.concat(next);
+      if (empty) {
+        boardTitle.value = info.title;
+        if (Object.hasOwn(backgrounds, info.background))
+          setPaper(info.background);
+      }
+      panel.close();
+      select(next);
+      fitAll();
+      say("Opened " + next.length + " items · Private");
+    }
   } catch {
     panel.close();
     say("Could not read this board. Your work is unchanged.");
@@ -1518,11 +1537,11 @@ function markPrivate() {
     glyph(unlocked ? "Unlock" : "Lock"),
   );
   privacyControl.title =
-    (unlocked ? "Unlocked" : "Locked") + " · Privacy settings";
+    (unlocked ? "Requests open · Approval required" : state && !managesSpace() ? "Space access" : "Locked · No new requests") + " · Privacy settings";
   if (state?.discovery && audience.textContent !== "Public")
     audience.textContent = "Public";
   else if (unlocked && !state.discovery && audience.textContent === "Private")
-    audience.textContent = "Invite only";
+    audience.textContent = "Requests open";
 }
 new MutationObserver(markPrivate).observe(audience, { childList: true });
 markPrivate();
@@ -1731,32 +1750,8 @@ function redrawPointers() {
   }
 }
 
-const headlineWords=["device.","file.","idea.","person."];
-const headline=document.getElementById("heroWord");
 const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
-let headlineIndex=0, headlineTimer;
-function scheduleHeadline(){
-  clearTimeout(headlineTimer);
-  if(quietMotion.matches){
-    headlineIndex=0;
-    headline.textContent=headlineWords[0];
-    return;
-  }
-  if(document.hidden || home.hidden || panel.open) return;
-  headlineTimer=setTimeout(()=>{
-    headlineIndex=(headlineIndex+1)%headlineWords.length;
-    headline.textContent=headlineWords[headlineIndex];
-    headline.animate([{opacity:0,transform:"translateY(.12em)"},{opacity:1,transform:"none"}],
-      {duration:360,easing:"ease-out"});
-    scheduleHeadline();
-  },3400);
-}
-quietMotion.addEventListener("change",scheduleHeadline);
-document.addEventListener("visibilitychange",scheduleHeadline);
-const headlineObserver=new MutationObserver(scheduleHeadline);
-headlineObserver.observe(home,{attributes:true,attributeFilter:["hidden"]});
-headlineObserver.observe(panel,{attributes:true,attributeFilter:["open"]});
-scheduleHeadline();
+document.getElementById("sharePortal").onclick=()=>copy(location.origin+"/");
 
 // Sample items are independent of the visitor's Board, clipboard and storage.
 {

@@ -1,5 +1,5 @@
 const ttl = 90000;
-const maxSpaceMembers = 32;
+export const maxSpaceMembers = 32, inviteMinutes = 5;
 const presenceColors = ["#7545d3","#c45c13","#08775e","#2765c4","#b52c68","#657321","#087e91","#9850a4","#5c4ac7","#8b39d1","#aa398f","#d04762","#b74330","#b35b20","#946218","#76651a","#4c792d","#23834e","#087867","#087f83","#08719e","#2861a8","#4053b9","#6549a5","#774994","#874d78","#93534e","#735d42","#50687c","#426f69","#5b6585","#535366"];
 const validColor = color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color);
 const newId = () => crypto.randomUUID();
@@ -185,7 +185,8 @@ export async function signal(request, DB, binaryFrames = null) {
       s = {
         users: [user],
         code: pin(),
-        until: now + 300000,
+        transferOnly: m.transferOnly === true,
+        until: now + inviteMinutes * 60000,
         end: valid(m.end) ? m.end : now + 3600000,
       };
       row = { id: newId(), rev: -1 };
@@ -361,7 +362,8 @@ export async function signal(request, DB, binaryFrames = null) {
           if (m.invite && s.users.length < maxSpaceMembers) {
             lock();
             s.code = pin();
-            s.until = now + 300000;
+            s.transferOnly = m.transferOnly === true;
+            s.until = now + inviteMinutes * 60000;
           }
           if (valid(m.end)) {
             s.end = m.end;
@@ -380,7 +382,7 @@ export async function signal(request, DB, binaryFrames = null) {
                 signal: { type: "offer", sdp: m.offer.sdp },
               });
             }
-            s.pending.role = m.transferOnly === true ? "Transfer" :
+            s.pending.role = s.transferOnly || m.transferOnly === true ? "Transfer" :
               m.admitRole===undefined ? "Edit" :
               (host?["Owner","Edit","Comment","View"]:["Edit","Comment","View"]).includes(m.admitRole) ? m.admitRole : "View";
             s.users.push(s.pending);
@@ -443,7 +445,7 @@ export async function signal(request, DB, binaryFrames = null) {
       return { accepted: relayAccepted, backpressure };
     const state =
       user === s.pending
-        ? { words: user.words }
+        ? { words: user.words, ...(s.transferOnly ? {transferOnly:true, sender:s.users[0].alias} : {}) }
         : {
             users: s.users.map((p) => p.id),
             prepared: s.users.filter((p) => p.prepared).map((p) => p.id),
@@ -469,6 +471,7 @@ export async function signal(request, DB, binaryFrames = null) {
               ? {
                   ...(user===s.users[0]?{resume:true}:{}),
                   code: s.code,
+                  transferOnly: !!s.code && !!s.transferOnly,
                   until: s.until,
                   applicantId: s.pending?.id,
                   applicant: s.pending?.alias,

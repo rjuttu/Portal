@@ -361,14 +361,19 @@ test("Encrypted relay, late admission, simultaneous drawing, edits and file inte
     await q.mouse.move(x + 95, y + 60, { steps: 10 });
     await q.mouse.up();
   }
+  const beforeDrawing=await p.evaluate(()=>[z,ox,oy]);
   await draw(a, 790);
   await p.waitForFunction(() => items.some((i) => i.ink));
+  assert.deepEqual(await p.evaluate(()=>[z,ox,oy]),beforeDrawing);
+  await p.locator("#latest").click({timeout:4000});
   assert(
     await p.evaluate(() => {
       const i = items.find((i) => i.ink);
       return ox + i.x * z >= 0 && ox + (i.x + i.w) * z <= innerWidth;
     }),
   );
+  await click(p,"Back to my view");
+  assert.deepEqual(await p.evaluate(()=>[z,ox,oy]),beforeDrawing);
   await draw(p, 100);
   await a.waitForFunction(() => items.filter((i) => i.ink).length === 2);
 
@@ -788,6 +793,7 @@ test("Quick Send drops stay private and can be removed individually",async t=>{
   assert.deepEqual(await q.evaluate(()=>[items.length,...batch.rows.map(r=>r.file.name)]),[0,"two.txt"]);
   await q.getByLabel("Remove two.txt").click();
   assert.equal(await q.locator(".queueList > div").count(),0);
+  assert.equal(await q.evaluate(()=>document.activeElement.textContent),"Choose files");
   await q.evaluate(()=>{add(["Hello"]);library()});
   await q.getByLabel("Search names, notes and folders").fill("absent");
   await q.getByText("Reset filters").click();
@@ -1042,13 +1048,14 @@ test("Long notes move both ways without resending the text", {timeout:45000},asy
   }
 });
 
-test("Homepage cycles in order and respects system motion", {timeout:30000},async t=>{
+test("Homepage keeps one accessible promise with either motion preference", {timeout:30000},async t=>{
   const q=await (await setup(t))({viewport:{width:320,height:760},reducedMotion:"no-preference"});
   await q.goto(new URL("/",q.url()).href);
-  for(const word of ["device.","file.","idea.","person."]){
-    await q.waitForFunction(w=>document.querySelector("#heroWord").textContent===w,word,{timeout:6000});
-    assert.ok(await q.evaluate(()=>document.querySelector("#heroWord").getBoundingClientRect().right<=innerWidth));
-  }
+  const title=q.getByRole("heading",{name:"Drop it here. Pick it up on another device."});
+  assert.ok(await title.isVisible());
+  await q.getByRole("button",{name:"Join with code",exact:true}).click();
+  assert.ok(await q.getByLabel("Space code or link").isVisible());
+  await q.keyboard.press("Escape");
   await q.locator("#homeProfile").click();
   assert.ok(await q.locator("dialog").getByRole("button",{name:"Dashboard"}).isVisible());
   await q.locator("dialog").getByRole("button",{name:"Settings"}).click();
@@ -1056,7 +1063,7 @@ test("Homepage cycles in order and respects system motion", {timeout:30000},asyn
   await q.emulateMedia({reducedMotion:"reduce"});
   await q.reload();
   await q.waitForTimeout(3800);
-  assert.equal(await q.locator("#heroWord").textContent(),"device.");
+  assert.ok(await title.isVisible());
 });
 
 test("Guest edits beyond the small message limit keep one original", {timeout:45000},async t=>{
@@ -1086,7 +1093,7 @@ test("Local versions survive trash, restore and confirmed removal",async t=>{
 
 test("Concurrent changes keep the shared edit and recover the unfinished draft privately", {timeout:45000},async t=>{
   const {a,p}=await pair(await setup(t,true));
-  await p.evaluate(()=>{edit(items[0]);editing.value="my draft"});
+  await p.evaluate(()=>{world.replaceChildren();edit(items[0]);editing.value="my draft"});
   await a.evaluate(()=>{items[0].text="their edit";paint();syncBoards()});
   await p.waitForFunction(()=>items[0].text==="their edit",null,{timeout:6000});
   await p.evaluate(()=>editing.blur());
@@ -1162,7 +1169,7 @@ test("Avatar beside theme links to settings, display and installation",async t=>
 test("Canvas pairs all twelve designs and restores the selected pattern",async t=>{
   const q=await (await setup(t))({viewport:{width:320,height:760}});
   await q.evaluate(()=>portalWorkspaces.ready);
-  const names=["Plain","Dark","Checks","Radial","Dots","Grid","Horizontal","Vertical","Diagonal","Crosses","Diagonal grid","Triangles"];
+  const names=["Plain","Dark","Checks","Radial","Grid","Diagonal grid","Vertical","Diagonal","Horizontal","Triangles","Dots","Crosses"];
   for(const label of names){
     await q.evaluate(()=>patterns());
     assert.deepEqual(await q.locator(".swatches button").allTextContents(),names);
@@ -1171,7 +1178,7 @@ test("Canvas pairs all twelve designs and restores the selected pattern",async t
   }
   await q.waitForTimeout(500);
   await q.reload();
-  await q.waitForFunction(()=>surface.dataset.paper==="Triangles",null,{timeout:4000});
+  await q.waitForFunction(()=>surface.dataset.paper==="Crosses",null,{timeout:4000});
 });
 
 test("Board sliders stay separate from Portal settings after navigation",async t=>{
@@ -1186,4 +1193,80 @@ test("Board sliders stay separate from Portal settings after navigation",async t
   await q.locator("#boardProfile").click();await click("Settings");
   await click("Privacy");await click("Back to Settings");
   assert.match(await q.locator("#bodyPanel").innerText(),/Install app/);
+});
+
+test("Home pickup binds private approval, preserves complete bytes and excludes a late guest",{timeout:60000},async t=>{
+ const page=await setup(t,true),a=await page(),b=await page(),c=await page();
+ for(const q of [a,b])await q.goto(new URL("/",q.url()).href);
+ const click=(q,name)=>q.getByRole("button",{name,exact:true}).first().click({timeout:7000});
+ await a.locator(".heroActions [data-command=quickSend]").click();
+ await a.evaluate(()=>{add(["earlier"]);stagePrivate([new File([new Uint8Array(300000).fill(91)],"résumé.bin"),"message"])});
+ await click(a,"Connect a device");
+ await a.waitForFunction(()=>state?.code);
+ await click(b,"Join with code");
+ await b.getByLabel("Space code or link").fill(await a.evaluate(()=>location.origin+"/#"+state.code));
+ await click(b,"Request entry");
+ await a.waitForFunction(()=>state?.pending);
+ assert.equal(await a.getByRole("button",{name:"Admit",exact:true}).count(),0);
+ await click(a,"Transfer only");
+ await a.waitForFunction(()=>batch && [...peers.values()][0]?.live);
+ await click(a,"Send to "+await a.evaluate(()=>device(state.users[1])));
+ await a.waitForFunction(()=>batch.rows.every(r=>r.status==="Delivered"));
+ assert.deepEqual(await b.evaluate(async()=>[items.length,items.some(i=>i.text==="message"),new Uint8Array(await items.find(i=>i.file).file.arrayBuffer()).every(n=>n===91),items.find(i=>i.file).file.size]),[2,true,true,300000]);
+ await a.evaluate(()=>{panel.close();post({invite:true})});
+ await a.waitForFunction(()=>state.code);
+ await c.evaluate(code=>joinRoom(code),await a.evaluate(()=>state.code));
+ await click(c,"Request entry");await click(a,"Admit");
+ await a.waitForFunction(()=>peers.size===2 && [...peers.values()].every(p=>p.live));
+ await a.evaluate(()=>{panel.close();add(["later"])});
+ await c.waitForFunction(()=>items.some(i=>i.text==="later"));
+ assert.equal(await c.evaluate(()=>items.length+incomingTiles.size),1);
+ assert.equal(await b.evaluate(()=>items.length+incomingTiles.size),2);
+ await b.evaluate(()=>receivedItems(items.find(i=>i.file)));
+ await click(b,"Add to Board");await click(b,"Create private Board");
+ await b.waitForFunction(()=>!state && items.length===1 && items[0].file?.size===300000);
+ assert.equal(await b.evaluate(()=>new Set(items.map(i=>i.name)).size),1);
+});
+
+test("A real sample-area drop stays private through dismissal and clears on reload",async t=>{
+ const q=await (await setup(t))({viewport:{width:360,height:740}});
+ await q.goto(new URL("/",q.url()).href);
+ await q.evaluate(()=>{
+   const d=new DataTransfer();
+   d.items.add(new File([],"zero.txt"));
+   d.items.add(new File(["one"],"同名.txt"));
+   d.items.add(new File(["two"],"同名.txt"));
+   demo.dispatchEvent(new DragEvent("drop",{dataTransfer:d,cancelable:true,bubbles:true}));
+ });
+ assert.deepEqual(await q.evaluate(()=>[items.length,...batch.rows.map(r=>r.file.size)]),[0,0,3,3]);
+ await q.getByRole("button",{name:"Connect a device"}).click();
+ await q.waitForFunction(()=>state?.transferOnly);
+ await q.keyboard.press("Escape");
+ await q.locator("#queueButton").click();
+ assert.equal(await q.locator(".queueList > div").count(),3);
+ await q.reload();
+ await q.evaluate(()=>portalWorkspaces.ready);
+ assert.deepEqual(await q.evaluate(()=>[items.length,batch]),[0,null]);
+});
+test("Board import previews duplicates and cancellation and invalid input leave originals intact",async t=>{
+ const q=await (await setup(t))();
+ await q.evaluate(async()=>{await portalWorkspaces.ready;add(["original"]);more();await openBlob(boardBlob(),true)});
+ await q.getByText(/1 matching name/).waitFor({timeout:3000});
+ await q.getByRole("button",{name:"Cancel",exact:true}).click();
+ await q.evaluate(async()=>{more();await openBlob(new Blob(["bad"]),true)});
+ assert.deepEqual(await q.evaluate(()=>items.map(i=>i.text)),["original"]);
+ await q.evaluate(async()=>{more();await openBlob(boardBlob(),true)});
+ await q.getByRole("button",{name:"Import items",exact:true}).click();
+ assert.deepEqual(await q.evaluate(()=>items.map(i=>i.text)),["original","original"]);
+});
+test("Clean referral and diagnostic preview omit workspace and invitation data",async t=>{
+ const q=await (await setup(t))();
+ await q.goto(new URL("/?source=fixture#privacy",q.url()).href);
+ await q.evaluate(()=>{copy=value=>window.payload=value;document.querySelector("#sharePortal").click()});
+ assert.equal(await q.evaluate(()=>payload),new URL(q.url()).origin+"/");
+ await q.evaluate(()=>{add(["SYNTHETIC_PRIVATE"]);boardTitle.value="SYNTHETIC_PRIVATE";portalSettings()});
+ await q.getByRole("button",{name:"Diagnostics",exact:true}).click();
+ await q.getByRole("button",{name:"Copy diagnostics",exact:true}).click();
+ assert.doesNotMatch(await q.evaluate(()=>payload),/SYNTHETIC|source|privacy/);
+ assert.match(await q.evaluate(()=>payload),/Build [a-f0-9]{12}/);
 });
