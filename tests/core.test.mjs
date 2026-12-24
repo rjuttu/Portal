@@ -126,7 +126,7 @@ test("Relay accepts frames in order and deduplicates retries", async (t) => {
 });
 test("Portal shell, workspace and bundled assets", async (t) => {
   const base = await start(t);
-  for (const route of ["/", "/board"]) {
+  for (const route of ["/", "/board", "/dashboard"]) {
     const response=await fetch(base+route);
     assert.match(response.headers.get("content-security-policy"),/script-src 'self'/);
     assert.match(response.headers.get("permissions-policy"),/microphone=\(\)/);
@@ -224,4 +224,17 @@ test("Hosted profiles isolate snapshots, require mutual friendship and support d
   assert.equal((await call("two","list")).people.length,0);
   assert.equal((await call("one","list")).profile,null);
   assert.equal(db.prepare("SELECT count(*) AS n FROM vault").get().n,0);
+});
+
+test("Quick Send scope survives regeneration and cannot be widened at approval",async t=>{
+ const base=await start(t),host=client(base),receiver=client(base);
+ const original=await host({create:true,transferOnly:true});
+ const next=await host({invite:true,transferOnly:true});
+ assert.ok((await client(base)({join:original.state.code})).error);
+ const pending=await receiver({join:next.state.code});
+ assert.equal(pending.state.transferOnly,true);
+ const {state}=await host({approve:pending.state.words,admitRole:"Edit"});
+ const id=state.users[1];
+ assert.equal(state.roles[id],"Transfer");
+ assert.equal((await host({access:{[id]:"Edit"}})).state.roles[id],"Transfer");
 });

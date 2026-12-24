@@ -73,6 +73,7 @@ const src =
   fs.readFileSync("fetch.mjs", "utf8");
 fs.mkdirSync("dist/server", { recursive: true });
 fs.mkdirSync("dist/.openai", { recursive: true });
+fs.writeFileSync("dist/public-paths.json", JSON.stringify(Object.keys(assets)));
 const config = "dist/.openai/hosting.json";
 if (process.env.PORTAL_SITE_ID)
   fs.writeFileSync(
