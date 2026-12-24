@@ -36,6 +36,10 @@ function dashboard(){
     if(!panel.open || !current.isConnected) return clearInterval(timer);
     refresh();
   },1200);
+  const shortcuts=el(area,"div");shortcuts.className="handoffActions";
+  btn("Quick Send",()=>{enter();quickSend()},true,shortcuts);
+  btn("Join",()=>joinRoom(),false,shortcuts);
+  if(items.some(i=>i.receivedCopy&&!i.ink))btn("Received",()=>{enter();receivedItems()},false,shortcuts);
   const tools=el(area,"div");tools.className="dashTools";
   btn("Recent boards",recentBoards,false,tools);
   btn("Library",library,false,tools);
@@ -107,8 +111,9 @@ function renderHosted(out,managing,peopleOnly=false){
       const link=el(cloud,"a",text);link.href=path;link.target="_top";
     }
     if(data.guest){
-      el(cloud,"h3","Across devices");
-      el(cloud,"p","Sign in for private snapshots, friends and device settings. Nothing uploads automatically.");
+      el(cloud,"h3","Guest mode");
+      el(cloud,"p","Create, join and send without an account. Sign in only for snapshots, friends and device settings.");
+      btn("Continue as guest",()=>panel.close(),false,cloud);
       nav("Sign in with ChatGPT","/signin-with-chatgpt?return_to=%2Fboard%3Faccount%3D1");
       return;
     }

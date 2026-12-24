@@ -110,15 +110,16 @@
       <main>
         <section class="hero">
           <div class="intro">
+          <button id="surveyEntry" type="button"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15V9m6 6V4m6 11v-4"/></svg>Quick survey <span aria-hidden="true"><svg class="portalArrow" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 16 4M5 4h11v11"/></svg></span></button>
           <h1 aria-label="One space. Every device."><span aria-hidden="true">One space.<br><em>Every <span id="heroWord">device.</span></em></span></h1>
           <p>
             Move files, notes and links between your devices without emailing yourself.
           </p>
           <div class="heroActions">
-            <button class="primary" data-command="open">Open Portal <span aria-hidden="true">↗</span></button>
+            <button class="primary" data-command="open">Open Portal <span aria-hidden="true"><svg class="portalArrow" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 16 4M5 4h11v11"/></svg></span></button>
             <button class="quickEntry" data-command="quickSend"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3 10 21 3l-7 18-3-8-8-3ZM11 13 21 3"/></svg>Quick Send</button>
           </div>
-          <div class="guestLine">Private until you invite someone.</div>
+          <div class="guestLine">No account needed. Drop or paste here to prepare a private send.</div>
           </div>
           <div id="demo">
             <svg class="waves" viewBox="0 0 900 580" aria-hidden="true" preserveAspectRatio="none"></svg>
@@ -161,7 +162,7 @@
           <div>
             <small>02 &nbsp; / &nbsp; SHORTCUTS</small>
 <h2>Skip the inbox.</h2>
-<p>Emailing yourself a file leaves a copy in your inbox. Sending it in a chat can shrink it. Uploading it to a drive means managing another link.</p>
+<p>Email fills your inbox. Chat can compress your photos. A shared drive means another link to manage.</p>
 <p>With Portal, the original goes straight to the devices you choose. Keep working together on the Board, or use Quick Send for a single handoff.</p>
 </div>
 <figure class="shortcutMap" aria-label="The long route completes each step, sometimes fails and retries. Portal takes a direct route.">
@@ -187,13 +188,48 @@
           <small>03 &nbsp; / &nbsp; PRIVACY</small>
           <h2>Private from the start.</h2>
           <p>
-            You approve each person who joins. New items sync after admission. Earlier items stay private unless you include them. Lock new requests or manage access anytime. If a direct connection fails, Portal temporarily queues encrypted data for delivery.
+            You decide who joins and whether they can see earlier work. Lock the Space to stop new requests, or change someone’s access at any time.
           </p>
         </section>
+        <section id="boardStory" aria-labelledby="sampleTitle">
+          <div>
+            <small>04 &nbsp; / &nbsp; THE BOARD</small>
+            <h2 id="sampleTitle">Room to rearrange.</h2>
+            <p>Drag the photo, packing list and ticket around. Try Tidy to line them up, or Reset to start again.</p>
+          </div>
+          <div class="sample" role="group" aria-label="Sample trip Board">
+            <div class="tripHead"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M9 6V3h6v3M8 7v13m8-13v13"/></svg>Lake Como weekend</div>
+            <div class="sampleField">
+              <div tabindex="0" role="group" aria-label="Mountain photo. Drag or use arrow keys.">
+                <svg preserveAspectRatio="xMidYMid slice" viewBox="0 0 120 100" aria-hidden="true">
+                  <rect width="120" height="100" fill="#fdd1ae"/><circle cx="80" cy="30" r="15" fill="#fff4cc"/>
+                  <path d="M0 55 31 22 53 48 68 40 100 62 120 40V100H0" fill="#967cad"/>
+                  <path d="M17 37 31 22 45 39 34 34 29 37 26 33" fill="#fff4e4"/>
+                  <path d="M0 43Q65 86 120 56V100H0" fill="#50447e"/>
+                  <path d="M0 88Q35 66 75 70L120 48V100H0" fill="#282650"/>
+                  <path d="M0 80 15 52 30 80M15 83 28 60 41 83" fill="#282650"/>
+                </svg>
+              </div>
+              <div tabindex="0" role="group" aria-label="Packing list. Drag or use arrow keys.">
+                <b>Pack list</b><span>✓ Camera</span><span>✓ Boots</span><span>○ Snacks</span>
+              </div>
+              <div tabindex="0" role="group" aria-label="Train ticket. Drag or use arrow keys.">
+                <b>Milano</b><span>↓ &nbsp; 08:20</span><b>Como</b><i></i>
+              </div>
+            </div>
+            <div class="sampleTools"><button type="button" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8a7 7 0 1 1 1 7M3 3v5h5"/></svg>Reset</button><button type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>Tidy</button></div>
+            <span class="sampleStatus" role="status"></span>
+          </div>
+        </section>
         <section id="help">
-          <small>04 &nbsp; / &nbsp; FAQ</small>
+          <small>05 &nbsp; / &nbsp; FAQ</small>
           <h2>Questions, answered.</h2>
           <h3>Getting started</h3>
+          <details>
+            <summary>Can I use Portal as a guest?</summary>
+            Yes. Create a Space or join from another device with a code, QR or invitation link.
+            The host approves each request. Your display name and color are visible to others in the Space.
+          </details>
           <details>
             <summary>Do I need a code?</summary>
             Choose Open Portal, then Create. Invite others later, or work solo.
@@ -207,13 +243,19 @@
           </details>
           <details>
             <summary>Can I install Portal?</summary>
-            Choose Install app in Open Portal. On iPhone or iPad, open the site
+            Open your avatar, then Settings → Install app. On iPhone or iPad, open the site
             in Safari and choose Share → Add to Home Screen.
           </details>
           <h3>Sending and receiving</h3>
           <details>
+            <summary>Quick Send or a shared Board?</summary>
+            For a one-time handoff, drop files on the homepage, invite a device and choose the recipient.
+            Keep both tabs open until delivery is confirmed. Open Received to download or reply.
+            For ongoing work, open a Space and add items to the Board.
+          </details>
+          <details>
             <summary>Who can see changes?</summary>
-            People see new Board items after joining. Quick Send goes only to the chosen recipient. Drawings, notes, files and edits sync automatically. Manage access in Settings.
+            Board participants see new items after joining. Transfer-only guests receive only what you send them. Quick Send goes only to the chosen recipient. Drawings, notes, files and edits sync automatically. Manage access in Settings.
           </details>
           <details>
             <summary>What are the limits?</summary>
@@ -235,7 +277,7 @@
           <h3>Keeping your work</h3>
           <details>
             <summary>Can I switch devices without a live Space?</summary>
-            On the hosted version, open Dashboard and sign in with ChatGPT to save an encrypted snapshot.
+            On the hosted version, open Settings → Account and sign in with ChatGPT to save an encrypted snapshot.
             Open it with the same account and passphrase on your other device. Each copy is independent.
             Titles and timestamps are visible to the service. Keep the passphrase safe. Portal cannot recover it.
             The preview supports 24 snapshots of up to 1 MB each. Larger Boards can use Save or Quick Send.
@@ -277,7 +319,11 @@
             preferences.
           </details>
         </section>
+        <button type="button" id="returnTop">Back to top
+          <svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14V2m-5 5 5-5 5 5"/></svg>
+        </button>
       </main>
+      <button type="button" id="feedbackTab" aria-label="Feedback" title="Feedback"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M7 18H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-5 4zM8 9h8M8 13h5"/></svg><span>Feedback</span></button>
     </div>
     <section id="board" hidden>
       <div id="surface" class="dots" tabindex="0" aria-label="Spatial board">
@@ -351,7 +397,7 @@
 
       <div id="straight" hidden>
         <div id="ticks"></div>
-        <button id="grip" aria-label="Move ruler">↔</button
+        <button id="grip" aria-label="Move ruler"><svg width="18" height="18" viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 10h16M7 5l-5 5 5 5m6-10 5 5-5 5"/></svg></button
         ><button id="turn" aria-label="Rotate ruler">↻</button
         ><button id="hideRule" aria-label="Hide ruler">×</button>
       </div>
@@ -385,5 +431,6 @@
     <script src="/studio.js"></script>
     <script src="/persist.js"></script>
     <script src="/dashboard.js"></script>
+    <script src="/feedback.js"></script>
   </body>
 </html>

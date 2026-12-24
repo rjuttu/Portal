@@ -263,7 +263,7 @@ export async function signal(request, DB, binaryFrames = null) {
           changed = true;
         }
         if (m.depart) {
-          if (host && !s.users.slice(1).some(p => p.role !== "Transfer")) {
+          if (host && !s.users.slice(1).some(p => ["Owner","Edit"].includes(p.role))) {
             await DB.batch([
               run("DELETE FROM spaces WHERE id=?", id),
               run("DELETE FROM spaces WHERE id LIKE ?", "relay:" + id + ":%"),
@@ -274,7 +274,8 @@ export async function signal(request, DB, binaryFrames = null) {
           else {
             s.users = s.users.filter(p => p !== user);
             if (host) {
-              const next = s.users.findIndex(p=>p.role !== "Transfer");
+              const owner=s.users.findIndex(p=>p.role==="Owner");
+              const next = owner>=0 ? owner : s.users.findIndex(p=>p.role==="Edit");
               if (next > 0) s.users.unshift(...s.users.splice(next,1));
               s.users[0].role = "Host";
               lock();
@@ -355,7 +356,7 @@ export async function signal(request, DB, binaryFrames = null) {
             }
           }
         }
-        if (host && !m.depart) {
+        if ((host || user.role==="Owner") && !m.depart) {
           if (m.lock) lock();
           if (m.invite && s.users.length < maxSpaceMembers) {
             lock();
@@ -368,7 +369,7 @@ export async function signal(request, DB, binaryFrames = null) {
           }
           if (s.pending && m.approve === s.pending.words) {
             if (
-              m.offer?.type === "offer" &&
+              host && m.offer?.type === "offer" &&
               typeof m.offer.sdp === "string" &&
               m.offer.sdp.length < 24000
             ) {
@@ -379,14 +380,17 @@ export async function signal(request, DB, binaryFrames = null) {
                 signal: { type: "offer", sdp: m.offer.sdp },
               });
             }
-            s.pending.role = m.transferOnly === true ? "Transfer" : "Edit";
+            s.pending.role = m.transferOnly === true ? "Transfer" :
+              m.admitRole===undefined ? "Edit" :
+              (host?["Owner","Edit","Comment","View"]:["Edit","Comment","View"]).includes(m.admitRole) ? m.admitRole : "View";
             s.users.push(s.pending);
             lock();
           }
           if (m.access && typeof m.access === "object") {
             for (const target of s.users.slice(1)) {
+              if(target===user || (!host && target.role==="Owner"))continue;
               const role = m.access[target.id];
-              if (target.role !== "Transfer" && ["View", "Comment", "Edit"].includes(role)) {
+              if (target.role !== "Transfer" && (host?["Owner","View","Comment","Edit"]:["View","Comment","Edit"]).includes(role)) {
                 target.role = role;
                 changed = true;
               }
@@ -396,7 +400,7 @@ export async function signal(request, DB, binaryFrames = null) {
               }
             }
           }
-          if (peer && !Object.is(peer, user)) {
+          if (peer && peer!==s.users[0] && (host || peer.role!=="Owner") && !Object.is(peer, user)) {
             if (m.remove) {
               s.users = s.users.filter((p) => p !== peer);
               changed = true;
@@ -461,9 +465,9 @@ export async function signal(request, DB, binaryFrames = null) {
             roles: Object.fromEntries(s.users.map((p) => [p.id, p.role])),
             id: user.id,
             end: s.end,
-            ...(user === s.users[0]
+            ...(user === s.users[0] || user.role==="Owner"
               ? {
-                  resume: true,
+                  ...(user===s.users[0]?{resume:true}:{}),
                   code: s.code,
                   until: s.until,
                   applicantId: s.pending?.id,

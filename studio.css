@@ -1280,7 +1280,7 @@ dialog.context #bodyPanel button {
   font-size: 14px;
 }
 dialog.context #bodyPanel button:last-child,
-dialog.dropdown:not(.context) #bodyPanel button:last-child {
+dialog.dropdown:not(.context) #bodyPanel button.clearAction {
   color: #c43c58;
   border-top: 1px solid var(--line);
 }
@@ -1786,12 +1786,12 @@ dialog.settings {
 #panel.dropdown:not(.context) {
   margin-right: 76px;
 }
-#panel.dropdown:not(.context) #bodyPanel button:last-child {
+#panel.dropdown:not(.context) #bodyPanel button.clearAction {
   margin-top: 7px;
   color: #c2374a;
   border-radius: 0 0 12px 12px;
 }
-#panel.dropdown:not(.context) #bodyPanel button:last-child svg {
+#panel.dropdown:not(.context) #bodyPanel button.clearAction svg {
   color: inherit;
 }
 #panel.context.menu #bodyPanel {
@@ -2488,8 +2488,9 @@ dialog.settings {
   }
   #home #how .story > div {
     display: grid;
-    grid-template-columns: 34px minmax(0, 1fr);
-    grid-template-rows: 36px auto;
+    grid-template-columns: minmax(0, 1fr);
+    justify-items: center;
+    text-align: center;
     align-content: start;
     gap: 7px 4px;
     min-width: 0;
@@ -2511,8 +2512,8 @@ dialog.settings {
     height: 22px;
   }
   #home #how .story h3 {
-    grid-column: 2;
-    grid-row: 1;
+    grid-column: 1;
+    grid-row: 2;
     align-self: center;
     margin: 0;
     font-size: clamp(11px, 3.3vw, 14px);
@@ -2521,8 +2522,9 @@ dialog.settings {
     overflow-wrap: anywhere;
   }
   #home #how .story p {
-    grid-column: 1 / -1;
-    grid-row: 2;
+    grid-column: 1;
+    grid-row: 3;
+    text-align: center;
     align-self: start;
     margin: 0;
     font-size: clamp(11px, 3vw, 13px);
@@ -2853,7 +2855,7 @@ body.readOnlySpace #pad {pointer-events:none}
   background:var(--panel);color:var(--ink);border:1px solid var(--line);
   border-radius:24px;box-shadow:var(--shadow);font-variant-numeric:tabular-nums;
 }
-#queueButton:before {content:"↗";color:var(--accent);font-size:18px}
+#queueButton:before {content:"↗︎";color:var(--accent);font-size:18px}
 #queueButton:hover {background:var(--soft)}
 
 #panel .dashboard section+section {border-top:1px solid var(--line);margin-top:20px;padding-top:12px}

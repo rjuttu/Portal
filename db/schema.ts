@@ -17,3 +17,8 @@ export const vault=sqliteTable("vault",{
 export const devices=sqliteTable("devices",{
   id:text("id").primaryKey(), owner:text("owner").notNull(), name:text("name").notNull(), created:integer("created").notNull()
 });
+
+export const feedback=sqliteTable("feedback",{
+  id:text("id").primaryKey(), created:integer("created").notNull(),
+  kind:text("kind").notNull(), answers:text("answers").notNull()
+});

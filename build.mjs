@@ -10,6 +10,7 @@ for (const name of [
   "studio.js",
   "persist.js",
   "dashboard.js",
+  "feedback.js",
   "wire.js",
   "style.css",
   "studio.css",

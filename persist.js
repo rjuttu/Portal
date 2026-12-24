@@ -13,7 +13,7 @@
   function snapshot() {
     return {
       id, title: boardTitle.value, paper: paperName, selected:[...sel], listing, compactView,
-      items: items.map(({ mask, ...i }) => editing?.itemId===i.id ? {...i,text:editing.value} : i), serial, z, ox, oy,
+      items: items.map(({ mask, ...i }) => editing?.itemId===i.id ? {...i,text:editing.value} : i), serial, z, ox, oy, overview,
       dark: document.documentElement.classList.contains("dark"),
       savedAt: Date.now()
     };
@@ -211,7 +211,7 @@
   });
   window.addEventListener("pagehide", save);
   onbeforeunload = e => {
-    if (pending || failed) {
+    if (pending || failed || batch?.rows.some(row=>row.status!=="Delivered")) {
       save();
       e.preventDefault();
       e.returnValue = true;
@@ -275,7 +275,7 @@
         }
         if (Object.hasOwn(backgrounds, saved.paper)) setPaper(saved.paper);
         if ([saved.z, saved.ox, saved.oy].every(Number.isFinite) && saved.z > 0) {
-          z = saved.z; ox = saved.ox; oy = saved.oy;
+          overview=!!saved.overview;z = saved.z; ox = saved.ox; oy = saved.oy;
         }
         paint();
       }

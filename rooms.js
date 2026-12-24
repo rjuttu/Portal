@@ -28,6 +28,12 @@ const personPalette = ["#111111","#47505e","#804729","#ba490c","#bd2532","#b3267
   "#ffffff","#cbd0d7","#d2a181","#ffac55","#ff8386","#ffa5d2","#c3a1ff","#8cbaff","#66dce3","#7edca1"];
 const personColorNames = ["Black","Dark gray","Brown","Orange","Red","Pink","Purple","Blue","Aqua","Green",
   "White","Light gray","Sand","Apricot","Coral","Blush","Lavender","Sky","Ice","Mint"];
+function styleEditBadge(button,color) {
+  const index=personPalette.indexOf(color.toLowerCase());
+  const shade=index<0 ? 16 : (index+10)%20;
+  button.style.setProperty("--badge",personPalette[shade]);
+  button.style.setProperty("--badge-ink",shade<10 ? "#ffffff" : "#16121c");
+}
 function applyProfileColor(color) {
   if (!/^#[0-9a-f]{6}$/i.test(color)) return;
   const root = document.documentElement;
@@ -35,8 +41,15 @@ function applyProfileColor(color) {
   root.style.setProperty("--deep", personPalette[personPalette.indexOf(color) % 10] || "#474952");
   root.classList.add("personal");
 }
+function managesSpace(){return !!state?.resume || state?.roles?.[state?.id]==="Owner"}
+function managesPerson(id){
+  return managesSpace() && id!==state.id && id!==state.users[0] && (state.resume || state.roles[id]!=="Owner");
+}
+function roleChoices(role){
+  return role==="Transfer"?["Transfer"]:state.resume?["View","Comment","Edit","Owner"]:["View","Comment","Edit"];
+}
 function accessLabel(role) {
-  return ({ Transfer:"Transfer only", Edit:"Editor", Comment:"Commenter", View:"Viewer" })[role] || "Editor";
+  return ({ Owner:"Owner", Host:"Owner", Transfer:"Transfer only", Edit:"Editor", Comment:"Commenter", View:"Viewer" })[role] || "Editor";
 }
 let chosenPresenceColor = "";
 try {
@@ -56,9 +69,20 @@ document.querySelector("#home .theme").before(homeProfile);
 const boardProfile=el(board,"button");
 boardProfile.id="boardProfile";
 boardProfile.setAttribute("aria-label","Your profile");
-boardTheme.before(boardProfile);
+const peopleStack=el(board,"div");
+peopleStack.id="peopleStack";
+peopleStack.setAttribute("role","group");
+peopleStack.setAttribute("aria-label","Space participants");
+peopleStack.append(boardProfile,presenceDock);
+boardTheme.before(peopleStack);
 homeProfile.onclick=boardProfile.onclick=userMenu;
-presenceDock.onclick=()=>state?.users?.length ? presencePanel() : profilePanel(()=>panel.close());
+presenceDock.onclick=e=>{
+  const id=e.target.closest("[data-peer]")?.dataset.peer;
+  if(e.detail && id && state?.users?.includes(id) && boardPeer(id))return watchView(id);
+  if(state?.users?.length)presencePanel();
+  else profilePanel(()=>panel.close());
+};
+const departing=new Map();
 let presenceSignature = "", activityAt = Date.now(), presenceSentAt = 0, lastPresence = "";
 function personAvatar(id, color, status) {
   const node = document.createElement("span");
@@ -68,9 +92,13 @@ function personAvatar(id, color, status) {
   const lum = rgb.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
     .reduce((n,v,i) => n + v * [.2126,.7152,.0722][i], 0);
   node.style.setProperty("--person-ink", lum > .179 ? "#16121c" : "#fff");
-  node.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4" fill="currentColor"/><path d="M4 21c0-5 3-8 8-8s8 3 8 8" fill="currentColor"/></svg><i></i>';
+  const label=id==="you" || id===state?.id ? alias : device(id);
+  const initials=label.trim().split(/\s+/u).slice(0,2)
+    .map(word=>Array.from(word)[0]).join("").toUpperCase();
+  node.textContent=Array.from(initials).slice(0,2).join("")||"•";
+  node.append(document.createElement("i"));
   node.dataset.status = status;
-  node.title = (id==="you"?alias:device(id)) + " · " + status;
+  node.title = label + " · " + status;
   node.setAttribute("aria-hidden", "true");
   return node;
 }
@@ -94,9 +122,14 @@ function personColor(id) {
   return state?.colors?.[id] || personPalette[Math.max(0, state?.users?.indexOf(id) || 0) % personPalette.length];
 }
 function renderPresence() {
-  const users = state?.users || [];
-  presenceDock.hidden=!users.length;
-  const color=chosenPresenceColor || personPalette[6];
+  const users=state?.users || [];
+  const others=users.filter(id=>id!==state.id);
+  for(const [id,avatar] of departing){
+    if(!users.includes(id))others.splice(Number(avatar.dataset.slot),0,id);
+  }
+  presenceDock.hidden=!others.length;
+  peopleStack.classList.toggle("together",!!others.length);
+  const color=state?.id ? personColor(state.id) : chosenPresenceColor || personPalette[6];
   const status=document.hidden || Date.now()-activityAt>=60000?"Idle":"Active";
   const localKey=JSON.stringify([alias,color,status]);
   if(homeProfile.dataset.key!==localKey){
@@ -106,25 +139,21 @@ function renderPresence() {
     boardProfile.title=alias+" · Your profile";
     boardProfile.replaceChildren(personAvatar("you",color,status));
   }
-  if(!users.length){
-    if(presenceSignature!==localKey){
-      presenceSignature=localKey;
-      presenceDock.replaceChildren(personAvatar("you",color,status));
-      presenceDock.setAttribute("aria-label","Edit your profile");
-      presenceDock.title=alias+" · Edit profile";
-    }
-    return;
-  }
-  presenceDock.setAttribute("aria-label","People in this space");
+
   const statuses = users.map(personStatus);
-  const signature = JSON.stringify([users, state?.names, state?.colors, state?.roles, statuses]);
+  const signature = JSON.stringify([users, others, state?.id, localKey, state?.names, state?.colors, state?.roles, statuses]);
   if (signature === presenceSignature) return;
   presenceSignature = signature;
   presenceDock.replaceChildren();
-  for (const id of users.slice(0, 3)) presenceDock.append(personAvatar(id, personColor(id), personStatus(id)));
-  if (users.length > 3) el(presenceDock, "span", "+" + (users.length - 3)).className = "peopleExtra peopleDesktop";
-  if (users.length > 2) el(presenceDock, "span", "+" + (users.length - 2)).className = "peopleExtra peopleMobile";
-  presenceDock.title = users.length + (users.length===1?" person":" people")+" · View people";
+  for(const id of others.slice(0,3)){
+    const avatar=departing.get(id) || personAvatar(id,personColor(id),personStatus(id));
+    avatar.dataset.peer=id;
+    if(!departing.has(id))avatar.title=device(id)+" · "+accessLabel(state.roles[id])+(boardPeer(id)?" · Show view":"");
+    presenceDock.append(avatar);
+  }
+  if (others.length > 3) el(presenceDock,"span","+"+(others.length-3)).className="peopleExtra peopleDesktop";
+  if (others.length > 2) el(presenceDock,"span","+"+(others.length-2)).className="peopleExtra peopleMobile";
+  presenceDock.title=users.length+" people · View people";
   if (panel.open && heading.textContent === "People") {
     for (const row of bodyPanel.querySelectorAll("[data-person]")) {
       const id = row.dataset.person;
@@ -135,13 +164,90 @@ function renderPresence() {
       if (avatar) avatar.replaceWith(personAvatar(id, personColor(id), personStatus(id)));
       const name = row.querySelector(".personName");
         const tag = row.querySelector(".roleTag");
-        if (tag) tag.textContent = id === users[0] ? "Host" : accessLabel(state.roles?.[id]);
+        if (tag) tag.textContent = id === users[0] ? "Owner" : accessLabel(state.roles?.[id]);
       if (name) name.textContent = device(id) + (id === state.id ? " · You" : "");
     }
     if (bodyPanel.querySelectorAll("[data-person]").length !== users.length) presencePanel();
   }
 }
-let sharePointer = false;
+let sharePointer = false, shareView=true, watched=null, lastFrame, framePoll, frameExpiry, initialFrame;
+try{shareView=localStorage.getItem("portal-view-outline")!=="off"}catch{}
+let priorCamera,frameCamera;
+const viewFrame=el(surface,"div");
+viewFrame.className="viewFrame";
+viewFrame.hidden=true;
+const closeFrame=el(board,"button");
+closeFrame.id="closeFrame";closeFrame.hidden=true;
+closeFrame.onclick=stopWatching;
+const frameLabel=el(closeFrame,"span");
+const frameCross=el(closeFrame,"b","×");
+frameCross.setAttribute("aria-hidden","true");
+function labelFrame(id){
+  frameLabel.textContent=device(id)+" · "+accessLabel(state.roles[id]);
+  closeFrame.title="Close view of "+device(id);
+  closeFrame.setAttribute("aria-label",closeFrame.title);
+  viewFrame.style.setProperty("--peer",personColor(id));
+}
+function stopWatching(){
+  clearInterval(framePoll);clearTimeout(frameExpiry);
+  watched=null;lastFrame=null;viewFrame.hidden=closeFrame.hidden=true;
+  if(priorCamera && frameCamera && !overview && !listing &&
+    z===frameCamera.z && ox===frameCamera.ox && oy===frameCamera.oy){
+    ({z,ox,oy}=priorCamera);view();
+  }
+  priorCamera=frameCamera=null;
+}
+function updateViewFrame(){
+  if(!lastFrame || !watched)return;
+  viewFrame.hidden=listing;
+  const [x,y,w,h]=lastFrame;
+  const left=x*z+ox,top=y*z+oy;
+  if(initialFrame && !overview && !listing){
+    initialFrame=false;
+    priorCamera={z,ox,oy};
+    z=Math.min(z,(innerWidth-48)/w,Math.max(48,innerHeight-280)/h);
+    ox=innerWidth/2-(x+w/2)*z;oy=innerHeight/2-(y+h/2)*z;
+    frameCamera={z,ox,oy};view();return;
+  }
+  Object.assign(viewFrame.style,{left:left+"px",top:top+"px",width:w*z+"px",height:h*z+"px"});
+}
+function watchView(id){
+  panel.close();
+  if(watched===id)return stopWatching();
+  stopWatching();
+  if(!boardPeer(id) || !peers.get(id)?.live)return say("View unavailable");
+  if(listing){listing=false;paint()}
+  watched=id;initialFrame=true;
+  labelFrame(id);closeFrame.hidden=false;
+  const ask=()=>{
+    const peer=peers.get(id);
+    if(!boardPeer(id)||!peer)return stopWatching();
+    if(peer.dc?.readyState!=="open")return;
+    if(!document.hidden && peer.dc.bufferedAmount<32768)
+      try{peer.dc.send(JSON.stringify({viewRequest:true}))}catch{stopWatching()}
+  };
+  framePoll=setInterval(ask,400);
+  frameExpiry=setTimeout(()=>{stopWatching();say("View unavailable")},10000);
+  ask();
+}
+function viewMessage(p,id,m){
+  if(!boardPeer(id)||peers.get(id)!==p||!p.live)return;
+  if(m.viewRequest===true){
+    const now=performance.now();
+    if(now-(p.lastViewRequest??-Infinity)<250 || p.dc.bufferedAmount>32768)return;
+    p.lastViewRequest=now;
+    const bounds=shareView&&!board.hidden&&!listing&&!document.hidden&&!reconnecting ?
+      [-ox/z,-oy/z,innerWidth/z,innerHeight/z] : null;
+    try{p.dc.send(JSON.stringify({viewBounds:bounds}))}catch{}
+    return;
+  }
+  if(watched!==id)return;
+  const frame=m.viewBounds;
+  if(frame===null){stopWatching();say("This view is private or unavailable");return}
+  if(!Array.isArray(frame)||frame.length!==4||!frame.every(n=>Number.isFinite(n)&&Math.abs(n)<=1e7)||frame[2]<1||frame[3]<1)return;
+  clearTimeout(frameExpiry);frameExpiry=setTimeout(stopWatching,5000);
+  lastFrame=frame;updateViewFrame();
+}
 function hideCursor(p) {
   clearTimeout(p.cursorTimeout);
   p.cursorNode?.remove();
@@ -193,6 +299,8 @@ function presencePanel() {
   const out = sheet("People");
   out.className = "peoplePanel";
   if (boardPeer(state.id)) {
+    const bounds=checkBox("Share my Board view outline",shareView);
+    bounds.onchange=()=>{shareView=bounds.checked;try{localStorage.setItem("portal-view-outline",shareView?"on":"off")}catch{}};
     const toggle=checkBox("Show my pointer on the Board",sharePointer);
     toggle.onchange=()=>{
       if (!toggle.checked) broadcastCursor(null);
@@ -207,15 +315,17 @@ function presencePanel() {
     const name = btn(device(id) + (id === state.id ? " · You" : ""), () =>
       id === state.id ? profilePanel() : personDetails(id), false, row);
     name.className = "personName";
+    if(id!==state.id && boardPeer(id))row.onclick=e=>{if(e.target.closest(".personAvatar"))watchView(id)};
     if (id === state.id) {
       const edit = btn("", () => profilePanel(), false, row);
       edit.className = "personEdit";
+      styleEditBadge(edit,personColor(id));
       edit.title = "Edit your profile";
       edit.setAttribute("aria-label", edit.title);
       edit.innerHTML = glyph("Pencil");
     }
     name.title = device(id);
-    el(row, "span", state.users[0] === id ? "Host" : accessLabel(state.roles?.[id])).className = "roleTag";
+    el(row, "span", state.users[0] === id ? "Owner" : accessLabel(state.roles?.[id])).className = "roleTag";
     row.append(statusBadge(id));
   }
 }
@@ -226,16 +336,18 @@ function userMenu(){
   row.className="userIdentity";
   const avatar=el(row,"div");
   avatar.className="editableAvatar";
-  avatar.append(personAvatar("you",chosenPresenceColor||personPalette[6],"Active"));
+  const color=state?.id ? personColor(state.id) : chosenPresenceColor||personPalette[6];
+  avatar.append(personAvatar("you",color,"Active"));
   const label=el(row,"div");
   el(label,"strong",alias);
-  el(label,"small",state?.users ? (state.id===state.users[0]?"Host":accessLabel(state.roles?.[state.id]))+" · "+boardTitle.value : "Local profile");
+  el(label,"small",state?.users ? (state.id===state.users[0]?"Owner":accessLabel(state.roles?.[state.id]))+" · "+boardTitle.value : "Local profile");
 
   btn("Settings",portalSettings);
   btn("Dashboard",dashboard);
   if(state?.users)btn("People",presencePanel);
   icons(out);
   const pencil=btn("",()=>profilePanel(userMenu),false,avatar);
+  styleEditBadge(pencil,color);
   pencil.title="Edit profile";
   pencil.setAttribute("aria-label",pencil.title);
   pencil.innerHTML=glyph("Pencil");
@@ -320,15 +432,16 @@ function personDetails(id) {
   el(row, "b", device(id));
   row.append(statusBadge(id));
   const role = state.roles?.[id] || "View";
-  if (!state.resume || id === state.id) {
-    el(out, "p", id === state.users[0] ? "Host" : "Access · " + role);
+  if(boardPeer(id))btn(watched===id?"Hide view":"Show view",()=>watchView(id));
+  if (!managesPerson(id)) {
+    el(out,"p","Access · "+accessLabel(role));
     btn("Back to people", presencePanel);
     return;
   }
   el(out, "h3", "Access");
   const pick = el(out, "select");
   pick.setAttribute("aria-label", "Access for " + device(id));
-  for (const r of role==="Transfer"?["Transfer"]:["View","Comment","Edit"]) el(pick, "option", r);
+  for (const r of roleChoices(role)) el(pick, "option", r);
   pick.value = role;
   btn("Save access", () => {
     post({access:{[id]:pick.value}});
@@ -372,7 +485,7 @@ function nameControl(back = sharing, joining = false) {
   button.title = "Edit your profile";
   button.append(personAvatar(state?.id || "you", chosenPresenceColor || (state?.id ? personColor(state.id) : personPalette[6]), "Active"));
   el(button, "strong", alias);
-  el(button, "span", joining ? "Editor" : state?.resume ? "Host" : accessLabel(state?.roles?.[state?.id])).className = "roleTag";
+  el(button, "span", joining ? "Guest" : state?.resume ? "Owner" : accessLabel(state?.roles?.[state?.id])).className = "roleTag";
 }
 const device = (x) =>
   state?.names?.[x] ||
@@ -395,8 +508,9 @@ function warmConnection(id) {
   }
 }
 const grants = new Map();
-function admit(pending, history = [], transferOnly = false) {
+function admit(pending, history = [], transferOnly = false, admitRole="Edit") {
   if (!state?.applicantId || pending !== state.pending) return;
+  if(batch?.pairing && transferOnly)batch.expected=state.applicantId;
   grants.set(state.applicantId, new Set(history));
   const pc = waitingOffer?.pc;
   const offer =
@@ -404,11 +518,12 @@ function admit(pending, history = [], transferOnly = false) {
     pc.localDescription?.sdp?.length < 24000
       ? pc.localDescription.toJSON()
       : undefined;
-  post({ approve: pending, offer, transferOnly });
+  post({ approve: pending, offer, transferOnly, admitRole });
 }
 let reconnectTimeout;
 function reset(t) {
   clearTimeout(reconnectTimeout);
+  stopWatching();departing.clear();
   sharePointer=false;
   if (batch?.running) batch.controller.abort();
   warmConnection(null);
@@ -508,15 +623,27 @@ function connect(m) {
     const approved = state?.words && m.users;
     const change = state?.users && m.users?.join() !== state.users.join();
     const extended = state?.end && (m.end === 0 || m.end > state.end);
+    if(change && m.users && state.id===m.id){
+      for(const id of state.users){
+        if(id===state.id || m.users.includes(id))continue;
+        const avatar=personAvatar(id,personColor(id),"Disconnected");
+        avatar.classList.add("departing");
+        avatar.dataset.slot=Math.min(1,state.users.filter(x=>x!==state.id).indexOf(id));
+        departing.set(id,avatar);
+        setTimeout(()=>{if(departing.get(id)===avatar){departing.delete(id);renderPresence()}},850);
+        if(watched===id)stopWatching();
+      }
+    }
     state = m;
-    if (m.applicantId) warmConnection(m.applicantId);
+    if(watched && m.users?.includes(watched))labelFrame(watched);
+    if (m.applicantId && m.resume) warmConnection(m.applicantId);
     if (panel.open && heading.textContent === "Manage users" && change)
       manageUsers();
     if (extended) {
       if (heading.textContent === "Space closing soon") panel.close();
       say("Space extended");
     }
-    if (!boardPeer(state.id)) sharePointer=false;
+    if (!boardPeer(state.id)) {sharePointer=false;stopWatching()}
     for (const [id,p] of peers) if(!boardPeer(id)) hideCursor(p);
     if (m.paused) return pauseRoom();
     if (reconnecting) {
@@ -534,9 +661,8 @@ function connect(m) {
       version++;
       say("Board membership updated");
     }
-    if (m.pending && (!panel.open || heading.textContent === "Invite"))
-      sheet("Invite");
-    else if (m.pending) say("New request · open Invite");
+    if (m.pending && !panel.open) sheet("Invite");
+    else if (m.pending && heading.textContent!=="Invite") say("New request · open Invite");
     if (panel.open && (approved || heading.textContent === "Join"))
       panel.close();
     for (const [x, p] of peers)
@@ -599,6 +725,10 @@ function connect(m) {
           negotiate(p, x).catch(() => requestFallback(p, x));
         } else pc.ondatachannel = (e) => bind(p, x, e.channel);
       }
+    if(batch?.pairing && !batch.id && (approved || (batch.expected && peers.has(batch.expected)))){
+      delete batch.pairing;delete batch.expected;
+      if(!panel.open || heading.textContent==="Invite")quickSend();
+    }
     if (!m.applicantId) warmConnection(null);
     if (change || approved) for (const i of items) refreshCaption(i);
     for (const [id, p] of peers)
@@ -625,14 +755,9 @@ function joinRoom(value = "") {
     () => {
       let v = a.value.trim();
       if (v.includes("#")) {
-        try {
-          const url = new URL(v);
-          v = url.origin === location.origin ? url.hash.slice(1) : "";
-        } catch {
-          v = "";
-        }
-      }
-      v = v.replace(/[\s-]/g, "");
+        const prefix=location.origin+"/#";
+        v=v.startsWith(prefix) ? v.slice(prefix.length) : "";
+      } else v=v.replace(/[\s-]/g, "");
       if (!/^\d{6}$/.test(v)) {
         a.setCustomValidity(
           "Use six digits or a link from this Portal address.",
@@ -681,7 +806,7 @@ function switchRoom(request) {
   if (state || items.length || past.length)
     departure("Switch spaces?", "Switch spaces", proceed,
       "Your current board will be saved on this device. The new space opens with its own board." +
-      (state?.resume && state.users.length > 1 ? " Host control passes to the next participant." : ""));
+      (state?.resume && state.users.length > 1 ? (state.users.slice(1).some(id=>["Owner","Edit"].includes(state.roles[id]))?" Control passes to another owner or editor.":" The Space will end for everyone.") : ""));
   else proceed();
 }
 let workspaceSwitching = false;
@@ -713,8 +838,10 @@ async function changeWorkspace(target = null, after = null, end = false) {
     past = [];
     future = [];
     received.clear();
+    latest.hidden=true;latest.onclick=null;latest.removeAttribute("aria-label");
     copiedFile = null;
     last = gesture = null;
+    overview=!!saved?.overview;hintDismissed=false;
     listing = !!saved?.listing;
     compactView = !!saved?.compactView;
     sel = new Set(items.filter(i=>saved?.selected?.includes(i.id)).map(i=>i.id));
@@ -826,7 +953,7 @@ function roomInfo() {
     btn("Invite", sharing, true);
     return;
   }
-  if (state.resume) {
+  if (managesSpace()) {
     if (state.discovery) el(out, "b", "Visible as " + state.discovery.alias);
     el(
       out,
@@ -925,7 +1052,7 @@ function render() {
   renderPresence();
   if (!canModifyBoard() && !document.body.classList.contains("readOnlySpace")) stopPen();
   document.body.classList.toggle("readOnlySpace", !canModifyBoard());
-  hint.hidden = !!items.length || !canModifyBoard();
+  hint.hidden = hintDismissed || !!items.length || !canModifyBoard();
   document.querySelector(".right .primary").textContent = state
     ? "Invite"
     : "Invite";
@@ -953,7 +1080,7 @@ function render() {
       : state?.pending
         ? "Request"
         : "Private";
-  if (panel.open && heading.textContent === "Invite") sharing();
+  if (panel.open && heading.textContent === "Invite" && (!state?.pending || bodyPanel.dataset.kind!=="room" || bodyPanel.dataset.pending!==state.pending)) sharing();
   if (panel.open && heading.textContent==="Quick Send" && batch && !batch.running) quickSend();
 }
 function sharing() {
@@ -970,6 +1097,7 @@ function sharing() {
   const room = sheet("Invite");
   room.dataset.generation = version;
   room.dataset.kind = "room";
+  room.dataset.pending=state.pending||"";
   if (state.words) {
     el(room, "h3", "◈ " + state.words);
     el(room, "p", "Compare with the host. Waiting for approval…");
@@ -977,7 +1105,7 @@ function sharing() {
     return;
   }
   const { users, id, pending, code, qr, until, end } = state,
-    host = users[0] === id;
+    host = managesSpace();
 
   nameControl();
   el(
@@ -989,14 +1117,22 @@ function sharing() {
     el(room, "b", state.applicant || "New device");
     el(room, "h3", "◈ " + pending);
     el(room, "p", "Compare with the other device before approving.");
-    el(room,"small","Admit lets this person edit new work. Transfer only limits them to direct sends.");
+    const access=el(room,"label","Access");
+    access.className="admitAccess";
+    const role=el(access,"select");
+    role.setAttribute("aria-label","Access on admission");
+    for(const value of roleChoices())el(role,"option",value);
+    role.value="Edit";
+    const note=el(room,"small");
+    role.onchange=()=>{note.textContent=({Owner:"Can edit, invite people and manage non-owners.",Edit:"Can add, change and remove Board items.",Comment:"Can view and comment on shared work.",View:"Can read and download shared work."})[role.value]};
+    role.onchange();
     const history = items.filter(i => !i.direct && !i.receivedCopy && !i.from && i.id !== editing?.itemId);
     const label = el(room,"label");
     const include = el(label,"input");
     include.type = "checkbox";
     include.disabled = !history.length;
     label.append(" Include my earlier items (" + history.length + ")");
-    btn("Admit", () => admit(pending, include.checked ? history.map(i=>i.id) : []), true);
+    btn("Admit", () => admit(pending, include.checked ? history.map(i=>i.id) : [],false,role.value), true);
     btn("Transfer only", () => admit(pending, [], true));
     btn("Decline", () => post({ lock: true }));
   } else if (code) {
@@ -1090,13 +1226,13 @@ function manageUsers() {
     row.className = "accessRow";
     el(row, "b", device(id) + (state.id === id ? " · You" : ""));
     const role = state.roles?.[id] || "View";
-    if (!state.resume || id === state.id) {
-      el(row, "span", id === state.users[0] ? "Host" : role);
+    if (!managesPerson(id)) {
+      el(row, "span", accessLabel(role));
       continue;
     }
     const pick = el(row, "select");
     pick.setAttribute("aria-label", "Access for " + device(id));
-    for (const name of role==="Transfer"?["Transfer"]:["View", "Comment", "Edit"]) el(pick, "option", name);
+    for (const name of roleChoices(role)) el(pick, "option", name);
     pick.value = role;
     pick.onchange = () => changes.set(id, pick.value);
     const remove = btn(
@@ -1110,7 +1246,7 @@ function manageUsers() {
       row,
     );
   }
-  if (state.resume)
+  if (managesSpace())
     btn(
       "Save",
       () => {
@@ -1156,6 +1292,7 @@ function settingsPanel(scope) {
   btn("Profile",()=>profilePanel(back));
   btn("Display",()=>displaySettings(back));
   btn("Shortcuts",keyGuide);
+  btn("Feedback",()=>openFeedback("feedback"));
   if(local){icons(advanced);return}
   section("Portal");
   btn("Account",accountSettings);
@@ -1203,6 +1340,16 @@ function receive(value, m, x) {
   if (m.layout?.live && (!boardPeer(x) || !canRevise(x))) return;
   if(m.layout?.revision){
     const peer=peers.get(x);
+    if(peer?.revisions && boardPeer(x) && canRevise(x) && m.layout.ink && value instanceof File && value.type==="image/png" && typeof m.layout.revision==="string"){
+      const record=[...peer.live || []].find(([,r])=>r.key===m.layout.revision);
+      const stroke=record && items.find(i=>i.id===record[0] && i.ink);
+      if(stroke){
+        stroke.file=value;delete stroke.mask;
+        record[1].sig.inkFile=value;
+        paint(true);syncBoards();
+      }
+      return;
+    }
     if(peer?.revisions && boardPeer(x) && canRevise(x) && typeof value==="string" && typeof m.layout.revision==="string"){
       const {revision,name,x:left,y,w,h}=m.layout;
       reviseShared(peer,x,{revise:revision,name,x:left,y,w,h,text:value});
@@ -1227,6 +1374,7 @@ function receive(value, m, x) {
   if (typeof a.name === "string") i.name = a.name;
   i.receivedCopy = true;
   i.direct = !a.live;
+  if(i.direct)replyPeers.set(i,{id:x,session:peers.get(x).session,name:device(x)});
   i.from = device(x);
   if (x === state?.users?.[0]) {
     i.source = x;
@@ -1239,6 +1387,7 @@ function receive(value, m, x) {
       (t) => t.livePeer === peers.get(x).session && t.liveKey === a.live,
     );
     if (old) {
+      if(old.ink && i.ink){old.file=i.file;delete old.mask;}
       Object.assign(old, {
         text: i.text,
         name: i.name,
@@ -1270,10 +1419,20 @@ function receive(value, m, x) {
   for (const stack of [past, future])
     for (const snapshot of stack) snapshot.push({ ...i });
   paintReceived();
+  if(i.direct && !i.ink){
+    clearTimeout(latest.hideTimer);
+    latest.hidden=false;
+    latest.setAttribute("aria-label","Received items");
+    latest.textContent="Received · "+i.name.slice(0,24)+" ↗︎";
+    latest.onclick=()=>{latest.hidden=true;receivedItems(i)};
+    return;
+  }
+  if(!latest.hidden && latest.hasAttribute("aria-label"))return;
+  latest.removeAttribute("aria-label");
   latest.hidden = !!i.ink || listing;
   latest.textContent = i.ink
-    ? "Show latest drawing ↗"
-    : "Show " + i.name.slice(0, 28) + " ↗";
+    ? "Show latest drawing ↗︎"
+    : "Show " + i.name.slice(0, 28) + " ↗︎";
   clearTimeout(latest.hideTimer);
   latest.hideTimer = setTimeout(() => (latest.hidden = true), 3200);
   latest.onclick = () => {
@@ -1307,7 +1466,7 @@ function itemDiscussion(i) {
       sheet("Comments");
       for (const line of i.comments) el(bodyPanel, "p", line);
     });
-  if (i.source !== host || !i.reference || !["Comment", "Edit"].includes(role))
+  if (i.source !== host || !i.reference || !["Comment", "Edit","Owner"].includes(role))
     return;
   function send(kind, value) {
     const dc = peers.get(host)?.dc;
@@ -1361,7 +1520,7 @@ function discussion(x, m) {
     return;
   const rec = sharedCopies.get(m.ref),
     role = state.roles?.[x];
-  if (!rec || rec.x !== x || !["Comment", "Edit"].includes(role)) return;
+  if (!rec || rec.x !== x || !["Comment", "Edit","Owner"].includes(role)) return;
   const i = items.find((t) => t.id === rec.id);
   if (!i) return;
   if (m.discussion === "comment") {
@@ -1385,9 +1544,10 @@ function discussion(x, m) {
   }
 }
 
-const itemState = ({ name, x, y, w, h, text }) => ({ name, x, y, w, h, text });
+const itemState = ({ name, x, y, w, h, text, ink, file }) => ({ name, x, y, w, h, text, inkFile:ink ? file : undefined });
 const unchanged = (a, b) =>
   a &&
+  a.inkFile === (b.ink ? b.file : undefined) &&
   a.text === b.text &&
   a.name === b.name &&
   a.x === b.x &&
@@ -1398,7 +1558,7 @@ function boardPeer(id) {
   return !!state?.users?.includes(id) && state.roles?.[id] !== "Transfer" && state.roles?.[state.id] !== "Transfer";
 }
 function canRevise(id) {
-  return id === state?.users?.[0] || state?.roles?.[id] === "Edit";
+  return id === state?.users?.[0] || ["Edit","Owner"].includes(state?.roles?.[id]);
 }
 function canModifyBoard() {
   return !state?.users || canRevise(state.id);
@@ -1452,12 +1612,13 @@ function sendRevisions(p) {
     const message = JSON.stringify(p.geometry && rec.sig?.text===text
       ? { revise:key, geometry:true, name, x, y, w, h }
       : { revise:key, name, text, x, y, w, h });
-    if (new Blob([message]).size < 60000) p.dc.send(message);
-    else if (p.revisions && !i.file) {
+    const inkChanged=i.ink && rec.sig?.inkFile!==i.file;
+    if (!inkChanged && new Blob([message]).size < 60000) p.dc.send(message);
+    else if (p.revisions && (!i.file || inkChanged)) {
       if (p.sending || rec.retryAt>Date.now()) continue;
       p.sending=true;
       const channel=p.dc;
-      const layout={revision:key,key:crypto.randomUUID(),name,x,y,w,h};
+      const layout={revision:key,key:crypto.randomUUID(),name,x,y,w,h,ink:!!i.ink};
       transfer(p,blob(i),version,layout).then(()=>{
         if(p.incoming.get(key)===rec) rec.sig=sig;
         rec.failures=0;
@@ -1465,7 +1626,7 @@ function sendRevisions(p) {
         if(channel===p.dc && channel.readyState==="open") channel.send(JSON.stringify({stop:true}));
         rec.failures=(rec.failures||0)+1;
         rec.retryAt=Date.now()+Math.min(30000,1000*2**rec.failures);
-        say("Note update interrupted · retrying");
+        say("Update interrupted · retrying");
       }).finally(()=>{p.sending=false;syncBoards()});
       continue;
     } else say("Update the other device to sync this long edit.");
@@ -1551,7 +1712,7 @@ async function syncPeer(x, p, ids) {
     syncing++;
     async function deliver() {
       try {
-        if (prior && (i.file || (p.geometry && prior.sig.text===original))) {
+        if (prior && prior.sig.inkFile===sig.inkFile && (i.file || (p.geometry && prior.sig.text===original))) {
           p.dc.send(JSON.stringify({ moveCopy: layout }));
         } else {
           if (compact) await sendCompact(p, blob(i), layout);

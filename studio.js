@@ -64,6 +64,14 @@ if ("serviceWorker" in navigator)
     .register("/sw.js")
     .catch(() => say("Offline launch unavailable"));
 const paths = {
+  Feedback:"M7 18H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-5 4zM8 9h8M8 13h5",
+  Quick:"M3 10 21 3l-7 18-3-8-8-3ZM11 13 21 3",
+  Received:"M12 3v11m-4-4 4 4 4-4M4 9l-2 7v5h20v-5l-2-7M2 16h6l2 2h4l2-2h6",
+  Library:"M4 4v16M8 4v16M12 6v14M16 4l5 15",
+  Dashboard:"M3 3h7v11H3zM14 3h7v6h-7zM3 18h7v3H3zM14 13h7v8h-7z",
+  Compact:"M4 5h16M4 10h16M4 15h16M4 20h16",
+  Full:"M3 4h18v6H3zM3 14h18v6H3z",
+  Back:"M10 5l-7 7 7 7M3 12h18",
   Lock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0v3 M12 14v3",
   Unlock: "M5 10h14v11H5z M8 10V7a4 4 0 0 1 8 0 M12 14v3",
   List: "M8 6h13M8 12h13M8 18h13M3 6h1M3 12h1M3 18h1",
@@ -402,7 +410,7 @@ function resetDemo() {
   assignments[j] = 2;
 }
 resetDemo();
-replay.textContent = "▶ Play handoff";
+replay.textContent = "▶︎ Play handoff";
 replay.setAttribute("aria-label", "Play handoff");
 replay.onclick = () => {
   replay.setAttribute("aria-label", "Replay handoff");
@@ -471,6 +479,8 @@ const backgrounds = {
   Crosses: "radial-gradient(ellipse 3.6px 0.9px at center,var(--dot) 80%,transparent 100%),radial-gradient(ellipse 0.9px 3.6px at center,var(--dot) 80%,transparent 100%)",
   Diagonal:
     "linear-gradient(45deg,transparent 48%,var(--dot) 49% 51%,transparent 52%)",
+  "Diagonal ↗":
+    "linear-gradient(-45deg,transparent 48%,var(--dot) 49% 51%,transparent 52%)",
   Diamond:
     "linear-gradient(-45deg,transparent 48%,var(--dot) 49% 51%,transparent 52%),linear-gradient(45deg,transparent 48%,var(--dot) 49% 51%,transparent 52%)",
   Plain: "none",
@@ -482,7 +492,7 @@ function setPaper(name) {
   view();
   surface.style.backgroundImage = backgrounds[name];
   pattern.dataset.paper = name;
-  pattern.title = "Canvas · " + name;
+  pattern.title = "Canvas · " + (name === "Diamond" ? "Diagonal grid" : name);
   pattern.style.setProperty(
     "--surface",
     backgrounds[name] ||
@@ -494,21 +504,17 @@ function patterns() {
   panel.classList.add("canvasPicker");
   const grid = el(bodyPanel, "div");
   grid.className = "swatches";
-  for (const name of [
-    "Plain",
-    "Dark",
-    "Checks",
-    "Radial",
-    "Dots",
-    "Grid",
-    "Horizontal",
-    "Vertical",
-    "Diagonal",
-    "Crosses",
-    "Diamond",
-    "Triangles",
-  ]) {
-    const bg = backgrounds[name];
+  const rows = [
+    ["Plain", "Dark"],
+    ["Checks", "Radial"],
+    ["Grid", "Diamond"],
+    ["Vertical", "Diagonal"],
+    ["Horizontal", "Triangles"],
+    ["Dots", "Crosses"],
+  ];
+  for (const name of rows.flat()) {
+    const flip = name === "Diagonal" && (paperName === name || paperName === "Diagonal ↗");
+    const bg = backgrounds[flip ? paperName : name];
     const b = btn(
       name === "Diamond" ? "Diagonal grid" : name,
       () => {
@@ -516,14 +522,20 @@ function patterns() {
           listing = false;
           paint();
         }
-        setPaper(name);
+        setPaper(flip && paperName === "Diagonal" ? "Diagonal ↗" : name);
         panel.close();
       },
       false,
       grid,
     );
     b.title = b.textContent;
-    b.setAttribute("aria-pressed", name === paperName);
+    b.setAttribute("aria-pressed", flip || name === paperName);
+    if (flip) {
+      b.title = paperName === name ? "Flip diagonal to rise from left to right" : "Flip diagonal to fall from left to right";
+      b.setAttribute("aria-description", b.title);
+      b.classList.add("flipDiagonal");
+      b.insertAdjacentHTML("beforeend",'<svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"><path d="M2 5h12l-3-3m3 9H2l3 3"/></svg>');
+    }
     const sw = el(b, "div");
     sw.className = "dots";
     sw.dataset.paper = name;
@@ -565,7 +577,7 @@ const pens = {
   Line: { ...defaults },
   Shapes: { ...defaults },
   Text: { ...defaults },
-  Eraser: { ...defaults, width: 18 },
+  Eraser: { ...defaults, width: 9, mode:"Whole stroke" },
 };
 const guide = { x: innerWidth / 2, y: innerHeight / 2, angle: 0 };
 function adjustRule() {
@@ -626,6 +638,7 @@ function syncTools() {
   board.classList.toggle("inking", !pad.hidden);
 }
 function stopPen() {
+  if(drawing?.tool==="Eraser")finishErase(drawing,true);
   drawing = null;
   active = "Move";
   syncTools();
@@ -674,7 +687,22 @@ for (const name of [
         "Angle in degrees",
         Math.round((guide.angle * 1800) / Math.PI) / 10,
       );
+      const controls=el(bodyPanel,"div");
+      controls.className="angleControls";
+      const row=el(controls,"label","Angle (°)");
+      const slider=el(row,"input");
+      slider.type="range";
+      slider.min=-180;slider.max=180;slider.step=1;
+      slider.setAttribute("aria-label","Ruler angle");
+      controls.append(angle);
       angle.type = "number";
+      const reflect=()=>{
+        const deg=angle.valueAsNumber%360;
+        slider.value=deg>180 ? deg-360 : deg< -180 ? deg+360 : deg;
+      };
+      reflect();
+      slider.oninput=()=>{angle.value=slider.value};
+      angle.oninput=()=>{if(angle.value!=="")reflect()};
       angle.step = "any";
       angle.required = true;
       const set = () => {
@@ -689,7 +717,7 @@ for (const name of [
       angle.onkeydown = (e) => {
         if (e.key === "Enter") set();
       };
-      angle.select();
+      slider.focus();
       return;
     }
     if (name === "Move") {
@@ -770,6 +798,18 @@ function styles(name) {
   }
   const opts = el(out, "div");
   opts.className = "props";
+  if(name==="Eraser"){
+    opts.classList.add("eraseProps");
+    const modes=el(opts,"div");
+    modes.className="eraseModes";
+    for(const mode of ["Whole stroke","Partial"]){
+      const control=btn(mode,()=>{
+        p.mode=mode;
+        for(const button of modes.children)button.setAttribute("aria-pressed",button===control);
+      },false,modes);
+      control.setAttribute("aria-pressed",p.mode===mode);
+    }
+  }
   function option(k, label, values) {
     const row = el(opts, "label", label);
     const n = el(row, Array.isArray(values) ? "select" : "input");
@@ -781,7 +821,8 @@ function styles(name) {
       n.max = values;
     }
     n.value = p[k];
-    const o = el(row, "output", n.type === "range" ? p[k] : "");
+    if(n.tagName==="SELECT"){n.onchange=()=>{p[k]=n.value};return;}
+    const o = el(row, "output",p[k]);
     n.oninput = () => {
       if (n.type === "range") ((p[k] = +n.value), (o.value = n.value));
       else p[k] = n.value;
@@ -818,11 +859,10 @@ function styles(name) {
   if (["Line", "Pencil"].includes(name)) {
     const ends = [
       "None",
-      "Open dot",
-      "Closed dot",
       "Open arrow",
       "Closed arrow",
     ];
+    opts.classList.add("endProps");
     option("start", "Start", ends);
     option("end", "End", ends);
   }
@@ -976,12 +1016,9 @@ function trace(ctx, s) {
       ctx.rotate(Math.atan2(b - d, a - c));
       ctx.beginPath();
       const unit = 5 + s.width;
-      if (kind.endsWith("dot")) ctx.arc(0, 0, unit * 0.73, 0, Math.PI * 2);
-      else {
-        ctx.moveTo(-unit * 1.6, -unit);
-        ctx.lineTo(0, 0);
-        ctx.lineTo(-unit * 1.6, unit);
-      }
+      ctx.moveTo(-unit * 1.6, -unit);
+      ctx.lineTo(0, 0);
+      ctx.lineTo(-unit * 1.6, unit);
       if (kind.startsWith("Closed")) ctx.fill();
       else ctx.stroke();
       ctx.restore();
@@ -1067,41 +1104,80 @@ function commitInk(s) {
   syncBoards();
   paint();
 }
-function eraseAt([x, y]) {
-  const radius = pens.Eraser.width / 2;
-  for (const i of items.slice().reverse()) {
-    if (!i.ink) continue;
-    const rx = x - ox - i.x * z,
-      ry = y - oy - i.y * z;
-    if (
-      rx < -radius ||
-      ry < -radius ||
-      rx > i.w * z + radius ||
-      ry > i.h * z + radius
-    )
-      continue;
-    const m = i.mask;
-    if (m) {
-      const a = m.width / (i.w * z),
-        b = m.height / (i.h * z);
-      const data = m
-        .getContext("2d")
-        .getImageData(
-          (rx - radius) * a,
-          (ry - radius) * b,
-          Math.min(512, Math.max(1, radius * 2 * a)),
-          Math.min(512, Math.max(1, radius * 2 * b)),
-        ).data;
-      if (!data.some((v, k) => k % 4 === 3 && v)) continue;
+// Preview on copies so cancellation and Undo keep the original PNG and hit mask.
+function eraseAt([x,y]){
+  const s=drawing,r=s.width;
+  const [u,v]=s.lastErase || [x,y];
+  s.lastErase=[x,y];
+  s.cuts ??= new Map();
+  for(const i of items){
+    if(!i.ink || !i.mask)continue;
+    const left=ox+i.x*z,top=oy+i.y*z,w=i.w*z,h=i.h*z;
+    if(Math.max(u,x)+r<left || Math.min(u,x)-r>left+w ||
+       Math.max(v,y)+r<top || Math.min(v,y)-r>top+h)continue;
+    let cut=s.cuts.get(i);
+    if(cut?.whole)continue;
+    const mask=cut?.canvas || i.mask;
+    const a=mask.width/w,b=mask.height/h;
+    if(!cut || s.mode==="Whole stroke"){
+      const l=Math.max(0,Math.floor((Math.min(x,u)-left-r)*a));
+      const t=Math.max(0,Math.floor((Math.min(y,v)-top-r)*b));
+      const width=Math.min(mask.width,Math.ceil((Math.max(x,u)-left+r)*a))-l;
+      const height=Math.min(mask.height,Math.ceil((Math.max(y,v)-top+r)*b))-t;
+      if(width<=0||height<=0)continue;
+      const pixels=mask.getContext("2d").getImageData(l,t,width,height).data;
+      const dx=x-u,dy=y-v,len=dx*dx+dy*dy;
+      let hit=false;
+      for(let k=3;k<pixels.length;k+=4){
+        if(!pixels[k])continue;
+        const j=k>>2,px=left+(l+j%width+.5)/a-u,py=top+(t+Math.floor(j/width)+.5)/b-v;
+        const f=len?Math.min(1,Math.max(0,(px*dx+py*dy)/len)):0;
+        if((px-dx*f)**2+(py-dy*f)**2<=r*r){hit=true;break}
+      }
+      if(!hit)continue;
+      const image=tileNodes.get(i)?.node.querySelector(".preview img");
+      if(!image)continue;
+      cut={image,file:i.file,whole:s.mode==="Whole stroke"};
+      s.cuts.set(i,cut);
+      if(cut.whole){image.style.visibility="hidden";continue}
+      const canvas=cut.canvas=document.createElement("canvas");
+      canvas.width=mask.width;canvas.height=mask.height;
+      canvas.style.cssText="display:block;width:100%;height:100%;pointer-events:none";
+      const ctx=canvas.getContext("2d",{willReadFrequently:true});
+      ctx.drawImage(mask,0,0);
+      ctx.globalCompositeOperation="destination-out";
+      image.replaceWith(canvas);
     }
-    if (!drawing.erased) {
-      commit();
-      drawing.erased = true;
-    }
-    items = items.filter((item) => item !== i);
-    paint();
-    break;
+    const ctx=cut.canvas.getContext("2d");
+    ctx.setTransform(a,0,0,b,-left*a,-top*b);
+    ctx.lineCap="round";ctx.lineWidth=r*2;
+    ctx.beginPath();ctx.moveTo(u,v);ctx.lineTo(x,y);ctx.stroke();
+    ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
   }
+}
+function finishErase(s,cancel=false){
+  if(!s.cuts?.size)return;
+  const edits=new Map();
+  for(const [item,cut] of s.cuts){
+    cut.canvas?.replaceWith(cut.image);
+    cut.image.style.visibility="";
+    if(cancel || !canModifyBoard() || item.file!==cut.file || !items.includes(item))continue;
+    const mask=cut.canvas;
+    if(!mask || !mask.getContext("2d").getImageData(0,0,mask.width,mask.height).data.some((v,k)=>k%4===3 && v)){
+      edits.set(item,null);
+    }else{
+      const bytes=Uint8Array.from(atob(mask.toDataURL().split(",")[1]),c=>c.charCodeAt(0));
+      edits.set(item,{mask,file:new File([bytes],item.file.name,{type:"image/png"})});
+    }
+  }
+  if(!edits.size)return;
+  commit();
+  for(const [item,update] of edits){
+    if(update)Object.assign(item,update);
+    else sel.delete(item.id);
+  }
+  items=items.filter(i=>edits.get(i)!==null);
+  paint();syncBoards();
 }
 pad.onpointerdown = (e) => {
   e.stopPropagation();
@@ -1177,9 +1253,12 @@ pad.onpointerup = (e) => {
   const s = drawing;
   drawing = null;
   pad.width = innerWidth;
-  if (s.tool !== "Eraser") commitInk(s);
+  if (s.tool === "Eraser") finishErase(s);
+  else commitInk(s);
 };
+pad.onlostpointercapture = () => { if(drawing?.tool==="Eraser")pad.onpointercancel(); };
 pad.onpointercancel = () => {
+  if(drawing?.tool==="Eraser")finishErase(drawing,true);
   drawing = null;
   pad.width = innerWidth;
 };
@@ -1678,3 +1757,80 @@ const headlineObserver=new MutationObserver(scheduleHeadline);
 headlineObserver.observe(home,{attributes:true,attributeFilter:["hidden"]});
 headlineObserver.observe(panel,{attributes:true,attributeFilter:["open"]});
 scheduleHeadline();
+
+// Sample items are independent of the visitor's Board, clipboard and storage.
+{
+  const field=document.querySelector(".sampleField");
+  const [reset,tidy]=document.querySelectorAll(".sampleTools button");
+  const status=document.querySelector(".sampleStatus");
+  const tiles=[...field.children];
+  const initial=[[4,9,-7],[35,25,5],[66,6,-4]];
+  let layer=1, drag;
+  function place(tile,x,y,angle=0){
+    tile.style.left=Math.max(0,Math.min(71,x))+"%";
+    tile.style.top=Math.max(0,Math.min(31,y))+"%";
+    tile.style.setProperty("--tilt",angle+"deg");
+  }
+  function arrange(aligned){
+    tiles.forEach((tile,k)=>place(tile,...(aligned?[2+33.5*k,15.5,0]:initial[k])));
+    reset.disabled=!aligned;
+    status.textContent=aligned?"Three items aligned":"Sample layout restored";
+  }
+  arrange(false);
+  reset.onclick=()=>arrange(false);
+  tidy.onclick=()=>arrange(true);
+  for(const tile of tiles){
+    tile.addEventListener("pointerdown",e=>{
+      if(drag||e.button!==0)return;
+      tile.setPointerCapture(e.pointerId);
+      drag={id:e.pointerId,x:e.clientX-tile.offsetLeft,y:e.clientY-tile.offsetTop};
+      tile.style.zIndex=++layer;
+      tile.classList.add("dragging");
+    });
+    tile.addEventListener("pointermove",e=>{
+      if(drag?.id!==e.pointerId)return;
+      place(tile,(e.clientX-drag.x)*100/field.clientWidth,(e.clientY-drag.y)*100/field.clientHeight);
+      reset.disabled=false;
+    });
+    tile.addEventListener("lostpointercapture",e=>{
+      if(drag?.id===e.pointerId){drag=null;tile.classList.remove("dragging")}
+    });
+    tile.addEventListener("keydown",e=>{
+      const delta={ArrowRight:[4,0],ArrowLeft:[-4,0],ArrowDown:[0,6],ArrowUp:[0,-6]}[e.key];
+      if(!delta||e.altKey||e.metaKey||e.ctrlKey)return;
+      e.preventDefault();e.stopPropagation();
+      tile.style.zIndex=++layer;
+      place(tile,parseFloat(tile.style.left)+delta[0],parseFloat(tile.style.top)+delta[1]);
+      reset.disabled=false;
+    });
+  }
+}
+
+{
+  const back=document.getElementById("returnTop");
+  let scrolling;
+  back.onclick=()=>{
+    scrolling?.abort();
+    const controller=scrolling=new AbortController();
+    const start=scrollY, began=performance.now();
+    home.querySelector(".brand").focus({preventScroll:true});
+    for(const event of ["wheel","touchstart","pointerdown","keydown"])
+      window.addEventListener(event,()=>controller.abort(),{passive:true,signal:controller.signal});
+    function rise(now){
+      if(controller.signal.aborted)return;
+      const progress=quietMotion.matches || home.hidden ? 1 : Math.max(0,Math.min(1,(now-began)/620));
+      window.scrollTo(0,Math.round(start*(1-progress)**3));
+      if(progress<1)requestAnimationFrame(rise);
+      else controller.abort();
+    }
+    requestAnimationFrame(rise);
+  };
+  const reveal=new IntersectionObserver(entries=>{
+    for(const entry of entries){
+      if(!entry.isIntersecting)continue;
+      reveal.unobserve(entry.target);
+      if(!quietMotion.matches)entry.target.classList.add("storyEntered");
+    }
+  },{rootMargin:"0px 0px -4% 0px"});
+  home.querySelectorAll("main > section:not(.hero)").forEach(section=>reveal.observe(section));
+}

@@ -106,6 +106,7 @@ function bind(p, x, d) {
       const m = JSON.parse(data);
       if (!boardPeer(x) && (m.preview || m.announce || m.layout?.live || m.revise ||
           m.moveCopy || m.eraseStroke || m.discussion)) return;
+      if (m && (m.viewRequest===true || Object.hasOwn(m,"viewBounds")))return viewMessage(p,x,m);
       if (m && Object.hasOwn(m,"cursor")) return receiveCursor(p,x,m.cursor);
       if (m.announce) {
         if (canRevise(x) && p.pipeline) showIncoming(x, m.announce, m.size);

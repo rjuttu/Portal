@@ -146,7 +146,12 @@ function setAppearance(value, save=true) {
 }
 scheme.addEventListener("change",()=>{if(mode==="system") setAppearance(mode,false)});
 setAppearance(mode,false);
-let compactView = false;
+let compactView = false, overview=false, hintDismissed=false;
+board.addEventListener("pointerdown",()=>{
+  hintDismissed=true;
+  hint.hidden=true;
+},true);
+window.addEventListener("resize",()=>{if(!board.hidden)view()});
 let items = [],
   sel = new Set(),
   past = [],
@@ -206,7 +211,7 @@ onpopstate = () => {
   } else route();
 };
 onbeforeunload = (e) => {
-  if (items.length || past.length || state) {
+  if (items.length || past.length || state || batch?.rows.some(r=>r.status!=="Delivered")) {
     e.preventDefault();
     e.returnValue = true;
   }
@@ -226,6 +231,12 @@ function historyStep(from, to) {
   paint();
 }
 function view() {
+  if(overview && !listing){
+    const bounds=boardBounds(items);
+    z=Math.min(.25,bounds?.scale??.25);
+    ox=innerWidth/2-(bounds?.cx??innerWidth/2)*z;
+    oy=innerHeight/2-(bounds?.cy??innerHeight/2)*z;
+  }
   world.style.transform = listing
     ? "none"
     : "translate(" + ox + "px," + oy + "px) scale(" + z + ")";
@@ -259,7 +270,9 @@ function view() {
       "px";
   if (window.redrawPointers) redrawPointers();
   if (window.adjustRule && !straight.hidden) adjustRule();
-  fit.textContent = (z < 0.01 ? "<1" : Math.round(z * 100)) + "%";
+  fit.textContent=overview?"0%":(z<.01?"<1":Math.round(z*100))+"%";
+  fit.title=overview?"Whole Board · click to fit":"Fit all";
+  if(window.updateViewFrame)updateViewFrame();
 }
 function zoom(f, at = center()) {
   if (listing) {
@@ -269,19 +282,19 @@ function zoom(f, at = center()) {
   const [x, y] = point(at);
   const bounds = boardBounds(items);
   const limit = Math.min(0.25, bounds?.scale ?? 0.25);
-  if (f <= 1 && bounds && z * f <= limit) {
-    z = limit;
-    ox = innerWidth / 2 - bounds.cx * z;
-    oy = innerHeight / 2 - bounds.cy * z;
+  if (f <= 1 && (overview || z * f <= limit)) {
+    overview=true;
     view();
     return true;
   }
+  overview=false;
   z = crop(z * f, limit, 4);
   ox = at[0] - x * z;
   oy = at[1] - y * z;
   view();
 }
 function focusItems(group) {
+  overview=false;
   listing = false;
   if (!group.length) {
     ox = oy = 0;
@@ -360,13 +373,19 @@ const bytes = (n) =>
       : n + " B";
 const blob = (i) =>
   i.file || new Blob([i.text], { type: "text/plain;charset=utf-8" });
-function safeLink(t) {
-  if (!/^https?:\/\/[^\s]+$/i.test(t)) return false;
-  try { return !new URL(t).username && !new URL(t).password; } catch { return false; }
+function webDestination(t) {
+  if (typeof t!=="string" || !/^https?:\/\/[^/?#\\]/i.test(t) ||
+      /[\s\\\p{Cc}\p{Cf}]/u.test(t) || t.split("/")[2].includes("@")) return null;
+  try {
+    const url=new URL(t);
+    return url.username || url.password ? null : url;
+  } catch { return null; }
 }
+function safeLink(t) { return !!webDestination(t); }
 function visitLink(text) {
-  const url = new URL(text);
-  if (confirm("Open " + url.hostname + " in a new tab?\n\n" + url.href))
+  const url=webDestination(text);
+  if (!url) return;
+  if (confirm("Open " + url.origin + " in a new tab?\n\n" + url.href))
     window.open(url.href, "_blank", "noopener,noreferrer");
 }
 const media = new Map();
@@ -432,7 +451,7 @@ function preview(n, i, large = false) {
     const m = el(n, type === "image" ? "img" : type);
     if (i.ink && !i.mask)
       m.onload = () => {
-        if (m.naturalWidth * m.naturalHeight > 16000000) return;
+        if (tileNodes.get(i)?.file!==i.file || media.get(i.file)!==m.src || m.naturalWidth * m.naturalHeight > 16000000) return;
         const c = document.createElement("canvas");
         c.width = m.naturalWidth;
         c.height = m.naturalHeight;
@@ -473,8 +492,8 @@ function paint(preserveEditor = false) {
   if (editing && preserveEditor !== true) editing.blur();
   surface.classList.toggle("list", listing);
   surface.classList.toggle("compact", listing && compactView);
-  pattern.title = "Canvas · " + (pattern.dataset.paper || "Dots");
-  hint.hidden = !!items.length || document.body.classList.contains("readOnlySpace");
+  pattern.title = "Canvas · " + (pattern.dataset.paper === "Diamond" ? "Diagonal grid" : pattern.dataset.paper || "Dots");
+  hint.hidden = hintDismissed || !!items.length || document.body.classList.contains("readOnlySpace");
   view();
   let cursor = world.firstChild;
   for (const i of items) {
@@ -624,17 +643,24 @@ function add(values, at, write = false) {
   const group = values.map((v, k) =>
     make(v, x - 122 + (k % cols) * 265, y - 96 + Math.floor(k / cols) * 212, used),
   );
-  if (!at)
-    while (
-      items.some(
-        (i) =>
-          Math.abs(i.x - group[0].x) < 32 && Math.abs(i.y - group[0].y) < 32,
-      )
-    )
-      group.forEach((i) => {
-        i.x += 38;
-        i.y += 38;
-      });
+  if (!at && items.length) {
+    const left=group[0].x, top=group[0].y;
+    const width=Math.min(group.length,cols)*265-20, height=Math.ceil(group.length/cols)*212-20;
+    const occupied=items.filter(i=>!i.ink);
+    const free=([dx,dy])=>!occupied.some(i=>
+      left+dx<i.x+i.w+16 && left+dx+width+16>i.x &&
+      top+dy<i.y+i.h+16 && top+dy+height+16>i.y);
+    const visible=([dx,dy])=>(left+dx)*z+ox>=8 && (left+dx+width)*z+ox<=innerWidth-8 &&
+      (top+dy)*z+oy>=96 && (top+dy+height)*z+oy<=innerHeight-90;
+    const options=[[width+20,0],[-width-20,0],[0,height+20],[0,-height-20]];
+    if(!free([0,0])){
+      const [dx,dy]=options.find(p=>visible(p)&&free(p)) ||
+        options.slice(2).find(free) ||
+        [0,occupied.reduce((bottom,i)=>i.x<left+width+16 && i.x+i.w+16>left ?
+          Math.max(bottom,i.y+i.h+20) : bottom,top)-top];
+      for(const item of group){item.x+=dx;item.y+=dy;}
+    }
+  }
   items = items.concat(group);
   if (!write) syncBoards();
   select(group);
@@ -846,7 +872,8 @@ async function deliverBatch(job,peer,generation) {
     const row=rows[index];
     row.status="Sending";
     try {
-      const i=make(row.file,index%3*260,Math.floor(index/3)*210);
+      const i=make(row.text??row.file,index%3*260,Math.floor(index/3)*210);
+      if(!i.file)i.name=safeLink(i.text)?"Link":"Message";
       await sendToPerson(i,job.id,row,job.controller.signal);
       row.status="Delivered";
       row.verified=row.file.size;
@@ -883,6 +910,76 @@ function offerDeviceShare(out,data) {
     }finally{button.disabled=false}
   },false,out);
 }
+function deliveredBatch(job){
+  return !!job?.id && !job.running && job.rows.length>0 && job.rows.every(row=>row.status==="Delivered");
+}
+function stagePrivate(values) {
+  if (!values.length) return;
+  if(deliveredBatch(batch))batch=null;
+  if (batch?.id) {
+    quickSend();
+    say("Finish or clear Quick Send, then add the new items again.");
+    return;
+  }
+  const job=batch??={rows:[],running:false};
+  for(const value of values){
+    const text=typeof value==="string"?value:undefined;
+    const file=text===undefined?value:new File([text],safeLink(text)?"Link.txt":"Note.txt",{type:"text/plain"});
+    job.rows.push({file,text,key:crypto.randomUUID(),status:"Staged",verified:0});
+  }
+  quickSend();
+}
+function composePrivate(reply){
+  const out=sheet(reply?"Reply to "+reply.name:"Text or link");
+  const input=el(out,"textarea");
+  input.placeholder="Paste a link or write a message";
+  input.setAttribute("aria-label","Text or link");
+  const status=el(out,"small",reply?"Only "+reply.name+" receives this reply.":"Staged locally until you choose a recipient.");
+  status.setAttribute("role","status");
+  const key=crypto.randomUUID();
+  const send=btn(reply?"Send to "+reply.name:"Add to Quick Send",async()=>{
+    if(!input.value.trim())return input.focus();
+    if(!reply)return stagePrivate([input.value]);
+    const {id,session,name}=reply;
+    const peer=peers.get(id);
+    if(!peer || peer.session!==session || device(id)!==name || peer.dc?.readyState!=="open"){
+      status.textContent="Connection changed. Copy your draft before reconnecting.";return;
+    }
+    send.disabled=true;input.readOnly=true;
+    status.textContent="Waiting for receipt…";
+    try{
+      const note=make(input.value,0,0);
+      note.name=safeLink(note.text)?"Link":"Message";
+      await sendToPerson(note,id,{key,file:new Blob([input.value]),verified:0});
+      if(send.isConnected && panel.open){panel.close();say("Receipt confirmed · "+name)}
+    }catch{
+      status.textContent="Receipt unconfirmed. Retry the same message or copy your draft.";
+      send.disabled=false;
+    }
+  },true);
+  input.focus();
+}
+const replyPeers=new WeakMap();
+function receivedItems(current){
+  const entries=items.filter(i=>i.receivedCopy&&!i.ink).reverse();
+  const i=entries.includes(current)?current:entries[0];
+  const out=sheet("Received");
+  out.className="pickupPanel";
+  if(!i){el(out,"p","Received files, notes and links appear here.");return}
+  const reply=replyPeers.get(i);
+  el(out,"small",(i.from||"Saved copy")+" · "+(i.direct?"Direct":"Board")+" · "+i.time);
+  el(out,"strong",i.name);
+  preview(out,i,true);
+  if(i.file)btn("Download original",()=>{download(i);say("Download requested")},true);
+  else btn("Copy text",()=>copy(i.text),true);
+  if(reply && peers.get(reply.id)?.session===reply.session)
+    btn("Reply with text or link",()=>composePrivate(reply));
+  btn("Show on Board",()=>{panel.close();if(items.includes(i)){select([i]);focusItems([i])}});
+  if(entries.length>1){
+    el(out,"h3","Other received items");
+    for(const item of entries)if(item!==i)btn(item.name+" · "+item.time,()=>receivedItems(item));
+  }
+}
 function quickSend() {
   const out = sheet("Quick Send");
   out.className = "quickPanel";
@@ -890,14 +987,17 @@ function quickSend() {
   updateQueue(job);
   const total = job.rows.reduce((n,r)=>n+r.file.size,0);
   const complete = job.rows.filter(r=>r.status==="Delivered").length;
-  if (job.rows.length) el(out,"strong",job.rows.length+(job.rows.length===1?" file":" files")+" · "+bytes(total));
+  if(job.rows.length){
+    el(out,"strong",job.rows.length+(job.rows.length===1?" item":" items")+" · "+bytes(total));
+    if(!job.id)el(out,"small","Private queue · Cleared when this tab closes or reloads.");
+  }
   function stage(files) {
     if (batch!==job || job.id || !files.length) return;
-    for (const file of files) job.rows.push({file,status:"Staged",key:crypto.randomUUID(),verified:0});
-    if(panel.open && bodyPanel.classList.contains("quickPanel")) quickSend();
+    if(panel.open && bodyPanel.classList.contains("quickPanel")) stagePrivate([...files]);
   }
   if (!job.id) {
     const drop=el(out,"div"); drop.className="sendDrop";
+    if(job.rows.length)drop.classList.add("compactDrop");
     drop.innerHTML=glyph("Import");
     el(drop,"strong",job.rows.length?"Add more files":matchMedia("(pointer:coarse)").matches?"Choose what to send":"Drop files here");
     el(drop,"small","Only the recipient you choose gets these files.");
@@ -913,9 +1013,9 @@ function quickSend() {
   list.className = "queueList";
   for (const row of job.rows) {
     const line = el(list,"div");
-    line.insertAdjacentHTML("afterbegin",glyph("File"));
+    line.insertAdjacentHTML("afterbegin",glyph(row.text===undefined?"File":safeLink(row.text)?"Link":"Write"));
     const meta=el(line,"span");
-    el(meta,"b",row.file.webkitRelativePath || row.file.name);
+    el(meta,"b",row.text?.slice(0,90) || row.file.webkitRelativePath || row.file.name);
     el(meta,"small",bytes(row.file.size)+" · "+row.status);
     if(!job.id){
       const remove=btn("×",()=>{job.rows.splice(job.rows.indexOf(row),1);quickSend()},false,line);
@@ -931,7 +1031,9 @@ function quickSend() {
       input.click();
     }
     const picks=el(out.querySelector(".sendDrop"),"div");
-    btn("Choose files",()=>pick(false),true,picks);
+    picks.className="pickActions";
+    btn("Choose files",()=>pick(false),!job.rows.length,picks);
+    btn("Text or link",()=>composePrivate(),false,picks);
     if ("webkitdirectory" in document.createElement("input")) btn("Choose folder",()=>pick(true),false,picks);
   }
   if (!job.rows.length) return;
@@ -961,25 +1063,28 @@ function quickSend() {
     });
     return;
   }
-  if (!job.id) offerDeviceShare(out,{files:job.rows.map(r=>r.file)});
+  if(!job.id && peers.size)el(out,"small","Only the selected recipient gets this batch. Sending does not change Board access.");
+  if (!job.id) offerDeviceShare(out,job.rows.length===1&&job.rows[0].text!==undefined?{text:job.rows[0].text}:{files:job.rows.map(r=>r.file)});
   if (!job.id && !peers.size) {
     el(out,"p","Choose Transfer only when approving a device to keep your Board private.");
-    btn("Invite a device",sharing);
-    btn("Join a Space",()=>joinRoom());
+    const pair=el(out,"div");pair.className="pickActions";
+    btn("Invite a device",()=>{job.pairing=true;sharing()},true,pair);
+    btn("Join a Space",()=>{job.pairing=true;joinRoom()},false,pair);
   }
   if(job.id && job.peer!==peers.get(job.id) && complete!==job.rows.length) {
     el(out,"p","Recipient disconnected. Check what arrived before sending again.");
     btn("Restage unconfirmed files",()=>{
-      batch={rows:job.rows.filter(r=>r.status!=="Delivered").map(({file,key})=>({file,key,verified:0,status:"Staged"})),running:false};
+      batch={rows:job.rows.filter(r=>r.status!=="Delivered").map(({file,key,text})=>({file,key,text,verified:0,status:"Staged"})),running:false};
       quickSend();
     });
   }
   if (job.id) el(out,"p",complete+" of "+job.rows.length+" delivered to "+job.name);
+  if(deliveredBatch(job))btn("Send something else",()=>{batch=null;updateQueue(null);quickSend()},true);
   const generation=version;
   for (const [id,p] of peers) {
     if (job.id && (job.id!==id || job.peer!==p || complete===job.rows.length)) continue;
     const name=device(id);
-    btn((job.id?"Retry remaining for ":"Send to ")+name,async()=>{
+    const send=btn((job.id?"Retry remaining for ":"Send to ")+name,async()=>{
       if (job.running || batch!==job) return;
       if (generation!==version || peers.get(id)!==p || device(id)!==name) {
         quickSend(); return say("People changed. Check the recipient again.");
@@ -994,8 +1099,24 @@ function quickSend() {
       if (panel.open && bodyPanel.classList.contains("quickPanel")) quickSend();
       say(job.rows.filter(r=>r.status==="Delivered").length+" of "+job.rows.length+" delivered");
     },true);
+    if(!p.live || p.dc?.readyState!=="open"){
+      send.disabled=true;
+      send.textContent="Connecting to "+name+"…";
+    }
   }
-  btn(complete===job.rows.length?"Done":"Clear queue",()=>{batch=null;updateQueue(null);panel.close();});
+  const clear=btn(complete===job.rows.length?"Done":"Clear queue",()=>{
+    batch=null;updateQueue(null);panel.close();
+    if(complete!==job.rows.length){
+      say("Queue cleared");
+      const undo=btn("Undo",()=>{
+        if(!undo.isConnected || batch?.rows.length)return;
+        batch=job;notice.replaceChildren();notice.hidden=true;quickSend();
+      },false,notice);
+      undo.setAttribute("aria-label","Undo clear queue");
+      setTimeout(()=>undo.remove(),4500);
+    }
+  });
+  clear.className="clearQuick";
 }
 async function sendToPerson(i, id, row, signal) {
   const p = peers.get(id);
@@ -1269,6 +1390,7 @@ function more() {
     fn();
   };
   btn("Quick Send", quickSend);
+  btn("Received",()=>receivedItems());
   btn("Library", library);
   btn("Dashboard", dashboard);
   btn("Search", searchBoard);
@@ -1302,7 +1424,7 @@ function clearOption() {
     panel.close();
     fn();
   };
-  btn("Clear", () => {
+  const clearButton=btn("Clear", () => {
     sheet("Clear board?");
     el(bodyPanel, "p", "Clearing a shared Board removes items for everyone.");
     btn(
@@ -1316,6 +1438,7 @@ function clearOption() {
     );
     btn("Keep items", () => panel.close());
   });
+  clearButton.classList.add("clearAction");
 }
 function searchBoard(quick = false) {
   const commands = quick === true;
@@ -1323,6 +1446,18 @@ function searchBoard(quick = false) {
   const q = field(
     commands ? "Find an action or item" : "Find an item, person or action",
   );
+  const filters=el(bodyPanel,"div");filters.className="searchFilters";
+  function filter(label,options){
+    const select=el(filters,"select");
+    select.setAttribute("aria-label",label);
+    for(const [value,name] of options) el(select,"option",name).value=value;
+    select.onchange=()=>q.oninput();
+    return select;
+  }
+  const kinds=filter("Item type",[["","All types"],["note","Notes"],["link","Links"],["image","Images"],["video","Videos"],["audio","Audio"],["file","Other files"],["ink","Drawings"]]);
+  const senders=[...new Set(items.map(i=>i.from).filter(Boolean))];
+  const author=filter("Received from",[["","Everyone"],["mine","You"],["received","Received"],...senders.map((name,n)=>[String(n),name])]);
+  filters.hidden=commands || !items.length;
   const out = el(bodyPanel, "div");
   out.className = "quickFind";
   const count=el(bodyPanel,"small");
@@ -1335,6 +1470,7 @@ function searchBoard(quick = false) {
     ["Privacy","Space settings",settingsPanel],
     ["Search", "Open Library", library],
     ["Send", "Quick Send", quickSend],
+    ["Download","Received items",()=>receivedItems()],
     ["Write", "New note", () => add([""], null, true)],
     ["Attach", "Attach files", () => picker.click()],
     ["Invite", "Invite people", sharing],
@@ -1385,6 +1521,10 @@ function searchBoard(quick = false) {
       for (const [icon, title, fn] of actions)
         if (matches(title.toLowerCase())) row(icon, title, "", fn);
     for (const i of items.slice().reverse()) {
+      const type=i.file?.type.split("/")[0];
+      const kind=i.ink?"ink":!i.file?(safeLink(i.text)?"link":"note"):["image","video","audio"].includes(type)?type:"file";
+      if(kinds.value && kinds.value!==kind)continue;
+      if(author.value==="mine"?(i.from||i.receivedCopy):author.value==="received"?!(i.from||i.receivedCopy):author.value && senders[+author.value]!==i.from)continue;
       if (
         !matches(
           [i.name, i.file?.name, i.text, i.from, i.assignee, i.folder]
@@ -1406,12 +1546,15 @@ function searchBoard(quick = false) {
         },
       );
     }
-    if (!commands && items.length && q.value.trim())
+    if (!commands && !kinds.value && !author.value && items.length && q.value.trim())
       for (const [icon, title, fn] of actions)
         if (matches(title.toLowerCase())) row(icon, title, "Action", fn);
     const n=out.childElementCount;
     count.textContent=n ? n+(n===1?" result":" results")+" · ↑ ↓ to navigate · Enter to open" : "";
-    if (!n) el(out,"p","No matches. Try a name, folder or keyword.");
+    if (!n) {
+      el(out,"p","No matches. Try another filter or keyword.");
+      btn("Reset search",()=>{q.value=kinds.value=author.value="";q.oninput();q.focus()},false,out);
+    }
     mark(0);
   };
   q.onkeydown = (e) => {
@@ -1500,6 +1643,10 @@ function ingest(data, at) {
   const values = [...data.files],
     t = data.getData("text/plain") || data.getData("text/uri-list");
   if (!values.length && t) values.push(t);
+  if(board.hidden && values.length){
+    if([...data.items].some(i=>i.webkitGetAsEntry?.()?.isDirectory))return say("Use Quick Send → Choose folder for folders.");
+    enter();stagePrivate(values);return;
+  }
   add(values, at);
 }
 ondragover = (e) => {
@@ -1520,7 +1667,15 @@ ondrop = (e) => {
     ingest(e.dataTransfer, board.hidden ? null : [e.clientX, e.clientY]);
 };
 document.addEventListener("paste", (e) => {
-  if (panel.open || (editable(e) && !e.clipboardData.files.length)) return;
+  if(editable(e))return;
+  if(panel.open){
+    if(bodyPanel.classList.contains("quickPanel") && (!batch?.id || deliveredBatch(batch))){
+      e.preventDefault();
+      const data=e.clipboardData;
+      stagePrivate(data.files.length?[...data.files]:[data.getData("text/plain")].filter(Boolean));
+    }
+    return;
+  }
   e.preventDefault();
   ingest(e.clipboardData);
 });
@@ -1605,6 +1760,7 @@ surface.onpointermove = (e) => {
     g.active = true;
   }
   if (g.type === "pan") {
+    if(overview)return;
     ox = g.ox + dx;
     oy = g.oy + dy;
     view();
@@ -1660,6 +1816,7 @@ function finish(e) {
     past.push(g.before);
     future = [];
     controls();
+    if(overview)view();
   }
 }
 window.addEventListener("pointerup", finish);
