@@ -1,9 +1,9 @@
 <div align="center">
   <img src="./192.png" alt="" width="84" height="84">
   <h1>Portal</h1>
-  <p><strong>One Board for the devices in front of you.</strong></p>
+  <p><strong>Just use Portal.</strong></p>
   <p>Move files, notes and links between devices without sending yourself another email.</p>
-  <p><a href="https://portal.burlyhumor16.chatgpt.site">Try Portal</a> · <a href="https://portal.burlyhumor16.chatgpt.site/board">Open a Board</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="docs/architecture.md">Architecture</a></p>
+  <p><a href="https://portal-beta.usefulokapi10.chatgpt.site">Try Portal</a> · <a href="https://portal-beta.usefulokapi10.chatgpt.site/board">Open a Board</a> · <a href="ROADMAP.md">Roadmap</a> · <a href="docs/architecture.md">Architecture</a></p>
 </div>
 
 [![Checks](https://github.com/rjuttu/Portal/actions/workflows/checks.yml/badge.svg?branch=main)](https://github.com/rjuttu/Portal/actions/workflows/checks.yml)
@@ -32,7 +32,7 @@ After a successful online visit and service worker installation, reopen the Boar
 
 ## Branch preview
 
-Open **Dashboard** in the homepage header, Open Portal menu or Board menu. Bookmark `/dashboard` for direct access. Choose **Recent boards → Organize** to rename an archived Board, file it under a project or pin it to the Dashboard. Click the Space name in the workspace to edit its local title. Recent Boards, Library and new Spaces work locally. On the hosted beta, ChatGPT sign-in adds a Portal profile, friend requests, named browsers and optional encrypted snapshots. The public demo linked above runs an earlier version.
+Open **Dashboard** in the homepage header or Board menu. Bookmark `/dashboard` for direct access. Choose **Recent boards → Organize** to rename an archived Board, file it under a project or pin it to the Dashboard. Click the Space name in the workspace to edit its local title. Recent Boards, Library and new Spaces work locally. On the hosted beta, ChatGPT sign-in adds a Portal profile, friend requests, named browsers and optional encrypted snapshots. The [review record](docs/pickup.md) distinguishes the published beta from this branch.
 
 - Keep the snapshot passphrase separately. Portal cannot recover it.
 - Snapshots save explicit copies. Live collaboration uses a Space.
@@ -44,6 +44,10 @@ Open **Dashboard** in the homepage header, Open Portal menu or Board menu. Bookm
 ## Try a handoff in this checkout
 
 The public demo can lag behind local changes. Run the preview below and use two separate browser profiles for a local test.
+
+For a private copy, choose **Quick Send**, add a test file, then **Connect a device**. In the other profile choose **Join with code**. Compare the phrase, approve **Transfer only**, select the recipient and check **Received**. To work alone with a copy, choose **Add to Board** and review the new private Board.
+
+For shared work follow these steps.
 
 1. In the first profile, open a Board and drop in a sample file.
 2. Choose **Invite**. In the other profile, choose **Join** and enter the six-digit code. On a reachable HTTPS site you can also scan the QR code.
@@ -63,7 +67,7 @@ Close Quick Send to keep working. Use the status button above the Board controls
 - **Organize** with selection, drag, resize, Tidy, compact rows and search. Use Library for favorites, local folder paths, sorting and storage estimates. Zoom out to see distant items.
 - **Draw** with pencil, marker, shapes, lines, text, a ruler and a stroke eraser. Ink stays behind tiles.
 - **Collaborate** with up to 32 connected clients per Space. People shows each participant’s name, color and activity. Edit your profile there, or use host controls to set another participant’s access. Supported pen tools show a named preview while someone draws.
-- **Keep your work** automatically in this browser. Switching Spaces saves the previous Board under Recent boards and opens the destination’s own Board. A departing host passes control to the next participant. Reopen Portal on the same browser to restore the current Board, including original files, drawings and Canvas settings. Use original downloads, ZIP export or a local `.portal` snapshot for a portable copy.
+- **Keep your work** automatically in this browser. Switching Spaces saves the previous Board under Recent boards and opens the destination’s own Board. On a normal departure, an owner or editor takes over if possible. Otherwise the Space ends. Reopen Portal on the same browser to restore the current Board, including original files, drawings and Canvas settings. Use original downloads, ZIP export or a local `.portal` snapshot for a portable copy.
 
 | Shortcut | Action |
 | --- | --- |
@@ -81,7 +85,7 @@ Close Quick Send to keep working. Use the status button above the Board controls
 Use Node.js 24 and npm. No account, cloud database or hosting credentials are required.
 
 ```sh
-git clone https://github.com/rjuttu/Portal.git
+git clone --branch codex/portal-pickup https://github.com/rjuttu/Portal.git
 cd Portal
 npm ci
 npm start
@@ -101,7 +105,7 @@ The browser suite starts its own local server and uses synthetic files. See the 
 
 ## Project status
 
-The web preview includes a manifest and service worker for supported browsers. Sharing requires a live connection. Keep tabs awake and save before leaving. Native apps, sign-in, cloud projects and persistent collaboration are [planned](ROADMAP.md).
+The web preview includes a manifest and service worker for supported browsers. Sharing requires a live connection. Keep tabs awake and save before leaving. Native apps, cloud projects and persistent collaboration are [planned](ROADMAP.md).
 
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md) · [Dependencies](docs/dependencies.md)
 

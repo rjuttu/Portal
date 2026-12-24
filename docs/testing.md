@@ -23,7 +23,7 @@ On Linux, Playwright may also need its system dependencies. CI runs `npx playwri
 
 ## Compare a checkout with the public site
 
-Run `npm run verify:live` after publishing. It builds locally and compares the public pages, scripts, styles, icons and manifest with the build. It only requests public assets. It does not create a Space, inspect saved Boards or test the live relay.
+Run `npm run verify:live -- https://portal-beta.usefulokapi10.chatgpt.site` after publishing. It builds locally and compares the public pages, scripts, styles, icons and manifest with the build. It only requests public assets. It does not create a Space, inspect saved Boards or test the live relay.
 
 ## Hardware verification checklist
 

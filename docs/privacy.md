@@ -5,12 +5,12 @@ Portal is a web preview for people who trust each other. Use sample content whil
 ## Before admitting a device
 
 - Check the comparison phrase on both devices. Display names and generated aliases are self-selected, not proof of identity.
-- Admit grants editing and starts synchronization of new work. Earlier host items are excluded unless the host opts in during admission. Transfer only allows direct file delivery without automatic Board synchronization. Start a fresh Board if any items should stay private. The joining browser’s previous local items are excluded from automatic sharing.
+- A Board invitation defaults to editing and the approver can change the role. Quick Send’s Connect a device creates a transfer-only code. That code cannot grant Board access at admission. Members still see participant labels and presence. Earlier host items are excluded unless the host opts in during admission. Transfer only allows direct file delivery without automatic Board synchronization. Start a fresh Board if any items should stay private. The joining browser’s previous local items are excluded from automatic sharing.
 - Use **Settings → Manage users** to change access or remove someone, then press **Save**. Locking stops new requests. Existing participants keep access until removed or the Space ends.
 - The host can also select a participant in **People** and save their access. View permits reading and exporting, Comment adds feedback to host items, and Edit permits board changes.
 - A recipient can retain received material. Revoking access cannot recall a download or screenshot.
 
-Quick Send keeps the staged queue in tab memory until cleared or closed. It sends originals to the chosen participant. Received items can persist in that browser. Folder selection stages files individually and does not reconstruct the directory tree. Quick Send can have up to four small files awaiting receipts at once. Cancel cannot recall data already sent. Retrying uses the same item identifiers to suppress duplicates while the receiving Space and sender identity remain intact. A reload or new Space can lose this protection. A receipt means the receiving app verified the bytes. It does not confirm a download or durable save.
+Quick Send keeps the staged queue in tab memory until cleared, reloaded or closed. It sends originals to the chosen participant. Received items can persist in that browser. Folder selection stages files individually and does not reconstruct the directory tree. Quick Send can have up to four small files awaiting receipts at once. Cancel cannot recall data already sent. Retrying uses the same item identifiers to suppress duplicates while the receiving Space and sender identity remain intact. A reload or new Space can lose this protection. A receipt means the receiving app verified the bytes. It does not confirm a download or durable save.
 
 Role and membership checks run at the coordinator and in receiving clients. The coordinator cannot inspect encrypted Board operations. Use current, compatible clients and trusted participants. A participant can redistribute their own copies. An old client may still broadcast earlier items.
 
@@ -48,3 +48,7 @@ Creating a profile stores the display name, selected color and a random friend c
 Snapshot contents use Web Crypto AES-GCM in the browser with a fresh salt and IV and a passphrase-derived key. The service receives encrypted bytes, the title, timestamp and owner reference. Titles are visible to the service. Choose a unique passphrase. There is no recovery service. The preview allows 24 snapshots per account, each up to 1,000,000 bytes before encryption. Deleting a snapshot removes its hosted record. Deleting your Portal profile also removes connections, browser labels and snapshots. It leaves your ChatGPT account intact.
 
 Opening a snapshot creates a local copy. Local Boards and original files remain in this browser after sign-out or profile deletion. Avoid shared browser profiles for private work. Offline browser storage and downloaded exports have their own retention.
+
+## Optional feedback
+
+The form sends answers only after submission. Do not include personal files, codes or private Board data. Depending on configuration, submissions use the database or an external email form provider. The database path removes rows over 30 days old during subsequent submissions. Email and provider retention are separate and unverified. Diagnostics in Settings are generated locally. Copying them puts the displayed text on the clipboard.

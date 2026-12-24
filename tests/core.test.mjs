@@ -238,3 +238,18 @@ test("Quick Send scope survives regeneration and cannot be widened at approval",
  assert.equal(state.roles[id],"Transfer");
  assert.equal((await host({access:{[id]:"Edit"}})).state.roles[id],"Transfer");
 });
+
+test("Decline invalidates the invitation and stale approval cannot admit a replacement",async t=>{
+  const base=await start(t),host=client(base),first=client(base),next=client(base);
+  const {state}=await host({create:true,transferOnly:true});
+  const pending=await first({join:state.code});
+  await host({lock:true});
+  assert.ok((await first()).error);
+  assert.ok((await next({join:state.code})).error);
+  const fresh=await host({invite:true,transferOnly:true});
+  const replacement=await next({join:fresh.state.code});
+  assert.ok(replacement.state.words);
+  const stale=await host({approve:pending.state.words});
+  assert.equal(stale.state.users.length,1);
+  assert.equal(stale.state.pending,replacement.state.words);
+});
