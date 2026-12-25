@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `3e709df` · public asset fingerprint `caf943e76361` · SQLite migration 0002 · shell 54. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `c0e200a` · public asset fingerprint `13a7ec576f55` · SQLite migration 0002 · shell 55. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
@@ -37,16 +37,21 @@ npx playwright install chromium firefox webkit
 npm run test:browser
 node --test tests/assurance.mjs
 node tests/layout.mjs
+node tests/access.mjs
+node tests/interrupt.mjs
+node tests/cycles.mjs --extended
 node tests/profile.mjs
 node tests/board-check.mjs
 npm start
 ```
 
+For the upgrade and retention tests, point PORTAL_V24_WORKER at the trusted archived v24 server module. Run node tests/lifecycle.mjs and node tests/rehearsal.mjs in separate processes. Never use a production database.
+
 For the public comparison use a disposable checkout of f99ce0d and run `npm run verify:live -- https://portal-beta.usefulokapi10.chatgpt.site`. Use LF source. The beta archive and live routes /, /board and /dashboard reported ba5f4d594b22. No deployment was made.
 
 ### Evidence and limits
 
-Windows, Node 24.18, Playwright 1.66. Main passed seven core tests. Its initial browser launch could not find the sandbox engine cache. Pointing PLAYWRIGHT_BROWSERS_PATH at the installed cache enabled the reconciled run. Baseline 10 core and 37/41 Chromium. Three People assertions failed because avatar clicks intercepted the People button. The fourth expected an outdated swatch order. The first review push passed all 45 Chromium cases in CI. The final branch also runs 12 core and nine assurance checks. Firefox and WebKit each passed the same 10 focused cases. These are desktop engines with isolated contexts. Firefox required a normal headless launch outside the sandbox. No dependency advisory was reported by npm audit.
+Windows, Node 24.18, Playwright 1.66. Main passed seven core tests. Its initial browser launch could not find the sandbox engine cache. Pointing PLAYWRIGHT_BROWSERS_PATH at the installed cache enabled the reconciled run. Baseline 10 core and 37/41 Chromium. Three People assertions failed because avatar clicks intercepted the People button. The fourth expected an outdated swatch order. The first review push passed all 45 Chromium cases in CI. The final branch also runs 12 core and nine assurance checks. The first review included 10 focused cases each in Firefox and WebKit. These are desktop engines with isolated contexts. Firefox required a normal headless launch outside the sandbox. No dependency advisory was reported by npm audit.
 
 ```powershell
 foreach ($engine in "firefox","webkit") {
@@ -57,7 +62,7 @@ foreach ($engine in "firefox","webkit") {
 
 The [rollback rehearsal](../tests/rehearsal.mjs) requires PORTAL_V24_WORKER to point to the trusted archived v24 dist/server/index.js. Run `node tests/rehearsal.mjs` locally. The archive is intentionally outside GitHub. The [Board check](../tests/board-check.mjs) exercises sample isolation, selection and export.
 
-Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses disposable SQLite. [B](../tests/browser.test.mjs) covers guest workflows, forced relay and automatically negotiated peers. [A](../tests/assurance.mjs) checks transport, limits and failure handling. [L](../tests/layout.mjs) measures home reflow. [P](../tests/profile.mjs) profiles Board navigation. [V](../tests/verify-live.mjs) checks the public origin. [I](../tests/interrupt.mjs) simulates interrupted pickup. [J](../tests/cycles.mjs) repeats four-context handoffs. Blocked includes incomplete evidence, even where a subtest passed.
+Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses disposable SQLite. [B](../tests/browser.test.mjs) covers guest workflows, forced relay and automatically negotiated peers. [A](../tests/assurance.mjs) checks transport, limits and failure handling. [L](../tests/layout.mjs) measures home reflow. [P](../tests/profile.mjs) profiles Board navigation. [V](../tests/verify-live.mjs) checks the public origin. [I](../tests/interrupt.mjs) simulates interrupted pickup. [J](../tests/cycles.mjs) repeats four-context handoffs. [Keyboard and reflow](../tests/access.mjs) and [local lifecycle](../tests/lifecycle.mjs) cover recovery. Blocked includes incomplete evidence, even where a subtest passed.
 
 | ID | Result | Evidence and remaining limit |
 |---|---|---|
@@ -79,8 +84,8 @@ Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses 
 | R16 | Pass | B reload and reopen original bytes. A missing storage and simulated quota failure both permitted export. |
 | R17 | Pass | Board check exported four of 104 items, exact PNG, duplicate Unicode names and note. B tested portable folder restore and import cancellation/corrupt input. ZIP is content only. |
 | R18 | Pass | B guest Dashboard, Library, local versions, Trash, hosted profile simulation. Friends is labeled before entry. |
-| R19 | Blocked | B keyboard, focus after removal, touch viewport and reduced motion. No screen reader or device conformance claim. |
-| R20 | Blocked | B warm offline entry and update notice. No physical lock, roaming or live upgrade during transfer. |
+| R19 | Blocked | Keyboard-only Join and queue removal retain focus. Reduced motion and emulated touch covered. Physical touch and screen reader sessions remain open. |
+| R20 | Blocked | Lifecycle upgraded the v24 service worker and reopened an intact original offline after clearing the old shell. Phone lock and live roaming remain unverified. |
 | R21 | Pass | L checked 16 width and theme combinations, comparison, sample and locked preview bounds. B covered mobile approval story, reduced motion and demo. Desktop emulation only. |
 | R22 | Pass | J repeated three rounds with four contexts, nine joins and departures. Each round ended with 100 host tiles and no remaining peers or incoming tiles. |
 | R23 | Pass | B clean referral excludes query and fragment. Invite retains temporary code, audience and expiry. |
@@ -88,11 +93,11 @@ Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses 
 | R25 | Pass | I withheld stream chunks and checked receiver progress and delayed sender verification guidance. Recovery required explicit restaging. |
 | R26 | Pass | B browser download events and retained source. UI reports a request, never a confirmed disk write. |
 | R27 | Pass | A reset the local profile and display while retaining work and contact preferences. B verified private guest home. |
-| R28 | Blocked | L small widths and A Unicode names. No physical virtual keyboard or full bidirectional translation review. |
-| R29 | Blocked | C acknowledged queue deletion and invitation invalidation. Rehearsal verified expiry cleanup on next create. Wall-clock cleanup lag and provider backups remain unknown. |
+| R28 | Blocked | Access fixture checked a mixed-direction Join heading, code order, inline errors, 20px controls and reduced viewport at three widths. Physical keyboard overlays and full translation review remain open. |
+| R29 | Pass | Lifecycle checked real 2.5-second expiry, cancelled PIN, stale access rejection, collection on next create and owner departure in local SQLite. Hosted backup retention remains unknown. |
 | R30 | Pass | B diagnostics and clean link tests. Static social title and description, private route noindex. No uploaded cover supplied. |
 | R31 | Pass | Local rehearsal switched a receiver from v24 to the candidate and back, retained original bytes and checked worker compatibility on migration 0002. No hosted rollback. |
-| R32 | Blocked | P measured logical writes. J sampled Chromium heap after three cycles. Peak memory, repeated allocation and service load need a longer soak. |
+| R32 | Pass | Extended J used 100 tiles, 50 files of 256 KiB, 36 joins and departures across 12 rounds. Initial run ended at 12 MB JS heap after 34 MB in round one. No accumulating peers or incoming tiles. No production capacity inference. |
 | R33 | Pass | A denied camera, B guest path without hosted account and private local queue. |
 | R34 | Blocked | Zero recruited participants. Completion, audience comprehension and comparison rates are undefined. |
 
