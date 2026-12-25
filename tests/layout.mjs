@@ -56,6 +56,9 @@ for(const width of [320,360,390,430,768,1024,1280,1440])for(const colorScheme of
  const tile=q.locator(".sampleField > div").first();
  const position=()=>tile.evaluate(t=>[t.style.left,t.style.top,t.style.getPropertyValue("--tilt")].join(","));
  const initial=await position();
+ const task=q.locator(".sampleField").getByRole("checkbox",{name:"Snacks"});
+ await task.click();
+ assert.ok(await task.isChecked());
  await tile.press("ArrowRight");
  const moved=await position();
  assert.notEqual(moved,initial);
@@ -67,6 +70,7 @@ for(const width of [320,360,390,430,768,1024,1280,1440])for(const colorScheme of
  assert.equal(await position(),moved);
  await q.locator(".sampleTools button").first().click();
  assert.equal(await position(),initial);
+ assert.ok(!await task.isChecked());
  assert.equal(await q.evaluate(()=>items.length),0);
  await gate.click();
  assert.equal(await q.locator("#gateState").textContent(),"Requests locked");

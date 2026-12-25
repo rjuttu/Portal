@@ -390,6 +390,100 @@ function visitLink(text) {
     window.open(url.href, "_blank", "noopener,noreferrer");
 }
 const media = new Map();
+// Lists stay plain text in saved Boards, messages, downloads and older clients.
+const notePrefix=/^([ \t]*)(☐|☑|•|[-*]|\d{1,6}\.)[ \t]+/;
+function listTools(a){
+  const bar=document.createElement("div");
+  bar.className="listTools";
+  bar.setAttribute("role","group");
+  bar.setAttribute("aria-label","Format list");
+  a.before(bar);
+  const replace=(start,end,text,from,to=from)=>{
+    a.focus({preventScroll:true});
+    a.setRangeText(text,start,end,"end");
+    a.setSelectionRange(from,to);
+    a.dispatchEvent(new Event("input",{bubbles:true}));
+  };
+  function format(type){
+    if(a.readOnly || a.disabled)return;
+    const {value,selectionStart:left,selectionEnd:right}=a;
+    const start=value.slice(0,left).lastIndexOf("\n")+1;
+    const stop=value.indexOf("\n",right>left && value[right-1]==="\n"?right-1:right);
+    const end=stop<0?value.length:stop;
+    const lines=value.slice(start,end).split("\n");
+    const match=lines.map(line=>line.match(notePrefix));
+    const remove=match.every(m=>m && (type===0?/^[•*-]$/.test(m[2]):type===1?m[2].endsWith("."):/[☐☑]/.test(m[2])));
+    const text=lines.map((line,index)=>{
+      const m=match[index],indent=m?.[1]??line.match(/^[ \t]*/)[0];
+      const marker=type===0?"•":type===1?(index+1)+".":m?.[2]==="☑"?"☑":"☐";
+      return indent+(remove?"":marker+" ")+line.slice(m?.[0].length??indent.length);
+    }).join("\n");
+    const caret=Math.max(start,left+text.length-(end-start));
+    replace(start,end,text,left===right?caret:start,left===right?caret:start+text.length);
+  }
+  ["Bullets","Numbered list","Checklist"].forEach((name,k)=>{
+    const button=btn("",()=>format(k),false,bar);
+    const icon=[
+      '<path d="M9 5h12M9 12h12M9 19h12"/><path stroke-width="3.5" d="M3 5h.1M3 12h.1M3 19h.1"/>',
+      '<path d="M10 6h11M10 18h11M3 4l2-1v6m-2 0h4m-4 7a2 2 0 1 1 4 0l-4 4h4"/>',
+      '<rect x="3" y="3" width="18" height="18" rx="4"/><path d="m7 12 4 4 6-8"/>'
+    ][k];
+    button.innerHTML='<svg width="18" height="18" viewBox="0 0 24 24" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+icon+'</svg>';
+    button.title=name;
+    button.setAttribute("aria-label",name);
+    button.onmousedown=e=>e.preventDefault();
+  });
+  a.addEventListener("keydown",e=>{
+    if(e.isComposing || a.readOnly)return;
+    if((e.ctrlKey||e.metaKey)&&e.shiftKey&&["Digit8","Digit7","Digit9"].includes(e.code)){
+      e.preventDefault();format(["Digit8","Digit7","Digit9"].indexOf(e.code));return;
+    }
+    if(e.key!=="Enter"||e.shiftKey||e.ctrlKey||e.metaKey||e.altKey)return;
+    const pos=a.selectionStart,start=a.value.slice(0,pos).lastIndexOf("\n")+1;
+    const line=a.value.slice(start,pos),m=line.match(notePrefix);
+    if(!m)return;
+    e.preventDefault();
+    if(!line.slice(m[0].length).trim() && (!a.value[pos]||a.value[pos]==="\n")){
+      replace(start,pos,"",start);return;
+    }
+    const next=m[2].endsWith(".")?(parseInt(m[2],10)+1)+".":m[2]==="☑"?"☐":m[2];
+    const prefix="\n"+m[1]+next+" ";
+    replace(pos,a.selectionEnd,prefix,pos+prefix.length);
+  });
+  return bar;
+}
+function notePreview(n,i,large){
+  const text=large?i.text:i.text.slice(0,500);
+  if(text.length>32000 || !/^[☐☑] /m.test(text)){el(n,"p",text);return}
+  const group=el(n,"div");
+  group.className="noteLines";
+  let original=i.text,offset=0;
+  for(const line of text.split("\n")){
+    const index=offset;
+    offset+=line.length+1;
+    if(!/^[☐☑] /.test(line)){el(group,"div",line||"\u00a0");continue}
+    const task=btn(line.slice(2),()=>{
+      if(!items.includes(i)||i.text!==original||editing?.itemId===i.id||!requireBoardEdit())return;
+      commit();
+      const checked=i.text[index]==="☐";
+      original=i.text=i.text.slice(0,index)+(checked?"☑":"☐")+i.text.slice(index+1);
+      i.sent=false;i.delivered=[];
+      if(!i.liveKey)i.from=null;
+      task.setAttribute("aria-checked",String(checked));
+      if(!large){
+        const cached=tileNodes.get(i);
+        if(cached)cached.text=i.text;
+        refreshCaption(i);
+      }
+      paint(true);
+      syncBoards();
+    },false,group);
+    task.className="noteTask";
+    task.setAttribute("role","checkbox");
+    task.setAttribute("aria-checked",String(line[0]==="☑"));
+    task.setAttribute("aria-label",task.textContent.trim()||"Untitled task");
+  }
+}
 function preview(n, i, large = false) {
   if (!i.file) {
     if (safeLink(i.text)) {
@@ -402,7 +496,7 @@ function preview(n, i, large = false) {
       el(card, "span", large ? url.href : url.pathname + url.search + url.hash);
       return;
     }
-    el(n, "p", large ? i.text : i.text.slice(0, 500));
+    notePreview(n,i,large);
     return;
   }
   if (
@@ -695,6 +789,13 @@ function edit(i, fresh = false) {
   const originalText=i.text;
   a.placeholder = "Write a note…";
   a.setAttribute("aria-label", "Edit note");
+  n.querySelector("small").before(a);
+  const bar=listTools(a);
+  const header=n.querySelector("header");
+  header.hidden=true;
+  n.classList.add("writingNote");
+  const done=btn("Done",()=>{a.focus();a.blur()},false,bar);
+  done.onmousedown=e=>e.preventDefault();
   editing = a;
   a.itemId = i.id;
   a.focus();
@@ -706,9 +807,17 @@ function edit(i, fresh = false) {
     }
     if (e.key === "Enter" && (e.ctrlKey || e.metaKey)) a.blur();
   };
-  a.onblur = () => {
-    editing = null;
-    tileNodes.delete(i);
+  bar.onfocusout=e=>{
+    if(e.relatedTarget!==a && !bar.contains(e.relatedTarget))finishNote();
+  };
+  a.onblur=e=>{if(!bar.contains(e.relatedTarget))finishNote()};
+  function finishNote(){
+    if(editing!==a)return;
+    editing=null;
+    bar.remove();
+    header.hidden=false;
+    n.classList.remove("writingNote");
+    const cached=tileNodes.get(i);
     const conflicting=i.text!==originalText || !items.includes(i) || !canModifyBoard();
     if(conflicting && a.value!==i.text && a.value!==originalText){
       portalWorkspaces.recoverDraft(i,a.value).then(saved=>say(saved
@@ -729,7 +838,9 @@ function edit(i, fresh = false) {
     preview(div, i);
     a.replaceWith(div);
     n.querySelector("small").before(div);
+    window.portalLocalChange?.();
     if(conflicting) queueMicrotask(()=>paint(true));
+    else if(cached)cached.text=i.text;
     controls();
   };
 }
@@ -945,6 +1056,7 @@ function composePrivate(reply){
   const input=el(out,"textarea");
   input.placeholder="Paste a link or write a message";
   input.setAttribute("aria-label","Text or link");
+  listTools(input);
   const status=el(out,"small",reply?"Only "+reply.name+" receives this reply.":"Staged locally until you choose a recipient.");
   status.setAttribute("role","status");
   const key=crypto.randomUUID();

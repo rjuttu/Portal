@@ -204,7 +204,7 @@
           <div>
             <small>04 &nbsp; / &nbsp; THE BOARD</small>
             <h2 id="sampleTitle">Room to rearrange.</h2>
-            <p>Turn a handful of files into a trip plan. Put your ticket, photos and notes on one Board, then pick up where you left off.</p>
+            <p>Keep files, links and notes together on a Board. Move related items side by side, make a checklist and pick up where you left off.</p>
           </div>
           <div class="sample" role="group" aria-label="Sample trip Board">
             <div class="tripHead"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M9 6V3h6v3M8 7v13m8-13v13"/></svg>Lake Como weekend<span>Sample Board</span></div>
@@ -234,14 +234,16 @@
                   <use href="#comoTree" x="10" y="142"/><use href="#comoTree" x="22" y="155"/>
                 </svg>
               </div>
-              <div tabindex="0" role="group" aria-label="Packing list. Camera and boots packed. Snacks still to pack. Drag or use arrow keys.">
-                <b>Pack list</b><span>Camera</span><span>Boots</span><span>Snacks</span>
+              <div tabindex="0" role="group" aria-label="Packing list. Drag or use arrow keys.">
+                <button role="checkbox" aria-label="Camera" aria-checked="true">Camera</button>
+                <button role="checkbox" aria-label="Boots" aria-checked="true">Boots</button>
+                <button role="checkbox" aria-label="Snacks" aria-checked="false">Snacks</button>
               </div>
-              <div tabindex="0" role="group" aria-label="Train ticket. Milano to Como at 08:20. Drag or use arrow keys.">
-                <span class="railTime">08:20</span><b>Milano</b><b>Como</b><i></i>
+              <div tabindex="0" role="group" aria-label="Travel note. Milano to Como at 08:20. Drag or use arrow keys.">
+                <span>Milano → Como</span><span>08:20</span><span>Platform 3</span>
               </div>
             </div>
-            <div class="sampleHint">Drag the cards or move them with arrow keys.</div>
+            <div class="sampleHint">Try the checklist. Drag cards or use arrow keys.</div>
             <div class="sampleTools"><button type="button" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8a7 7 0 1 1 1 7M3 3v5h5"/></svg>Reset</button><button type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>Tidy</button></div>
             <span class="sampleStatus" role="status"></span>
           </div>

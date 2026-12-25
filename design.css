@@ -298,11 +298,8 @@ button,input,select,textarea{font-family:inherit}
 #home #why .shortcutMap {width:min(96%,470px)}
 .sample,.gateCard {width:min(100%,500px);justify-self:center;background:radial-gradient(var(--dot) 1px,transparent 1.2px) center/16px 16px,var(--panel);border:1px solid var(--hair);border-radius:24px;box-shadow:var(--lift);container-type:inline-size}
 .sampleField {position:relative;aspect-ratio:2.35;margin:10px}
-.sampleField>div {position:absolute;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:1cqw;width:29%;height:69%;padding:2cqw;border-radius:2.4cqw;box-shadow:0 1px 3px #15113418,0 6px 14px #15113417;touch-action:none;cursor:grab;user-select:none;font-size:clamp(11px,3cqw,15px);line-height:1.12;color:#332b25;transform:rotate(var(--tilt));background:#fff0bc}
-.sampleField>div:first-child {background:white;padding:1cqw}
+.sampleField>div {position:absolute;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:1cqw;width:29%;height:69%;padding:2cqw;border-radius:2.4cqw;box-shadow:0 1px 3px #15113418,0 6px 14px #15113417;touch-action:none;cursor:grab;user-select:none;font-size:clamp(11px,3cqw,15px);line-height:1.12;transform:rotate(var(--tilt))}
 .sampleField svg {width:100%;height:100%;border-radius:1.7cqw;pointer-events:none}
-.sampleField>div:last-child {background:#daeee6;color:#16443b}
-.sampleField i {height:3cqw;background:repeating-linear-gradient(90deg,currentColor 0 1px,transparent 1px 3px,currentColor 3px 6px,transparent 6px 8px)}
 .sampleField>div:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
 .sampleField>div.dragging {cursor:grabbing;transition:none;transform:scale(1.04)}
 .sampleTools {display:flex;justify-content:center;gap:6px;margin:0 auto 14px}
@@ -429,26 +426,35 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 .tripHead {display:flex;align-items:center;gap:9px;font-size:14px;font-weight:650;letter-spacing:-.02em;padding:14px 18px;border-bottom:1px solid var(--hair);background:var(--panel);border-radius:23px 23px 0 0}
 #home .tripHead svg {color:var(--accent);width:19px;height:19px;margin:0}
 .sampleField {aspect-ratio:1.83;margin:12px}
-.sampleField>div {gap:1.25cqw;box-shadow:0 1px 2px #16123519,0 8px 16px -6px #16123538}
-.sampleField>div:first-child{padding:1.25cqw 1.25cqw 3.3cqw}
-.sampleField>div:first-child svg{min-height:0;border-radius:1.4cqw}
-.sampleField>div:nth-child(2):before{content:"";position:absolute;top:-1.6cqw;left:26%;width:48%;height:4cqw;background:#f4ce85b8;transform:rotate(-6deg)}
-.sampleField>div:nth-child(2) span{display:flex;align-items:center;gap:1.3cqw}
-.sampleField>div:nth-child(2) span:before{content:"";display:grid;place-items:center;width:2.9cqw;height:2.9cqw;border:1px solid #846726;border-radius:.8cqw;font-size:2.4cqw}
-.sampleField>div:nth-child(2) span:not(:last-child):before{content:"✓";background:#735626;color:white}
-.sampleField>div:last-child{background:#dcf5ef;gap:1.4cqw}
-.sampleField .railTime{font-weight:700;font-size:3.5cqw;letter-spacing:.06em;padding-bottom:1cqw;color:#126851}
-.sampleField>div:last-child b{display:flex;gap:1.6cqw;align-items:center;position:relative}
-.sampleField>div:last-child b:before{content:"";height:1.6cqw;width:1.6cqw;border-radius:50%;border:1.5px solid}
-.sampleField>div:last-child b:first-of-type:after{content:"";position:absolute;left:calc(.8cqw + 1px);top:calc(50% + .8cqw + 2px);height:calc(100% - .2cqw - 4px);border-left:1px solid}
+.sampleField>div{gap:.5cqw;justify-content:flex-start;background:var(--panel);color:var(--ink);border:1px solid var(--line);box-shadow:var(--shadow);font-size:clamp(10px,2.85cqw,14px);padding:2cqw;line-height:1.35;overflow:hidden}
+.sampleField>div:before{content:"•••";align-self:flex-end;border:1px solid var(--line);border-radius:1.5cqw;padding:.5cqw 1.1cqw;font-size:2.2cqw;line-height:1.2;letter-spacing:.08em}
+.sampleField>div:after{content:"You · Private";color:var(--muted);margin-top:auto;font-size:clamp(9px,2.4cqw,12px)}
+.sampleField>div:first-child svg{flex:1;min-height:0;border-radius:1.4cqw}
+#home .sampleField button{display:flex;align-items:center;justify-content:start;gap:1cqw;font:inherit;color:inherit;background:transparent;margin:0;border:0;box-shadow:none;border-radius:4px;min-width:0;min-height:0;padding:0;width:100%;flex:1;max-height:5cqw}
+#home .sampleField button[aria-checked=true]{color:var(--muted)}
+#home .sampleField button:focus-visible{outline:2px solid var(--accent);outline-offset:0}
+.sampleField button:before,.noteLines .noteTask:before{content:"";box-sizing:border-box;display:grid;place-items:center;width:1em;height:1em;flex:none;border:1px solid var(--muted);border-radius:.25em;font-weight:700;line-height:1}
+.sampleField button[aria-checked=true]:before,.noteLines .noteTask[aria-checked=true]:before{content:"✓";background:var(--deep,#6740cc);border-color:transparent;color:white}
+.sampleField button[aria-checked=true],.noteLines .noteTask[aria-checked=true]{color:var(--muted);text-decoration:line-through}
+.sampleField>div:last-child span{overflow-wrap:anywhere}
+#world .writingNote header[hidden]{display:none}
+#world .writingNote textarea{font-size:16px;padding:6px;line-height:1.4;margin:0;min-width:0;width:100%}
+#world .writingNote{padding:9px;gap:5px}
+#world .listTools,#panel .listTools{display:flex;gap:4px;align-items:center;flex-wrap:wrap;margin:0;min-height:32px}
+#world .listTools button,#panel .listTools button{width:auto;min-height:32px;padding:3px 8px;line-height:1.2;justify-content:center;margin:0;border:1px solid var(--line);border-radius:9px;color:var(--ink);font-size:14px;background:var(--panel)}
+#world .listTools button:last-child{margin-inline-start:auto;background:var(--soft);color:var(--accent);font-weight:600}
+#world .listTools button:hover,#panel .listTools button:hover{background:var(--soft)}
+.noteLines{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.5;color:var(--ink)}
+#world .noteLines .noteTask,#panel .noteLines .noteTask{display:flex;align-items:baseline;gap:.5em;width:100%;padding:1px 0;min-height:24px;min-width:0;background:none;border:none;box-shadow:none;white-space:pre-wrap;overflow-wrap:anywhere;text-align:start;justify-content:flex-start;border-radius:4px;margin:0;font:inherit;line-height:1.4;color:var(--ink)}
+#world .noteLines .noteTask[aria-checked=true],#panel .noteLines .noteTask[aria-checked=true]{color:var(--muted)}
+#panel .noteLines .noteTask{min-height:40px;align-items:center}
+.noteLines .noteTask:focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
 .sampleHint{padding:0 16px 14px;text-align:center;text-wrap:balance;color:var(--muted);font-size:clamp(13px,3cqw,14px);line-height:1.45}
 .tripHead span{margin-inline-start:auto;color:var(--muted);font-size:12px;font-weight:500;text-align:right}
 .gateCard{background:radial-gradient(ellipse at center,var(--soft),transparent 74%),radial-gradient(var(--dot) 1px,transparent 1.2px) center/16px 16px,var(--panel)}
 .lockedPreview .tripHead span{color:var(--accent);font-weight:700}
 @container(max-width:340px){.tripHead{padding-inline:12px;gap:6px;font-size:13px}.tripHead span{font-size:11px}}
 
-.sampleField>div:nth-child(2) {background:repeating-linear-gradient(transparent 0 4.8cqw,#946c1914 4.8cqw calc(4.8cqw + 1px)),#fff1bd}
-.sampleField>div:last-child i {margin-top:1cqw;border-top:1px dashed currentColor;padding-top:1.6cqw;background-clip:content-box;box-sizing:content-box}
 .sampleTools button {display:inline-flex;align-items:center;justify-content:center;gap:7px}
 .sampleTools svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
 @media(max-width:380px){.sampleField{aspect-ratio:1.82;margin:8px}.sampleField>div{padding:1.3cqw}}
@@ -516,3 +522,5 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 #panel .joinPanel input[autocomplete=one-time-code]{font-variant-numeric:tabular-nums;min-width:0;font-size:max(16px,1rem)}
 #panel .joinPanel :is(button,strong),#panel .quickPanel :is(strong,small){overflow-wrap:anywhere}
 #panel :is(.queueList,.historyReview) :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}
+
+#world .listTools button svg,#panel .listTools button svg{width:18px;height:18px;margin:0;display:block;pointer-events:none}

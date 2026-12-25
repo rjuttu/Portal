@@ -1191,6 +1191,8 @@ pad.onpointerdown = (e) => {
     const a = el(bodyPanel, "textarea");
     a.placeholder = "Type here";
     a.setAttribute("aria-label", "Drawing text");
+    listTools(a);
+    el(bodyPanel,"small","Placed text becomes a drawing. Use New note for checkboxes you can tick.");
     btn(
       "Place",
       () => {
@@ -1824,7 +1826,7 @@ document.getElementById("sharePortal").onclick=()=>copy(location.origin+"/");
   const [reset,tidy]=document.querySelectorAll(".sampleTools button");
   const status=document.querySelector(".sampleStatus");
   const tiles=[...field.children];
-  const initial=[[4,7,-7],[35,26,5],[66,5,-4]];
+  const initial=[[3,7,0],[35,26,0],[67,5,0]];
   let layer=1, drag, previous;
   function place(tile,x,y,angle=0){
     tile.style.left=Math.max(0,Math.min(71,x))+"%";
@@ -1841,7 +1843,18 @@ document.getElementById("sharePortal").onclick=()=>copy(location.origin+"/");
     status.textContent=aligned?"Three items aligned":"Sample layout restored";
   }
   arrange(false);
-  reset.onclick=()=>arrange(false);
+  const examples=field.querySelectorAll('[role="checkbox"]');
+  for(const task of examples){
+    task.onclick=()=>{
+      task.setAttribute("aria-checked",String(task.getAttribute("aria-checked")!=="true"));
+      reset.disabled=false;
+    };
+  }
+  reset.onclick=()=>{
+    if(drag)return;
+    examples.forEach((task,k)=>task.setAttribute("aria-checked",String(k<2)));
+    arrange(false);
+  };
   tidy.onclick=()=>{
     if(drag)return;
     if(!previous)return arrange(true);
@@ -1857,7 +1870,7 @@ document.getElementById("sharePortal").onclick=()=>copy(location.origin+"/");
   }
   for(const tile of tiles){
     tile.addEventListener("pointerdown",e=>{
-      if(drag||e.button!==0)return;
+      if(drag||e.button!==0||e.target.closest("button"))return;
       tile.setPointerCapture(e.pointerId);
       drag={id:e.pointerId,x:e.clientX-tile.offsetLeft,y:e.clientY-tile.offsetTop};
       tile.style.zIndex=++layer;
@@ -1873,7 +1886,7 @@ document.getElementById("sharePortal").onclick=()=>copy(location.origin+"/");
     });
     tile.addEventListener("keydown",e=>{
       const delta={ArrowRight:[4,0],ArrowLeft:[-4,0],ArrowDown:[0,6],ArrowUp:[0,-6]}[e.key];
-      if(drag||!delta||e.altKey||e.metaKey||e.ctrlKey)return;
+      if(e.target!==tile||drag||!delta||e.altKey||e.metaKey||e.ctrlKey)return;
       e.preventDefault();e.stopPropagation();
       tile.style.zIndex=++layer;
       place(tile,parseFloat(tile.style.left)+delta[0],parseFloat(tile.style.top)+delta[1]);
