@@ -1,0 +1,67 @@
+import assert from "node:assert/strict";
+import current from "../dist/server/index.js";
+import {pathToFileURL} from "node:url";
+import {createPreview,previewDatabase} from "../preview.mjs";
+import {once} from "node:events";
+import {chromium} from "playwright";
+const {DB,db}=previewDatabase();
+const origin='http://127.0.0.1:48138';
+function client(){
+ const secret=crypto.randomUUID();let id;
+ return async(action={})=>{
+ const req=new Request(origin+"/signal",{method:"POST",headers:{"content-type":"application/json",origin},body:JSON.stringify({id,secret,action})});
+ const data=await (await current.fetch(req,{DB})).json();
+ if(data.id)id=data.id;
+ return data;
+ };
+}
+const count=()=>db.prepare("SELECT COUNT(*) AS n FROM spaces").get().n;
+const host=client(),guest=client();
+const {state}=await host({create:true,transferOnly:true,end:Date.now()+2500});
+await guest({join:state.code});
+await guest({depart:true});
+assert.ok((await client()({join:state.code})).error);
+assert.equal((await host()).state.users.length,1);
+await new Promise(r=>setTimeout(r,2700));
+assert.ok((await host()).error);
+assert.equal(count(),1);
+const other=client();
+await other({create:true});
+assert.equal(count(),1);
+assert.equal(db.prepare("SELECT COUNT(*) AS n FROM spaces WHERE expires<=?").get(Date.now()).n,0);
+await other({depart:true});
+assert.equal(count(),0);
+db.close();
+console.log("PASS real 2.5s expiry, cancelled request invalidates PIN, expired row inaccessible until next create collects it, host departure clears remaining row");
+if(!process.env.PORTAL_V24_WORKER)throw Error("Set PORTAL_V24_WORKER to the trusted archived beta v24 worker.");
+const {default:old}=await import(pathToFileURL(process.env.PORTAL_V24_WORKER));
+const live=current.fetch.bind(current);
+const shellName=(await (await live(new Request(origin+"/sw.js"),{})).text()).match(/portal-shell-\d+/)[0];
+const candidate=(await (await live(new Request(origin+"/build.json"),{})).json()).release;
+let legacy=true;
+current.fetch=(req,env)=>legacy&&req.method==="GET"?old.fetch(req,env):live(req,env);
+const server=createPreview();
+server.listen(0,"127.0.0.1");await once(server,"listening");
+const url="http://127.0.0.1:"+server.address().port+"/board";
+const browser=await chromium.launch();
+try{
+const ctx=await browser.newContext();
+const q=await ctx.newPage();
+await q.goto(url);
+await q.evaluate(async()=>{await navigator.serviceWorker.ready;await portalWorkspaces.ready;add([new File(["keep me"],"original.txt")])});
+await q.waitForTimeout(1400);
+console.log("initial",await q.evaluate(()=>caches.keys()));
+legacy=false;
+await q.evaluate(async()=>{const reg=await navigator.serviceWorker.ready;await reg.update()});
+await q.waitForFunction(async()=>!!(await navigator.serviceWorker.ready).waiting,null,{timeout:8000});
+await q.close();
+const next=await ctx.newPage();
+await next.waitForTimeout(1000);
+await ctx.setOffline(true);
+await next.goto(url);
+await next.evaluate(()=>portalWorkspaces.ready);
+assert.equal(await next.locator("meta[name=portal-build]").getAttribute("content"),candidate);
+assert.equal(await next.evaluate(async()=>items[0].file.text()),"keep me");
+assert.deepEqual(await next.evaluate(()=>caches.keys()),[shellName]);
+console.log("PASS v24 service worker updated to candidate, prior cache removed, offline Board reopened with identical file contents");
+}finally{await browser.close();server.closeAllConnections();server.close()}

@@ -26,17 +26,21 @@ const pickupDetail=el(pickupStatus,"span");
 const pickupMeter=el(pickupStatus,"progress");
 pickupMeter.setAttribute("aria-label","Verified bytes received");
 const directStreams=new Map();
-let awaitingCopy=false;
+let awaitingCopy=false, pickupWait;
 function updatePickupStatus(){
+  clearTimeout(pickupWait);
   const stream=directStreams.values().next().value;
+  const delay=stream ? 4000-(performance.now()-stream.lastVerified) : 0;
+  const waiting=stream && !stream.checking && delay<=0;
+  if(stream && !stream.checking && !waiting)pickupWait=setTimeout(updatePickupStatus,delay);
   pickupStatus.hidden=!stream && !awaitingCopy;
   pickupMeter.hidden=!stream;
   const title=stream
-    ? (stream.checking?"Checking":"Receiving")+" · "+stream.name
+    ? (stream.checking?"Checking":waiting?"Waiting for sender":"Receiving")+" · "+stream.name
     : awaitingCopy?"Connected for transfer only":"";
   if(pickupLabel.textContent!==title)pickupLabel.textContent=title;
   pickupDetail.textContent=stream
-    ? stream.sender+" · "+bytes(stream.verified)+" / "+bytes(stream.total)+" verified. Keep both tabs open."
+    ? stream.sender+" · "+bytes(stream.verified)+" / "+bytes(stream.total)+" verified. "+(waiting?"Keep both tabs open. Ask the sender to check Quick Send before retrying.":"Keep both tabs open.")
     : awaitingCopy?"Ask the sender to choose this device in Quick Send.":"";
   if(stream){
     pickupMeter.max=Math.max(1,stream.total);
@@ -234,7 +238,7 @@ function bind(p, x, d) {
         if(m.layout?.key && !m.layout.live && !m.layout.revision){
           awaitingCopy=false;
           directStreams.set(x,{item:m,name:String(m.layout.name || "Original").slice(0,120),
-            sender:device(x),verified:0,total:m.size,checking:false});
+            sender:device(x),lastVerified:performance.now(),verified:0,total:m.size,checking:false});
           updatePickupStatus();
         }
         if (!m.text && p.pipeline) showIncoming(x, m.layout, m.size);
@@ -261,6 +265,7 @@ function bind(p, x, d) {
       blocks.push(block);
       size += buffered;
       if(stream?.item===item){
+        stream.lastVerified=performance.now();
         stream.verified=size;
         updatePickupStatus();
       }

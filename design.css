@@ -491,3 +491,10 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 #panel .historyReview section{max-height:26vh;overflow:auto}
 #panel .historyReview label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;text-align:left}
 #panel .historyReview bdi{overflow-wrap:anywhere}
+
+#panel .joinPanel #joinIssue:empty{display:none}
+#panel .joinPanel #joinIssue{color:var(--ink);background:var(--soft);border-inline-start:3px solid var(--accent);padding:10px 12px;border-radius:8px;line-height:1.45}
+#panel .joinPanel input[aria-invalid=true]{outline:2px solid var(--accent);outline-offset:2px}
+#panel .joinPanel input[autocomplete=one-time-code]{font-variant-numeric:tabular-nums;min-width:0;font-size:max(16px,1rem)}
+#panel .joinPanel :is(button,strong),#panel .quickPanel :is(strong,small){overflow-wrap:anywhere}
+#panel :is(.queueList,.historyReview) :focus-visible{outline:2px solid var(--accent);outline-offset:-2px}

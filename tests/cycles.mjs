@@ -3,6 +3,8 @@ import {createPreview} from '../preview.mjs';
 import {once} from 'node:events';
 import assert from 'node:assert/strict';
 import {monitorEventLoopDelay} from 'node:perf_hooks';
+const extended=process.argv.includes('--extended');
+const rounds=extended?12:3;
 const server=createPreview();
 server.listen(0,'127.0.0.1');await once(server,'listening');
 const browser=await chromium.launch({args:["--enable-precise-memory-info"]});
@@ -14,8 +16,8 @@ try{
   await p.evaluate(()=>portalWorkspaces.ready);return p;
  };
  const host=await q();
- await host.evaluate(()=>{add(Array.from({length:100},(_,i)=>i%2?"test note "+i:new File([new Uint8Array(65536)],"item.bin")));sharing()});
- for(let round=1;round<=3;round++){
+ await host.evaluate(size=>{add(Array.from({length:100},(_,i)=>i%2?"test note "+i:new File([new Uint8Array(size)],"item.bin")));sharing()},extended?262144:65536);
+ for(let round=1;round<=rounds;round++){
   const others=[];
   for(let j=0;j<3;j++){
     if(j||round>1)await host.evaluate(()=>{panel.close();post({invite:true,transferOnly:true})});
@@ -42,5 +44,5 @@ try{
   assert.deepEqual(await host.evaluate(()=>[items.length,world.children.length,peers.size,incomingTiles.size]),[100,100,0,0]);
   console.log("Round",round,await host.evaluate(()=>({items:items.length,peers:peers.size,incoming:incomingTiles.size,heap:performance.memory.usedJSHeapSize,world:world.children.length})));
  }
- console.log("PASS three rounds, nine joins and departures. Local Node event-loop delay p95 ms",lag.percentile(95)/1e6);
+ console.log("PASS",rounds,"rounds,",3*rounds,"joins and departures. Local Node event-loop delay p95 ms",lag.percentile(95)/1e6);
 }finally{lag.disable();await browser.close();server.closeAllConnections();server.close()}

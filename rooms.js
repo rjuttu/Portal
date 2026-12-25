@@ -761,7 +761,21 @@ function joinRoom(value = "") {
     "Use the sender’s code. Check the matching phrase before approval.",
   );
   const a = field("Space code or link", value);
+  a.dir="ltr";
   a.autocomplete = "one-time-code";
+  const issue=el(bodyPanel,"small");
+  issue.id="joinIssue";
+  issue.setAttribute("role","alert");
+  a.setAttribute("aria-describedby",issue.id);
+  function explain(message,invalid=false){
+    issue.textContent=message;
+    a.setCustomValidity(invalid ? message : "");
+    a.setAttribute("aria-invalid",String(invalid));
+    if(message){
+      a.focus();
+      issue.scrollIntoView({block:"nearest"});
+    }
+  }
   a.enterKeyHint = "go";
   a.spellcheck = false;
   a.autocapitalize = "none";
@@ -774,19 +788,17 @@ function joinRoom(value = "") {
         v=v.startsWith(prefix) ? v.slice(prefix.length) : "";
       } else v=v.replace(/[\s-]/g, "");
       if (!/^\d{6}$/.test(v)) {
-        a.setCustomValidity(
-          "Use six digits or a link from this Portal address.",
-        );
-        a.reportValidity();
+        explain("Use six digits or a link from this Portal address.",true);
         return;
       }
       if(submit.disabled)return;
+      if(!navigator.onLine)return explain("You’re offline. Reconnect, then request entry again.");
       submit.disabled=true;
       switchRoom({ join: v });
     },
     true,
   );
-  a.oninput = () => a.setCustomValidity("");
+  a.oninput = () => explain("");
   a.onkeydown = (e) => {
     if (!e.isComposing && e.key === "Enter") submit.click();
   };
@@ -805,7 +817,7 @@ function joinRoom(value = "") {
           const url=await window.readInviteImage(input.files[0]);
           if (!panel.open || !a.isConnected) return;
           a.value=url; a.setCustomValidity(""); submit.click();
-        } catch { a.setCustomValidity("Choose a QR image from this Portal site."); a.reportValidity(); }
+        } catch { if(a.isConnected)explain("Choose a QR image from this Portal site.",true); }
       };
       input.click();
     });
@@ -1860,5 +1872,5 @@ window.addEventListener("online",syncBoards);
 
 renderPresence();
 
-window.addEventListener("offline",()=>say("Offline · Live transfers paused"));
+window.addEventListener("offline",()=>say(state ? "Offline · Check Received before retrying a transfer" : "Offline · You can keep working locally"));
 window.addEventListener("online",()=>say("Back online · Check People for connected devices"));

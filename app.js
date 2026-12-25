@@ -1024,19 +1024,24 @@ function receivedItems(current){
     for(const item of entries)if(item!==i)btn(item.name+" · "+item.time,()=>receivedItems(item));
   }
 }
-function quickSend() {
+function quickSend(focusRow) {
   const out = sheet("Quick Send");
   out.className = "quickPanel";
   const job = batch ??= {rows:[], running:false};
   updateQueue(job);
-  queueMicrotask(()=>{if(panel.open && out.classList.contains("quickPanel"))out.querySelector("button.primary:not(:disabled),button:not(:disabled)")?.focus({preventScroll:true})});
+  queueMicrotask(()=>{
+    if(!panel.open || !out.classList.contains("quickPanel") || !list.isConnected)return;
+    const next=Number.isInteger(focusRow) && list.children[Math.min(focusRow,list.children.length-1)]?.querySelector("button");
+    if(next)next.focus();
+    else out.querySelector("button.primary:not(:disabled),button:not(:disabled)")?.focus({preventScroll:true});
+  });
   const total = job.rows.reduce((n,r)=>n+r.file.size,0);
   const complete = job.rows.filter(r=>r.status==="Delivered").length;
   if(job.skipped)el(out,"small",job.skipped+(job.skipped===1?" item skipped":" items skipped")+" · Choose a file or enter non-empty text.").setAttribute("role","alert");
   if(job.rows.length){
     const folders=new Set(job.rows.map(r=>r.file.webkitRelativePath?.split("/")[0]).filter(Boolean));
     if(folders.size)el(out,"small",folders.size+(folders.size===1?" top-level folder":" top-level folders")+" · Files arrive individually. Empty folders are omitted.");
-    el(out,"strong",job.rows.length+(job.rows.length===1?" item":" items")+" · "+bytes(total));
+    el(out,"strong",job.rows.length+(job.rows.length===1?" item":" items")+" · "+bytes(total)).setAttribute("role","status");
     if(complete!==job.rows.length)el(out,"small","Private queue · Cleared when this tab closes or reloads.");
   }
   function stage(files) {
@@ -1059,8 +1064,11 @@ function quickSend() {
   }
   const list = el(out,"div");
   list.className = "queueList";
+  list.setAttribute("role","list");
+  list.setAttribute("aria-label","Transfer queue");
   for (const row of job.rows) {
     const line = el(list,"div");
+    line.setAttribute("role","listitem");
     line.insertAdjacentHTML("afterbegin",glyph(row.text===undefined?"File":safeLink(row.text)?"Link":"Write"));
     const meta=el(line,"span");
     const label=row.text?.slice(0,90) || row.file.webkitRelativePath || row.file.name;
@@ -1068,8 +1076,8 @@ function quickSend() {
     title.dir="auto";title.title=label;title.setAttribute("aria-label",label);
     el(meta,"small",(row.text===undefined?"File":safeLink(row.text)?"Link":"Note")+" · "+bytes(row.file.size)+" · "+row.status);
     if(!job.id){
-      const remove=btn("×",()=>{job.rows.splice(job.rows.indexOf(row),1);quickSend()},false,line);
-      remove.setAttribute("aria-label",remove.title="Remove "+row.file.name);
+      const remove=btn("×",()=>{const index=job.rows.indexOf(row);if(index<0)return;job.rows.splice(index,1);quickSend(index)},false,line);
+      remove.setAttribute("aria-label",remove.title="Remove "+(row.file.webkitRelativePath || row.file.name));
     }
   }
   if (!job.id) {

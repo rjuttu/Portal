@@ -45,6 +45,7 @@ try{
  await a.waitForFunction(()=>chunkCount()>1 && batch.rows[0].status==="Delivered");
  await b.locator("#pickupStatus").filter({hasText:/Receiving/}).waitFor({timeout:3000});
  await a.getByText(/Waiting for the receiver to verify/).waitFor({timeout:7000});
+ await b.locator("#pickupStatus").filter({hasText:/Waiting for sender/}).waitFor({timeout:6500});
  assert.equal(await b.evaluate(()=>items.length),1);
  await a.evaluate(()=>post({access:{[state.users[1]]:"Remove"}}));
  await a.waitForFunction(()=>state.users.length===2 && !batch.running);
