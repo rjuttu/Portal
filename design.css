@@ -289,13 +289,14 @@ button,input,select,textarea{font-family:inherit}
 #home #privacy>small {grid-area:label;align-self:end}
 #home #privacy>h2 {grid-area:title;padding:0}
 #home #privacy>p {grid-area:copy;align-self:start}
-#home #privacy svg.entryStory {grid-area:visual;float:none;justify-self:center;width:min(96%,500px);margin:0}
+#home #privacy .gateCard{grid-area:visual;justify-self:center}
+#home #privacy .gateCard svg.entryStory{float:none;width:88%;max-width:420px;margin:0 auto;height:auto}
 #home main :is(#privacy,#why,#boardStory) h2 {font-size:clamp(32px,3.65vw,56px);margin:16px 0 20px}
 #home main :is(#privacy,#why,#boardStory) p {font-size:clamp(16px,1.35vw,19px);line-height:1.58;max-width:50ch;margin:0;text-wrap:pretty}
 #home main #why p+p {margin-top:12px;padding-top:0}
 #boardStory small {font-size:12px;color:var(--accent);font-weight:650;letter-spacing:.11em}
 #home #why .shortcutMap {width:min(96%,470px)}
-.sample {width:min(100%,500px);justify-self:center;background:radial-gradient(var(--dot) 1px,transparent 1.2px) center/16px 16px,var(--panel);border:1px solid var(--hair);border-radius:24px;box-shadow:var(--lift);container-type:inline-size}
+.sample,.gateCard {width:min(100%,500px);justify-self:center;background:radial-gradient(var(--dot) 1px,transparent 1.2px) center/16px 16px,var(--panel);border:1px solid var(--hair);border-radius:24px;box-shadow:var(--lift);container-type:inline-size}
 .sampleField {position:relative;aspect-ratio:2.35;margin:10px}
 .sampleField>div {position:absolute;box-sizing:border-box;display:flex;flex-direction:column;justify-content:center;gap:1cqw;width:29%;height:69%;padding:2cqw;border-radius:2.4cqw;box-shadow:0 1px 3px #15113418,0 6px 14px #15113417;touch-action:none;cursor:grab;user-select:none;font-size:clamp(11px,3cqw,15px);line-height:1.12;color:#332b25;transform:rotate(var(--tilt));background:#fff0bc}
 .sampleField>div:first-child {background:white;padding:1cqw}
@@ -305,15 +306,15 @@ button,input,select,textarea{font-family:inherit}
 .sampleField>div:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
 .sampleField>div.dragging {cursor:grabbing;transition:none;transform:scale(1.04)}
 .sampleTools {display:flex;justify-content:center;gap:6px;margin:0 auto 14px}
-.sampleTools button {border-radius:24px;min-height:42px;padding:0 20px;font-size:14px;font-weight:650;background:var(--panel);color:var(--ink);border:1px solid var(--hair)}
-.sampleTools button:last-child {background:var(--deep);color:white}
+.sampleTools button {border-radius:24px;min-height:44px;padding:0 20px;font-size:14px;font-weight:650;background:var(--panel);color:var(--ink);border:1px solid var(--hair)}
+.sampleTools button:last-child {background:var(--deep,#6740cc);color:white;min-width:128px}
 .sampleTools button:disabled {color:var(--muted);cursor:default}
 .sampleStatus {position:absolute;clip-path:inset(50%);width:1px;height:1px;overflow:hidden}
 @media(prefers-reduced-motion:no-preference){.sampleField>div {transition:left .32s ease,top .32s ease,transform .32s ease}}
 @media(max-width:900px){
  #home main :is(#why,#privacy,#boardStory){grid-template-columns:minmax(0,1fr);row-gap:26px}
  #home main #privacy {grid-template-areas:"label" "title" "copy" "visual";grid-template-rows:auto;row-gap:0}
- #home #privacy svg.entryStory {width:min(100%,438px);margin-top:12px}
+ #home #privacy .gateCard{margin-top:26px}
  #home main :is(#privacy,#why,#boardStory) p {max-width:62ch}
  #home #why .shortcutMap {width:min(93%,420px)}
 }
@@ -427,9 +428,25 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 #home .theme svg,#board #boardTheme svg {color:var(--accent)}
 .tripHead {display:flex;align-items:center;gap:9px;font-size:14px;font-weight:650;letter-spacing:-.02em;padding:14px 18px;border-bottom:1px solid var(--hair);background:var(--panel);border-radius:23px 23px 0 0}
 #home .tripHead svg {color:var(--accent);width:19px;height:19px;margin:0}
-.sampleField {aspect-ratio:2.03;margin:12px}
+.sampleField {aspect-ratio:1.83;margin:12px}
 .sampleField>div {gap:1.25cqw;box-shadow:0 1px 2px #16123519,0 8px 16px -6px #16123538}
-.sampleField>div:first-child svg {object-fit:cover}
+.sampleField>div:first-child{padding:1.25cqw 1.25cqw 3.3cqw}
+.sampleField>div:first-child svg{min-height:0;border-radius:1.4cqw}
+.sampleField>div:nth-child(2):before{content:"";position:absolute;top:-1.6cqw;left:26%;width:48%;height:4cqw;background:#f4ce85b8;transform:rotate(-6deg)}
+.sampleField>div:nth-child(2) span{display:flex;align-items:center;gap:1.3cqw}
+.sampleField>div:nth-child(2) span:before{content:"";display:grid;place-items:center;width:2.9cqw;height:2.9cqw;border:1px solid #846726;border-radius:.8cqw;font-size:2.4cqw}
+.sampleField>div:nth-child(2) span:not(:last-child):before{content:"✓";background:#735626;color:white}
+.sampleField>div:last-child{background:#dcf5ef;gap:1.4cqw}
+.sampleField .railTime{font-weight:700;font-size:3.5cqw;letter-spacing:.06em;padding-bottom:1cqw;color:#126851}
+.sampleField>div:last-child b{display:flex;gap:1.6cqw;align-items:center;position:relative}
+.sampleField>div:last-child b:before{content:"";height:1.6cqw;width:1.6cqw;border-radius:50%;border:1.5px solid}
+.sampleField>div:last-child b:first-of-type:after{content:"";position:absolute;left:calc(.8cqw + 1px);top:calc(50% + .8cqw + 2px);height:calc(100% - .2cqw - 4px);border-left:1px solid}
+.sampleHint{padding:0 16px 14px;text-align:center;text-wrap:balance;color:var(--muted);font-size:clamp(13px,3cqw,14px);line-height:1.45}
+.tripHead span{margin-inline-start:auto;color:var(--muted);font-size:12px;font-weight:500;text-align:right}
+.gateCard{background:radial-gradient(ellipse at center,var(--soft),transparent 74%),radial-gradient(var(--dot) 1px,transparent 1.2px) center/16px 16px,var(--panel)}
+.lockedPreview .tripHead span{color:var(--accent);font-weight:700}
+@container(max-width:340px){.tripHead{padding-inline:12px;gap:6px;font-size:13px}.tripHead span{font-size:11px}}
+
 .sampleField>div:nth-child(2) {background:repeating-linear-gradient(transparent 0 4.8cqw,#946c1914 4.8cqw calc(4.8cqw + 1px)),#fff1bd}
 .sampleField>div:last-child i {margin-top:1cqw;border-top:1px dashed currentColor;padding-top:1.6cqw;background-clip:content-box;box-sizing:content-box}
 .sampleTools button {display:inline-flex;align-items:center;justify-content:center;gap:7px}
@@ -454,12 +471,13 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 
 #home main #why .whyQuestion{margin-top:18px;color:var(--muted)}
 #privacy .gateCaption{display:block;margin-top:10px}
-#home #gatePreview{display:block;margin-top:16px;min-height:44px;font-size:14px;color:var(--accent);background:var(--soft);border:1px solid var(--hair)}
-#home #gatePreview[aria-pressed=true]{background:var(--accent);color:white}
+#home #gatePreview{display:block;margin:0 auto 16px;min-height:44px;font-size:14px;color:var(--accent);background:var(--soft);border:1px solid var(--hair)}
+#home #gatePreview[aria-pressed=true]{background:var(--deep,#6740cc);color:white}
 #privacy.lockedPreview .entryStory *{animation:none}
 #privacy.lockedPreview :is(.admitted,.entryLine){opacity:0}
 #home :is(.entryStory,.shortcutMap):not(.storyPlaying) *{animation-play-state:paused}
 @media(prefers-reduced-motion:reduce){
+ #privacy:not(.lockedPreview) .gateScene{transform:translateX(37px)}
  #privacy:not(.lockedPreview) .visitor{transform:translateX(-108px)}
  #privacy .entryLine{opacity:0}
 }

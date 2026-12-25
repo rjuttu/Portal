@@ -45,7 +45,31 @@ for(const width of [320,360,390,430,768,1024,1280,1440])for(const colorScheme of
    }
  }
  const gate=q.locator('#gatePreview');
+ const card=q.locator(".gateCard");
+ assert.ok(await card.evaluate(c=>{
+   const r=c.getBoundingClientRect();
+   return getComputedStyle(c).borderTopStyle==="solid" && [...c.children].every(child=>{
+     const b=child.getBoundingClientRect();
+     return b.left>=r.left && b.right<=r.right && b.top>=r.top && b.bottom<=r.bottom;
+   });
+ }));
+ const tile=q.locator(".sampleField > div").first();
+ const position=()=>tile.evaluate(t=>[t.style.left,t.style.top,t.style.getPropertyValue("--tilt")].join(","));
+ const initial=await position();
+ await tile.press("ArrowRight");
+ const moved=await position();
+ assert.notEqual(moved,initial);
+ const tidy=q.locator(".sampleTools button").last();
+ await tidy.click();
+ assert.equal(await tidy.innerText(),"Undo Tidy");
+ assert.notEqual(await position(),moved);
+ await tidy.click();
+ assert.equal(await position(),moved);
+ await q.locator(".sampleTools button").first().click();
+ assert.equal(await position(),initial);
+ assert.equal(await q.evaluate(()=>items.length),0);
  await gate.click();
+ assert.equal(await q.locator("#gateState").textContent(),"Requests locked");
  if(await q.locator('.admitted').evaluate(e=>getComputedStyle(e).opacity)!=="0")throw Error("Gate did not lock");
  await gate.click();
  if(await q.locator('.stepFail').count())throw Error("Simulated failure");

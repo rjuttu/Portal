@@ -180,49 +180,68 @@
 <g transform="translate(50 217)"><circle r="24" fill="var(--panel)" stroke="var(--line)"/><path transform="translate(-12 -12)" d="M5 2h14v20H5zM10 18h4" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></g><g transform="translate(430 217)"><circle r="24" fill="var(--panel)" stroke="var(--line)"/><path transform="translate(-12 -12)" d="M3 5h18v13H3zM1 20h22" stroke="currentColor" fill="none" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.7"/></g>
 <g transform="translate(448 233)"><g class="routeStatus"><circle r="10" fill="#09835e" stroke="var(--panel)" stroke-width="2"/><path d="M-4 0l3 3 5-6" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/></g></g><circle cx="240" cy="217" r="33" fill="var(--panel)"/><use href="#logo" x="214" y="191" width="52" height="52"/></g></svg></figure>
         </section>
-        <section id="privacy">
+        <section id="privacy" aria-labelledby="privacyTitle">
+          <div class="gateCard">
+            <div class="tripHead"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M12 2 3 6v6q0 6 9 10 9-4 9-10V6Z"/><path d="m8 12 3 3 5-6"/></svg>Board access<span id="gateState" role="status">Approval required</span></div>
           <svg class="entryStory" viewBox="0 0 264 156" role="img" aria-label="A guest requests access. The host approves, and both join the same protected Board.">
 <defs><g id="portrait"><circle r="23" fill="var(--panel)" stroke="currentColor" stroke-width="2"/><circle cy="-5" r="5" fill="currentColor"/><path d="M-10 11C-10 -2 10 -2 10 11Z" fill="currentColor"/></g></defs>
-<rect x="12" y="22" width="146" height="112" rx="30" fill="var(--soft)" stroke="var(--accent)" stroke-dasharray="4 6"/>
+<g class="gateScene"><rect x="12" y="22" width="146" height="112" rx="30" fill="var(--soft)" stroke="var(--accent)" stroke-dasharray="4 6"/>
 <use href="#portrait" x="53" y="78" color="var(--accent)"/>
 <path d="M81 78H195" stroke="var(--accent)" stroke-width="2" stroke-dasharray="3 6" class="entryLine"/>
 <g class="visitor"><use href="#portrait" x="221" y="78" color="#c76b17"/></g>
-<g transform="translate(158 78)"><circle r="19" fill="var(--accent)"/><g fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><rect x="-7" y="-2" width="14" height="11" rx="3"/><path class="shackle" d="M-5 -2v-4a5 5 0 0 1 10 0v4"/></g></g>
-<g class="admitted"><g transform="translate(66 94)"><g class="routeStatus" style="animation-delay:0s"><circle r="10" fill="#09835e" stroke="var(--panel)" stroke-width="2"/><path d="M-4 0l3 3 5-6" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/></g></g></g></svg>
-          <small>03 &nbsp; / &nbsp; PRIVACY</small>
-          <h2>You decide who gets in.</h2>
-          <p>
-            A visitor waits at the gate until you approve. You choose their access and whether to include earlier work.
-            <span class="gateCaption">Locking stops new requests. Existing members stay connected.</span>
+<g transform="translate(158 78)"><circle r="19" fill="var(--deep,#6740cc)"/><g fill="none" stroke="white" stroke-width="2.2" stroke-linecap="round"><rect x="-7" y="-2" width="14" height="11" rx="3"/><path class="shackle" d="M-5 -2v-4a5 5 0 0 1 10 0v4"/></g></g>
+<g class="admitted"><g transform="translate(66 94)"><g class="routeStatus" style="animation-delay:0s"><circle r="10" fill="#09835e" stroke="var(--panel)" stroke-width="2"/><path d="M-4 0l3 3 5-6" stroke="white" stroke-width="2" stroke-linecap="round" fill="none"/></g></g></g></g></svg>
             <button type="button" id="gatePreview" aria-pressed="false">Preview locked gate</button>
+          </div>
+          <small>03 &nbsp; / &nbsp; PRIVACY</small>
+          <h2 id="privacyTitle">You decide who gets in.</h2>
+          <p>
+            A code lets someone ask to join. You choose what they can do and which earlier items they can see.
+            <span class="gateCaption">Lock the Board to stop new requests. Everyone already inside stays connected.</span>
           </p>
         </section>
         <section id="boardStory" aria-labelledby="sampleTitle">
           <div>
             <small>04 &nbsp; / &nbsp; THE BOARD</small>
             <h2 id="sampleTitle">Room to rearrange.</h2>
-            <p>Drag the photo, packing list and ticket around. Try Tidy to line them up, or Reset to start again.</p>
+            <p>Turn a handful of files into a trip plan. Put your ticket, photos and notes on one Board, then pick up where you left off.</p>
           </div>
           <div class="sample" role="group" aria-label="Sample trip Board">
-            <div class="tripHead"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M9 6V3h6v3M8 7v13m8-13v13"/></svg>Lake Como weekend</div>
+            <div class="tripHead"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="6" width="18" height="15" rx="3"/><path d="M9 6V3h6v3M8 7v13m8-13v13"/></svg>Lake Como weekend<span>Sample Board</span></div>
             <div class="sampleField">
-              <div tabindex="0" role="group" aria-label="Mountain photo. Drag or use arrow keys.">
-                <svg preserveAspectRatio="xMidYMid slice" viewBox="0 0 120 100" aria-hidden="true">
-                  <rect width="120" height="100" fill="#fdd1ae"/><circle cx="80" cy="30" r="15" fill="#fff4cc"/>
-                  <path d="M0 55 31 22 53 48 68 40 100 62 120 40V100H0" fill="#967cad"/>
-                  <path d="M17 37 31 22 45 39 34 34 29 37 26 33" fill="#fff4e4"/>
-                  <path d="M0 43Q65 86 120 56V100H0" fill="#50447e"/>
-                  <path d="M0 88Q35 66 75 70L120 48V100H0" fill="#282650"/>
-                  <path d="M0 80 15 52 30 80M15 83 28 60 41 83" fill="#282650"/>
+              <div tabindex="0" role="group" aria-label="Lake Como photo. Drag or use arrow keys.">
+                <svg preserveAspectRatio="xMidYMid slice" viewBox="0 0 150 170" aria-hidden="true">
+                  <defs>
+                    <linearGradient id="comoSky" x2="0" y2="1"><stop stop-color="#87c8ec"/><stop offset=".62" stop-color="#fff0c7"/></linearGradient>
+                    <linearGradient id="comoLake" x2=".2" y2="1"><stop stop-color="#84dcda"/><stop offset="1" stop-color="#127493"/></linearGradient>
+                    <g id="comoVilla"><path fill="currentColor" d="M0 0h20v25H0z"/><path fill="#af4735" d="m-2 0 7-6h12l5 6z"/><path stroke="#593f46" stroke-width="3" d="M5 4v5m5-5v5m5-5v5M5 13v5m10-5v5"/></g>
+                    <path id="comoTree" fill="#154b43" d="M0 0q-6-4 0-35Q6-3 0 0"/>
+                  </defs>
+                  <path fill="url(#comoSky)" d="M0 0h150v170H0z"/>
+                  <circle cx="103" cy="38" r="17" fill="#fff9db"/>
+                  <path fill="#97afcb" d="M0 77 29 49 49 62 78 35 95 54 110 50 150 81v18H0Z"/>
+                  <path fill="#f9f3e8" d="m63 49 15-14 12 14-11-7-6 6 1-5Z"/>
+                  <path fill="#537aa3" d="M0 49 23 55 62 80 83 74 150 44v56H0Z"/>
+                  <path fill="#265a68" d="m150 63-27 6-20 17-37 11h84Z"/>
+                  <path fill="url(#comoLake)" d="M0 96h150v74H0z"/>
+                  <path fill="#276c5f" d="m0 54 20 10 25 32 36 16L0 128Z"/>
+                  <use href="#comoTree" x="33" y="100"/><use href="#comoTree" x="52" y="109"/>
+                  <use href="#comoVilla" x="16" y="82" color="#ffd184"/><use href="#comoVilla" x="37" y="95" color="#ffad80"/><use href="#comoVilla" x="8" y="100" color="#fff0b5"/>
+                  <path fill="#254b4b" d="m0 111 76 1-36 9-40 8Z"/>
+                  <path d="M69 117h19m-26 4h14m-38 9h27m40-26h32m-26 5h12m-43 29h42m-67 10h25" stroke="#c5f3e4" stroke-width="2" stroke-linecap="round"/>
+                  <path fill="white" d="M103 105v25H88zm3 7 9 18h-9Z"/><path fill="#633c35" d="M86 132h32l-6 4H91Z"/>
+                  <path fill="#143e40" d="M0 170v-47l34 28 39 19zm150 0v-27l-45 27Z"/>
+                  <use href="#comoTree" x="10" y="142"/><use href="#comoTree" x="22" y="155"/>
                 </svg>
               </div>
-              <div tabindex="0" role="group" aria-label="Packing list. Drag or use arrow keys.">
-                <b>Pack list</b><span>✓ Camera</span><span>✓ Boots</span><span>○ Snacks</span>
+              <div tabindex="0" role="group" aria-label="Packing list. Camera and boots packed. Snacks still to pack. Drag or use arrow keys.">
+                <b>Pack list</b><span>Camera</span><span>Boots</span><span>Snacks</span>
               </div>
-              <div tabindex="0" role="group" aria-label="Train ticket. Drag or use arrow keys.">
-                <b>Milano</b><span>↓ &nbsp; 08:20</span><b>Como</b><i></i>
+              <div tabindex="0" role="group" aria-label="Train ticket. Milano to Como at 08:20. Drag or use arrow keys.">
+                <span class="railTime">08:20</span><b>Milano</b><b>Como</b><i></i>
               </div>
             </div>
+            <div class="sampleHint">Drag the cards or move them with arrow keys.</div>
             <div class="sampleTools"><button type="button" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8a7 7 0 1 1 1 7M3 3v5h5"/></svg>Reset</button><button type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>Tidy</button></div>
             <span class="sampleStatus" role="status"></span>
           </div>

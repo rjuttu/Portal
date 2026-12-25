@@ -1764,6 +1764,7 @@ gatePreview.onclick=()=>{
   const section=gatePreview.closest("section");
   const locked=section.classList.toggle("lockedPreview");
   gatePreview.setAttribute("aria-pressed",String(locked));
+  document.getElementById("gateState").textContent=locked?"Requests locked":"Approval required";
   gatePreview.textContent=locked?"Replay approval":"Preview locked gate";
   section.querySelector(".entryStory").setAttribute("aria-label",locked
     ?"Locked gate. The visitor stays outside. Existing members remain inside."
@@ -1823,21 +1824,37 @@ document.getElementById("sharePortal").onclick=()=>copy(location.origin+"/");
   const [reset,tidy]=document.querySelectorAll(".sampleTools button");
   const status=document.querySelector(".sampleStatus");
   const tiles=[...field.children];
-  const initial=[[4,9,-7],[35,25,5],[66,6,-4]];
-  let layer=1, drag;
+  const initial=[[4,7,-7],[35,26,5],[66,5,-4]];
+  let layer=1, drag, previous;
   function place(tile,x,y,angle=0){
     tile.style.left=Math.max(0,Math.min(71,x))+"%";
     tile.style.top=Math.max(0,Math.min(31,y))+"%";
     tile.style.setProperty("--tilt",angle+"deg");
   }
   function arrange(aligned){
+    if(drag)return;
+    if(!aligned)tiles.forEach(tile=>tile.style.zIndex="");
+    previous=aligned ? tiles.map(t=>[parseFloat(t.style.left),parseFloat(t.style.top),parseFloat(t.style.getPropertyValue("--tilt"))]) : null;
     tiles.forEach((tile,k)=>place(tile,...(aligned?[2+33.5*k,15.5,0]:initial[k])));
     reset.disabled=!aligned;
+    tidy.lastChild.textContent=aligned?"Undo Tidy":"Tidy";
     status.textContent=aligned?"Three items aligned":"Sample layout restored";
   }
   arrange(false);
   reset.onclick=()=>arrange(false);
-  tidy.onclick=()=>arrange(true);
+  tidy.onclick=()=>{
+    if(drag)return;
+    if(!previous)return arrange(true);
+    tiles.forEach((tile,k)=>place(tile,...previous[k]));
+    previous=null;
+    tidy.lastChild.textContent="Tidy";
+    status.textContent="Previous arrangement restored";
+  };
+  function moved(){
+    if(previous)tidy.lastChild.textContent="Tidy";
+    previous=null;
+    reset.disabled=false;
+  }
   for(const tile of tiles){
     tile.addEventListener("pointerdown",e=>{
       if(drag||e.button!==0)return;
@@ -1847,20 +1864,20 @@ document.getElementById("sharePortal").onclick=()=>copy(location.origin+"/");
       tile.classList.add("dragging");
     });
     tile.addEventListener("pointermove",e=>{
-      if(drag?.id!==e.pointerId)return;
+      if(drag?.id!==e.pointerId || !(e.buttons&1))return;
       place(tile,(e.clientX-drag.x)*100/field.clientWidth,(e.clientY-drag.y)*100/field.clientHeight);
-      reset.disabled=false;
+      moved();
     });
     tile.addEventListener("lostpointercapture",e=>{
       if(drag?.id===e.pointerId){drag=null;tile.classList.remove("dragging")}
     });
     tile.addEventListener("keydown",e=>{
       const delta={ArrowRight:[4,0],ArrowLeft:[-4,0],ArrowDown:[0,6],ArrowUp:[0,-6]}[e.key];
-      if(!delta||e.altKey||e.metaKey||e.ctrlKey)return;
+      if(drag||!delta||e.altKey||e.metaKey||e.ctrlKey)return;
       e.preventDefault();e.stopPropagation();
       tile.style.zIndex=++layer;
       place(tile,parseFloat(tile.style.left)+delta[0],parseFloat(tile.style.top)+delta[1]);
-      reset.disabled=false;
+      moved();
     });
   }
 }
