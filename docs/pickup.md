@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `c0e200a` · public asset fingerprint `13a7ec576f55` · SQLite migration 0002 · shell 55. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `dd3edda` · public asset fingerprint `35626c7af351` · SQLite migration 0002 · shell 56. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
@@ -38,6 +38,7 @@ npm run test:browser
 node --test tests/assurance.mjs
 node tests/layout.mjs
 node tests/access.mjs
+node tests/keyboard.mjs
 node tests/interrupt.mjs
 node tests/cycles.mjs --extended
 node tests/profile.mjs
@@ -51,7 +52,7 @@ For the public comparison use a disposable checkout of f99ce0d and run `npm run 
 
 ### Evidence and limits
 
-Windows, Node 24.18, Playwright 1.66. Main passed seven core tests. Its initial browser launch could not find the sandbox engine cache. Pointing PLAYWRIGHT_BROWSERS_PATH at the installed cache enabled the reconciled run. Baseline 10 core and 37/41 Chromium. Three People assertions failed because avatar clicks intercepted the People button. The fourth expected an outdated swatch order. The first review push passed all 45 Chromium cases in CI. The final branch also runs 12 core and nine assurance checks. The first review included 10 focused cases each in Firefox and WebKit. These are desktop engines with isolated contexts. Firefox required a normal headless launch outside the sandbox. No dependency advisory was reported by npm audit.
+Windows, Node 24.18, Playwright 1.66. Main passed seven core tests. Its initial browser launch could not find the sandbox engine cache. Pointing PLAYWRIGHT_BROWSERS_PATH at the installed cache enabled the reconciled run. Baseline 10 core and 37/41 Chromium. Three People assertions failed because avatar clicks intercepted the People button. The fourth expected an outdated swatch order. The first review push passed all 45 Chromium cases in CI. The final branch also runs 12 core and nine assurance checks. The expanded review included 11 focused cases each in Firefox and WebKit. These are desktop engines with isolated contexts. Firefox required a normal headless launch outside the sandbox. No dependency advisory was reported by npm audit.
 
 ```powershell
 foreach ($engine in "firefox","webkit") {
@@ -84,7 +85,7 @@ Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses 
 | R16 | Pass | B reload and reopen original bytes. A missing storage and simulated quota failure both permitted export. |
 | R17 | Pass | Board check exported four of 104 items, exact PNG, duplicate Unicode names and note. B tested portable folder restore and import cancellation/corrupt input. ZIP is content only. |
 | R18 | Pass | B guest Dashboard, Library, local versions, Trash, hosted profile simulation. Friends is labeled before entry. |
-| R19 | Blocked | Keyboard-only Join and queue removal retain focus. Reduced motion and emulated touch covered. Physical touch and screen reader sessions remain open. |
+| R19 | Blocked | [Keyboard](../tests/keyboard.mjs) covered sending, approval, exact download, private Board copy, departure and recovery after reload. In the one-file phone fixture, reaching Received dropped from 21 Tab presses to four. Reduced motion and emulated touch covered. Physical touch and screen reader sessions remain open. |
 | R20 | Blocked | Lifecycle upgraded the v24 service worker and reopened an intact original offline after clearing the old shell. Phone lock and live roaming remain unverified. |
 | R21 | Pass | L checked 16 width and theme combinations, comparison, sample and locked preview bounds. B covered mobile approval story, reduced motion and demo. Desktop emulation only. |
 | R22 | Pass | J repeated three rounds with four contexts, nine joins and departures. Each round ended with 100 host tiles and no remaining peers or incoming tiles. |
