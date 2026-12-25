@@ -1073,7 +1073,8 @@ test("Homepage keeps one accessible promise with either motion preference", {tim
   await q.locator("#homeProfile").click();
   assert.ok(await q.locator("dialog").getByRole("button",{name:"Dashboard"}).isVisible());
   await q.locator("dialog").getByRole("button",{name:"Settings"}).click();
-  assert.equal(await q.getByRole("checkbox").count(),0);
+  assert.equal(await q.locator("dialog[open]").getByRole("checkbox").count(),0);
+  assert.equal(await q.locator(".sampleField").getByRole("checkbox").count(),3);
   await q.emulateMedia({reducedMotion:"reduce"});
   await q.reload();
   await q.waitForTimeout(3800);
