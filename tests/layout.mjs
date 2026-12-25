@@ -1,5 +1,7 @@
 import {chromium} from "playwright";
 import {start} from "./server.mjs";
+import assert from "node:assert/strict";
+const palettes=new Map();
 const cleanup=[];
 const origin=await start({after:f=>cleanup.push(f)});
 const browser=await chromium.launch();
@@ -8,6 +10,8 @@ for(const width of [320,360,390,430,768,1024,1280,1440])for(const colorScheme of
  const q=await browser.newPage({viewport:{width,height:width===1024?520:880},colorScheme,reducedMotion:'reduce'});
  await q.goto(origin);
  await q.evaluate(()=>document.fonts.ready);
+ const theme=await q.evaluate(()=>document.documentElement.classList.contains("dark")?"dark":"light");
+ if(theme!==colorScheme)throw Error("Expected "+colorScheme+", rendered "+theme);
  const metrics=await q.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,Math.round(performance.now()),document.querySelector('.heroActions').getBoundingClientRect().bottom,document.querySelector('meta[name=portal-build]').content]);
  console.log(width,colorScheme,...metrics);
  if(metrics[0]>0||metrics[2]>880)process.exitCode=1;
@@ -18,6 +22,27 @@ for(const width of [320,360,390,430,768,1024,1280,1440])for(const colorScheme of
    if(await section.evaluate(el=>[...el.querySelectorAll('button,h2,figure,svg.entryStory')].some(e=>{
      const r=e.getBoundingClientRect();return r.width>0 && (r.left< -1 || r.right>innerWidth+1);
    })))throw Error("Clipped "+selector+" at "+width);
+ }
+ if(width===390){
+   for(const color of ["","#7edca1"]){
+     if(color){
+       await q.evaluate(c=>localStorage.setItem("portal-person-color",c),color);
+       await q.reload();
+     }
+     const palette=await q.evaluate(()=>{
+       const [first,second]=document.querySelectorAll("#demo .token");
+       second.dataset.owner="0";
+       return [first,second].map(node=>{
+         const el=node.querySelector("span");
+         el.style.transition="none";
+         const {backgroundColor,color,borderColor}=getComputedStyle(el);
+         return [backgroundColor,color,borderColor];
+       });
+     });
+     if(color)assert.equal(palette[0][1],"rgb(8, 119, 94)");
+     if(colorScheme==="light")palettes.set(color,palette);
+     else assert.deepEqual(palette,palettes.get(color));
+   }
  }
  const gate=q.locator('#gatePreview');
  await gate.click();

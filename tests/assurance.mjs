@@ -136,3 +136,76 @@ test("Home paste queues one private note and QR image entry reaches the same app
   assert.ok(matches,"Approval phrase differs");
   assert.equal(await a.evaluate(()=>state.users.length),1);
 });
+test("Nested directory picker retains paths and partial success",async t=>{
+  const {mkdtemp,mkdir,writeFile,rm}=await import("node:fs/promises");
+  const {join}=await import("node:path");
+  const {tmpdir}=await import("node:os");
+  const folder=await mkdtemp(join(tmpdir(),"portal-fixture-"));
+  t.after(()=>rm(folder,{recursive:true,force:true}));
+  await mkdir(join(folder,"二"));
+  await mkdir(join(folder,"empty"));
+  await writeFile(join(folder,"same.txt"),"first");
+  await writeFile(join(folder,"二","same.txt"),"second");
+  const q=await (await setup(t))();
+  await q.evaluate(()=>quickSend());
+  const pick=q.waitForEvent("filechooser");
+  await q.getByText("Choose folder",{exact:true}).click();
+  await (await pick).setFiles(folder);
+  await q.waitForFunction(()=>batch.rows.length===2);
+  assert.deepEqual(await q.evaluate(async()=>Promise.all(batch.rows.map(async({file})=>[file.webkitRelativePath.split("/").slice(1).join("/"),await file.text()]))).then(list=>list.sort()),[["same.txt","first"],["二/same.txt","second"]]);
+  assert.match(await q.locator(".quickPanel").innerText(),/2 items · 11 B/);
+  await q.evaluate(()=>stagePrivate([null,"good"]));
+  assert.deepEqual(await q.evaluate(()=>[items.length,batch.rows.length,batch.rows.at(-1).text]),[0,3,"good"]);
+  assert.match(await q.locator(".quickPanel").innerText(),/1 item skipped/);
+});
+test("Reset local profile and appearance keeps work and contact settings private",async t=>{
+  const q=await (await setup(t))();
+  await q.emulateMedia({colorScheme:"dark"});
+  await q.evaluate(()=>{
+    add(["fixture secret"]);boardTitle.value="fixture title";
+    setAppearance("light");localStorage.setItem("portal-view-outline","off");
+    localStorage.setItem("portal-alias","old alias");localStorage.setItem("portal-person-color","#08775e");
+  });
+  await q.waitForTimeout(500);
+  await q.goto(new URL("/",q.url()).href);
+  await q.evaluate(()=>portalWorkspaces.ready);
+  assert.doesNotMatch(await q.locator("body").innerText(),/fixture secret|fixture title/);
+  await q.evaluate(()=>portalSettings());
+  await q.getByText("Reset local profile and display",{exact:true}).click({timeout:2000});
+  await q.getByText("Keep preferences",{exact:true}).click();
+  assert.equal(await q.evaluate(()=>alias),"old alias");
+  await q.getByText("Reset local profile and display",{exact:true}).click();
+  await q.getByText("Reset this browser",{exact:true}).click();
+  await q.reload();await q.evaluate(()=>portalWorkspaces.ready);
+  assert.deepEqual(await q.evaluate(()=>[mode,document.documentElement.classList.contains("dark"),alias==="old alias",chosenPresenceColor,localStorage.getItem("portal-view-outline"),items[0].text,boardTitle.value]),["system",true,false,"","off","fixture secret","fixture title"]);
+});
+test("A delayed compact receipt after the Space deadline stays unconfirmed",async t=>{
+  const page=await setup(t),a=await page(),b=await page();
+  await a.evaluate(()=>stagePrivate(["already received"]));
+  await a.getByText("Connect a device",{exact:true}).click();
+  await a.waitForFunction(()=>state?.code);
+  await b.evaluate(code=>joinRoom(code),await a.evaluate(()=>state.code));
+  await b.getByText("Request entry",{exact:true}).click();
+  await a.getByText("Transfer only",{exact:true}).click();
+  await a.waitForFunction(()=>[...peers.values()][0]?.dc?.readyState==="open");
+  await a.evaluate(()=>{
+    const peer=[...peers.values()][0];
+    const get=peer.receipts.get.bind(peer.receipts);
+    peer.receipts.get=key=>ok=>{
+      window.releaseReceipt=()=>{
+        // Simulate crossing the local deadline between verification and acknowledgment.
+        state.end=Date.now()-1;
+        get(key)?.(ok);
+      };
+    };
+  });
+  await a.getByRole("button",{name:/^Send to /}).first().click();
+  await a.waitForFunction(()=>typeof window.releaseReceipt==="function");
+  assert.deepEqual(await b.evaluate(()=>items.map(i=>i.text)),["already received"]);
+  await a.evaluate(()=>releaseReceipt());
+  await a.waitForFunction(()=>!batch.running);
+  assert.equal(await a.evaluate(()=>batch.rows[0].status),"Unconfirmed");
+  await a.waitForFunction(()=>!state);
+  assert.equal(await a.evaluate(()=>peers.size),0);
+  assert.equal(await b.evaluate(()=>items.length),1);
+});

@@ -15,6 +15,37 @@ const hash = async (b) => hashBytes(await b.arrayBuffer());
 const blockSize = 1024 * 1024;
 // Announced files are visible while their verified originals are still arriving.
 const incomingTiles = new Map();
+// Private streams have no Board coordinates. Expose progress without creating
+// a tile or allowing access to bytes before the final digest has matched.
+const pickupStatus=el(board,"section");
+pickupStatus.id="pickupStatus";
+pickupStatus.hidden=true;
+const pickupLabel=el(pickupStatus,"strong");
+pickupLabel.setAttribute("role","status");
+const pickupDetail=el(pickupStatus,"span");
+const pickupMeter=el(pickupStatus,"progress");
+pickupMeter.setAttribute("aria-label","Verified bytes received");
+const directStreams=new Map();
+let awaitingCopy=false;
+function updatePickupStatus(){
+  const stream=directStreams.values().next().value;
+  pickupStatus.hidden=!stream && !awaitingCopy;
+  pickupMeter.hidden=!stream;
+  const title=stream
+    ? (stream.checking?"Checking":"Receiving")+" · "+stream.name
+    : awaitingCopy?"Connected for transfer only":"";
+  if(pickupLabel.textContent!==title)pickupLabel.textContent=title;
+  pickupDetail.textContent=stream
+    ? stream.sender+" · "+bytes(stream.verified)+" / "+bytes(stream.total)+" verified. Keep both tabs open."
+    : awaitingCopy?"Ask the sender to choose this device in Quick Send.":"";
+  if(stream){
+    pickupMeter.max=Math.max(1,stream.total);
+    pickupMeter.value=stream.verified;
+  }
+}
+function endDirectStream(x){
+  if(directStreams.delete(x))updatePickupStatus();
+}
 function showIncoming(x, layout, size, completed = 0) {
   if (layout?.live && !canRevise(x)) return;
   if (!layout?.live || typeof layout.live !== "string" ||
@@ -51,6 +82,7 @@ function removeIncoming(x, live) {
   if (tile) { tile.node.remove(); incomingTiles.delete(key); }
 }
 function clearIncoming(x) {
+  endDirectStream(x);
   for (const [key, tile] of incomingTiles)
     if (tile.peer === x) { tile.node.remove(); incomingTiles.delete(key); }
 }
@@ -68,6 +100,7 @@ function bind(p, x, d) {
     buffered = 0,
     checking = false;
   function clear() {
+    if(meta && directStreams.get(x)?.item===meta)endDirectStream(x);
     meta = null;
     blocks = [];
     parts = [];
@@ -91,7 +124,7 @@ function bind(p, x, d) {
   const handleMessage = async ({ data }) => {
     if (d.readyState !== "open") return;
     try {
-      if (peers.get(x) !== p || reconnecting || ws.readyState !== 1) return;
+      if (peers.get(x) !== p || p.dc!==d || reconnecting || ws?.readyState !== 1 || spaceExpired()) return;
       if (typeof data !== "string") {
         if (
           !meta ||
@@ -130,7 +163,7 @@ function bind(p, x, d) {
           (await hash(new Blob([raw]))) !== m.compact.digest
         )
           throw Error();
-        if (peers.get(x) !== p || p.dc !== d) return;
+        if (peers.get(x) !== p || p.dc !== d || spaceExpired()) return;
         if (m.layout?.live && (!boardPeer(x) || !canRevise(x))) return;
         removeIncoming(x, m.layout?.live);
         receive(
@@ -198,6 +231,12 @@ function bind(p, x, d) {
       if (!m.done) {
         if (meta || !Number.isSafeInteger(m.size) || m.size < 0) throw Error();
         meta = m;
+        if(m.layout?.key && !m.layout.live && !m.layout.revision){
+          awaitingCopy=false;
+          directStreams.set(x,{item:m,name:String(m.layout.name || "Original").slice(0,120),
+            sender:device(x),verified:0,total:m.size,checking:false});
+          updatePickupStatus();
+        }
         if (!m.text && p.pipeline) showIncoming(x, m.layout, m.size);
         return;
       }
@@ -210,12 +249,21 @@ function bind(p, x, d) {
       )
         throw Error();
       checking = true;
+      const stream=directStreams.get(x);
+      if(stream?.item===item && size+buffered===item.size){
+        stream.checking=true;
+        updatePickupStatus();
+      }
       const digest = await hash(block);
       checking = false;
-      if (meta !== item || peers.get(x) !== p || p.dc !== d) return;
+      if (meta !== item || peers.get(x) !== p || p.dc !== d || spaceExpired()) return;
       if (digest !== m.hash) throw Error();
       blocks.push(block);
       size += buffered;
+      if(stream?.item===item){
+        stream.verified=size;
+        updatePickupStatus();
+      }
       if (!item.text && p.pipeline) showIncoming(x, item.layout, item.size, size);
       parts = [];
       buffered = 0;
@@ -223,7 +271,7 @@ function bind(p, x, d) {
         if (item.layout?.live && (!boardPeer(x) || !canRevise(x))) { clear(); return; }
         const body = new Blob(blocks);
         const text = item.text ? await body.text() : "";
-        if (meta !== item || peers.get(x) !== p || p.dc !== d) return;
+        if (meta !== item || peers.get(x) !== p || p.dc !== d || spaceExpired()) return;
         removeIncoming(x, item.layout?.live);
         receive(
           item.text ? text : new File([body], item.name, { type: item.type }),
@@ -545,7 +593,8 @@ async function sendCompact(p, b, layout, signal) {
       clearTimeout(timer);
       signal?.removeEventListener("abort", abort);
       p.receipts.delete(layout.key);
-      ok ? resolve() : reject();
+      if(ok && !signal?.aborted && p.dc===d && d.readyState==="open" && !spaceExpired() && !reconnecting && ws?.readyState===1 && [...peers.values()].includes(p))resolve();
+      else reject(Error("Receipt unconfirmed"));
     };
     const timer = setTimeout(() => finish(false), 30000);
     const abort = () => finish(false);

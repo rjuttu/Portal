@@ -1507,6 +1507,10 @@ function timeOptions() {
 }
 clock.onclick = timeOptions;
 setInterval(() => {
+  if(spaceExpired()){
+    reset("Space timer ended.");
+    return;
+  }
   if (!state && plannedEnd && plannedEnd <= Date.now()) {
     plannedEnd = undefined;
     updateDoor();
@@ -1766,6 +1770,51 @@ gatePreview.onclick=()=>{
     :"The visitor waits for host approval and then crosses the gate.");
 };
 const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
+{
+  const reel=document.getElementById("heroReel"), word=document.getElementById("heroWord");
+  const words=["device.","file.","idea.","person."];
+  let queue=shuffle(words.slice(1)), visible=false, timer;
+  function rotate(){
+    if(document.hidden || home.hidden || document.querySelector("dialog[open]"))return schedule();
+    if(!queue.length){
+      queue=shuffle([...words]);
+      if(queue[0]===word.textContent)queue.push(queue.shift());
+    }
+    const previous=document.createElement("span");
+    previous.setAttribute("aria-hidden","true");
+    previous.textContent=word.textContent;
+    reel.append(previous);
+    word.textContent=queue.shift();
+    const center={transform:"translateY(0)",opacity:1};
+    previous.animate([center,{transform:"translateY(-55%)",opacity:0}],
+      {duration:270,easing:"ease-in",fill:"forwards"}).onfinish=()=>previous.remove();
+    word.animate([{transform:"translateY(62%)",opacity:0},center],
+      {duration:460,delay:105,easing:"cubic-bezier(.19,1,.32,1)",fill:"backwards"});
+    schedule();
+  }
+  function schedule(){
+    clearTimeout(timer);
+    reel.disabled=quietMotion.matches;
+    if(reel.disabled){
+      reel.getAnimations({subtree:true}).forEach(a=>a.cancel());
+      reel.replaceChildren(word);
+      word.textContent=words[0];
+      queue=shuffle(words.slice(1));
+    }else if(visible && !document.hidden && !reel.classList.contains("paused")){
+      timer=setTimeout(rotate,3100);
+    }
+  }
+  reel.onclick=()=>{
+    const paused=reel.classList.toggle("paused");
+    reel.setAttribute("aria-label",(paused?"Resume":"Pause")+" rotating words");
+    schedule();
+  };
+  new IntersectionObserver(([entry])=>{visible=entry.isIntersecting;schedule()}).observe(reel);
+  quietMotion.addEventListener("change",schedule);
+  document.addEventListener("visibilitychange",schedule);
+  schedule();
+}
+
 document.getElementById("sharePortal").onclick=()=>copy(location.origin+"/");
 
 // Sample items are independent of the visitor's Board, clipboard and storage.

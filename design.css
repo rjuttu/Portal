@@ -28,7 +28,9 @@ button,input,select,textarea{font-family:inherit}
 #demo .scene .folder:after{content:"";position:absolute;inset:58px 16px auto;border-top:1px solid var(--hair)}
 #demo .scene .solo,#demo .scene .target b{font-weight:650;font-size:17px;letter-spacing:-.02em}
 #demo .scene .token span{border-radius:12px;box-shadow:inset 0 1px 1px #ffffff90,0 2px 2px #1811370e,0 8px 14px -5px #1a114826}
-#demo .scene .token:not([data-owner]) span{background:var(--panel);color:var(--accent);border:1px solid var(--hair)}
+#demo .scene{--sender:#6740cc}
+.personal #demo .scene{--sender:var(--deep);--fileInk:var(--deep);--fileFill:color-mix(in srgb,var(--deep) 10%,white);--fileLine:color-mix(in srgb,var(--deep) 22%,white)}
+#demo .scene .token:not([data-owner]) span{background:white;color:var(--sender);border:1px solid #1918211c}
 #demo .token span:before{content:"";position:absolute;width:15px;height:2px;border-radius:3px;background:currentColor;opacity:.38;bottom:10px}
 #demo .token span{position:relative}
 #demo .scene .token svg{margin-top:-6px}
@@ -434,7 +436,6 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 .sampleTools svg {width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linejoin:round;stroke-linecap:round;pointer-events:none}
 @media(max-width:380px){.sampleField{aspect-ratio:1.82;margin:8px}.sampleField>div{padding:1.3cqw}}
 
-#home .hero h1{white-space:normal;text-wrap:balance;font-size:clamp(42px,4.65vw,74px);line-height:1.08}
 #home .heroActions{flex-wrap:wrap;gap:10px}
 #home .heroActions button{padding-inline:16px}
 #home .heroActions .boardEntry{background:transparent;border-color:transparent;box-shadow:none;color:var(--accent);padding-inline:6px}
@@ -444,7 +445,6 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 .quickPanel progress,.quickPanel small{font-variant-numeric:tabular-nums}
 #heading:focus{outline:none}
 @media(max-width:760px){
- #home .hero h1{font-size:clamp(34px,10vw,60px)}
  #home .heroActions button{padding-inline:12px;min-height:44px}
  #home .heroActions .boardEntry{flex-basis:100%}
 }
@@ -463,3 +463,31 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
  #privacy:not(.lockedPreview) .visitor{transform:translateX(-108px)}
  #privacy .entryLine{opacity:0}
 }
+
+#pickupStatus:not([hidden]){
+ position:fixed;top:calc(78px + env(safe-area-inset-top));left:50%;transform:translateX(-50%);
+ z-index:5;pointer-events:none;background:var(--panel);border:1px solid var(--hair);border-radius:16px;
+ width:min(360px,90vw);padding:12px 16px;box-shadow:var(--shadow);display:grid;gap:4px;
+ color:var(--ink);font-size:14px;font-variant-numeric:tabular-nums;text-align:center
+}
+#pickupStatus strong{overflow:hidden;white-space:nowrap;text-overflow:ellipsis;unicode-bidi:plaintext}
+#pickupStatus span{color:var(--muted);overflow-wrap:anywhere}
+#pickupStatus progress{width:100%;height:6px;accent-color:var(--accent)}
+#board:has(#pickupStatus:not([hidden])) #latest{top:calc(202px + env(safe-area-inset-top))}
+#panel .copyrow #invite{direction:ltr;unicode-bidi:isolate;font-variant-numeric:tabular-nums}
+#panel .quickPanel button,#panel .accessRow b,#panel .joinPanel small{overflow-wrap:anywhere}
+
+#home #heroReel{display:inline-grid;vertical-align:baseline;text-align:left;overflow:clip;position:relative;background:none;color:inherit;border:0;box-shadow:none;border-radius:0;padding:0 .06em .2em;margin:0 -.06em -.2em 0;font:inherit;letter-spacing:inherit;transform:none}
+#heroReel:before,#heroReel span{grid-area:1/1}
+#heroReel:before{content:"person.";visibility:hidden}
+#heroReel:after{content:"";position:absolute;bottom:.025em;left:.12em;width:.1em;height:.13em;border-inline:.035em solid;box-sizing:border-box;opacity:0}
+#heroReel:is(:hover,:focus-visible):after{opacity:.7}
+#heroReel.paused:after{opacity:.7;border:solid transparent;border-width:.07em 0 .07em .11em;border-left-color:currentColor}
+#heroReel:disabled{opacity:1;cursor:default}
+#heroReel:disabled:after{display:none}
+
+#panel .historyReview{margin:8px 0 14px;font-size:14px}
+#panel .historyReview summary{cursor:pointer;color:var(--accent);padding:8px 0}
+#panel .historyReview section{max-height:26vh;overflow:auto}
+#panel .historyReview label{display:flex;align-items:center;gap:10px;min-height:44px;margin:0;text-align:left}
+#panel .historyReview bdi{overflow-wrap:anywhere}

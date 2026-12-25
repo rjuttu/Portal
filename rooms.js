@@ -520,7 +520,13 @@ function admit(pending, history = [], transferOnly = false, admitRole="Edit") {
   post({ approve: pending, offer, transferOnly, admitRole });
 }
 let reconnectTimeout;
+function spaceExpired(){
+  return !!state?.end && state.end<=Date.now();
+}
 function reset(t) {
+  const socket=ws;
+  ws=null;
+  socket?.close();
   clearTimeout(reconnectTimeout);
   stopWatching();departing.clear();
   sharePointer=false;
@@ -530,6 +536,7 @@ function reset(t) {
   reconnecting = false;
   version++;
   state = null;
+  awaitingCopy=false;updatePickupStatus();
   document.body.classList.remove("readOnlySpace");
   lastPresence = "";
   grants.clear();
@@ -538,6 +545,7 @@ function reset(t) {
   updateDoor();
   for (const [x, p] of peers) {
     p.reject?.();
+    for(const finish of p.receipts.values())finish(false);
     hideCursor(p); clearPointer(p);
     clearIncoming(x);
     p.pc.close();
@@ -554,6 +562,7 @@ function reset(t) {
     )
   )
     panel.close();
+  if(panel.open && heading.textContent==="Quick Send" && batch && !batch.running)quickSend();
   say(t + " Your board stays here.");
 }
 function pauseRoom() {
@@ -564,6 +573,7 @@ function pauseRoom() {
   audience.textContent = "Reconnecting";
   for (const [x, p] of peers) {
     p.reject?.();
+    for(const finish of p.receipts.values())finish(false);
     hideCursor(p); clearPointer(p);
     clearIncoming(x);
     p.pc.close();
@@ -655,6 +665,10 @@ function connect(m) {
       sharing();
       return;
     }
+    if(approved && m.roles?.[m.id]==="Transfer"){
+      awaitingCopy=true;
+      updatePickupStatus();
+    }
     if (change) {
       if (batch?.running) batch.controller.abort();
       bodyPanel.dataset.generation = "";
@@ -668,6 +682,7 @@ function connect(m) {
     for (const [x, p] of peers)
       if (!m.users.includes(x)) {
         p.reject?.();
+        for(const finish of p.receipts.values())finish(false);
         peers.delete(x);
         hideCursor(p); clearPointer(p);
         clearIncoming(x);
@@ -773,7 +788,7 @@ function joinRoom(value = "") {
   );
   a.oninput = () => a.setCustomValidity("");
   a.onkeydown = (e) => {
-    if (e.key === "Enter") submit.click();
+    if (!e.isComposing && e.key === "Enter") submit.click();
   };
   if (!window.PortalChannel) btn("Find local spaces", browseRooms);
   if (window.scanPortal) {
@@ -802,7 +817,7 @@ function joinRoom(value = "") {
 function switchRoom(request) {
   const proceed = () => changeWorkspace(null, () => {
     sheet("Join");
-    el(bodyPanel, "p", "Requesting entry…");
+    el(bodyPanel, "p", "Requesting entry… Keep this tab open. The host will need to approve your device.");
     connect(request);
   });
   if (state || items.length || past.length)
@@ -1092,7 +1107,7 @@ function sharing() {
   }
   if (!state) {
     sheet("Invite");
-    el(bodyPanel, "p", "Opening a temporary space…");
+    el(bodyPanel, "p", "Opening a temporary Space… Keep this tab open. Once the code appears, enter it on the other device.");
     connect({ create: true, transferOnly:!!batch?.pairing, end: plannedEnd });
     return;
   }
@@ -1145,7 +1160,37 @@ function sharing() {
     include.type = "checkbox";
     include.disabled = !history.length;
     label.append(" Include my earlier items (" + history.length + ")");
-    btn("Admit", () => admit(pending, include.checked ? history.map(i=>i.id) : [],false,role.value), true);
+    const choices=new Map();
+    if(history.length){
+      const review=el(room,"details");
+      review.className="historyReview";
+      const summary=el(review,"summary","Review earlier items · 0 selected");
+      const list=el(review,"section");
+      function updateSelection(){
+        const count=[...choices.values()].filter(box=>box.checked).length;
+        include.checked=count===choices.size;
+        include.indeterminate=count>0 && count<choices.size;
+        summary.textContent="Review earlier items · "+count+" selected";
+      }
+      for(const item of history){
+        const row=el(list,"label");
+        const box=el(row,"input");
+        box.type="checkbox";
+        box.onchange=updateSelection;
+        choices.set(item.id,box);
+        const preview=item.file ? item.file.name : [item.name,item.text?.slice(0,80)].filter(Boolean).join(" · ");
+        el(row,"bdi",preview || "Item "+item.id);
+      }
+      include.onchange=()=>{
+        for(const box of choices.values())box.checked=include.checked;
+        updateSelection();
+      };
+    }
+    btn("Admit", () => {
+      const selected=history.filter(i=>choices.get(i.id)?.checked && items.includes(i) &&
+        !i.direct && !i.receivedCopy && !i.from && i.id!==editing?.itemId);
+      admit(pending,selected.map(i=>i.id),false,role.value);
+    }, true);
     }
     btn("Transfer only", () => admit(pending, [], true),!!state.transferOnly);
     btn("Decline", () => post({ lock: true }));
@@ -1312,6 +1357,34 @@ function settingsPanel(scope) {
   section("Portal");
   btn("Account",accountSettings);
   btn("Privacy",privacySettings);
+  btn("Reset local profile and display",()=>{
+    const out=sheet("Reset local profile and display?");
+    el(out,"p","This browser will use a new guest name, Portal violet and your system theme. Boards, drafts, view sharing, saved connections and account data stay unchanged.");
+    if(state || ws?.readyState<=1)el(out,"p","Leave the Space before resetting your guest name.");
+    else btn("Reset this browser",()=>{
+      if(state || ws?.readyState<=1)return say("Leave the Space before resetting.");
+      try{
+        localStorage.removeItem("portal-alias");
+        localStorage.removeItem("portal-person-color");
+        localStorage.removeItem("portal-appearance");
+        sessionStorage.removeItem("portalTheme");
+      }catch{
+        el(out,"p","Browser preferences are unavailable. Some settings may remain.").setAttribute("role","alert");
+        return;
+      }
+      alias=heroName();
+      chosenPresenceColor="";
+      const root=document.documentElement;
+      root.classList.remove("personal");
+      root.style.removeProperty("--profile");
+      root.style.removeProperty("--deep");
+      setAppearance("system",false);
+      renderPresence();
+      portalSettings();
+      say("Local profile and display reset");
+    },true);
+    btn("Keep preferences",portalSettings);
+  });
   btn("Install app",installApp);
   btn("Diagnostics",()=>{
     const out=sheet("Diagnostics");
@@ -1433,6 +1506,9 @@ function receive(value, m, x) {
   for (const stack of [past, future])
     for (const snapshot of stack) snapshot.push({ ...i });
   paintReceived();
+  if(i.direct){
+    awaitingCopy=false;updatePickupStatus();
+  }
   if(i.direct && !i.ink){
     clearTimeout(latest.hideTimer);
     latest.hidden=false;

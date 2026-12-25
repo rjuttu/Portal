@@ -99,7 +99,7 @@ test("Switching spaces isolates boards, preserves the old board and shows people
   const page = await setup(t, true);
   const {a, p, click, wait, close} = await pair(page);
   const other = await page();
-  await other.evaluate(() => { add(["other space"]); sharing(); });
+  await other.evaluate(() => { add(["other space","excluded history"]); sharing(); });
   await other.waitForFunction(() => state?.code);
   const code = await other.evaluate(() => state.code);
   await p.evaluate(() => add(["first space work"]));
@@ -112,11 +112,14 @@ test("Switching spaces isolates boards, preserves the old board and shows people
   await p.evaluate(code => joinRoom(code), code);
   await click(p,"Request entry");
   await click(p,"Switch spaces");
-  await other.getByLabel(/Include my earlier/).check();
+  await other.locator(".historyReview summary").click();
+  assert.equal(await other.locator(".historyReview input:checked").count(),0);
+  await other.getByLabel(/other space/).check();
+  assert.equal(await other.locator(".historyReview input:checked").count(),1);
   await other.getByRole("button",{name:"Admit"}).click();
   await wait(p,1);
   await p.waitForFunction(() => items.some(i => i.text === "other space"));
-  assert.equal(await p.evaluate(() => items.some(i => i.text === "first space work" || i.text === "private")),false);
+  assert.equal(await p.evaluate(() => items.some(i => i.text === "first space work" || i.text === "private" || i.text === "excluded history")),false);
   await a.waitForFunction(() => state.users.length === 1);
   assert.ok(await a.evaluate(() => items.some(i => i.text === "first space work")));
   await close(p);
@@ -1051,8 +1054,19 @@ test("Long notes move both ways without resending the text", {timeout:45000},asy
 test("Homepage keeps one accessible promise with either motion preference", {timeout:30000},async t=>{
   const q=await (await setup(t))({viewport:{width:320,height:760},reducedMotion:"no-preference"});
   await q.goto(new URL("/",q.url()).href);
-  const title=q.getByRole("heading",{name:"Drop it here. Pick it up on another device."});
+  const title=q.getByRole("heading",{name:"One space. Every device. Every file. Every idea. Every person."});
   assert.ok(await title.isVisible());
+  const word=q.locator("#heroWord"), reel=q.locator("#heroReel");
+  await q.evaluate(async()=>{await document.fonts.ready;await Promise.all(document.getAnimations().filter(a=>a.effect.getComputedTiming().iterations===1 && a.effect.target.contains(document.querySelector("#heroWord"))).map(a=>a.finished))});
+  const seen=new Set(["device."]), bounds=await reel.boundingBox();
+  for(let i=0;i<3;i++){
+    await q.waitForFunction(list=>!list.includes(document.querySelector("#heroWord").textContent),[...seen],{timeout:5500});
+    seen.add(await word.textContent());
+    assert.deepEqual(await reel.boundingBox(),bounds);
+  }
+  assert.deepEqual(seen,new Set(["device.","idea.","file.","person."]));
+  await reel.click();
+  assert.equal(await reel.getAttribute("aria-label"),"Resume rotating words");
   await q.getByRole("button",{name:"Join with code",exact:true}).click();
   assert.ok(await q.getByLabel("Space code or link").isVisible());
   await q.keyboard.press("Escape");
@@ -1063,6 +1077,8 @@ test("Homepage keeps one accessible promise with either motion preference", {tim
   await q.emulateMedia({reducedMotion:"reduce"});
   await q.reload();
   await q.waitForTimeout(3800);
+  assert.equal(await word.textContent(),"device.");
+  assert.ok(await reel.isDisabled());
   assert.ok(await title.isVisible());
 });
 

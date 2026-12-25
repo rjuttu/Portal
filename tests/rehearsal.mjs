@@ -57,7 +57,9 @@ try{
    await page.goto(url+"/board");
    await page.evaluate(()=>portalWorkspaces.ready);
  }
- assert.equal(await a.locator("meta[name=portal-build]").getAttribute("content"),"f05720bfce7e");
+ const candidate=(await (await current.fetch(new Request(url+"/build.json"),{})).json()).release;
+ assert.notEqual(candidate,"ba5f4d594b22");
+ assert.equal(await a.locator("meta[name=portal-build]").getAttribute("content"),candidate);
  assert.equal(await b.locator("meta[name=portal-build]").getAttribute("content"),"ba5f4d594b22");
  await a.evaluate(()=>{add(["prior"]);stagePrivate([new File(["verified"],"fixture.txt")])});
  await a.getByText("Connect a device",{exact:true}).click();

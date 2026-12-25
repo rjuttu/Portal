@@ -137,8 +137,8 @@ function toggleTheme() {
   setAppearance(dark ? "dark" : "light");
 }
 const scheme = matchMedia("(prefers-color-scheme: dark)");
-let mode = "light";
-try { mode = localStorage.getItem("portal-appearance") || sessionStorage.portalTheme || "light"; } catch {}
+let mode = "system";
+try { mode = localStorage.getItem("portal-appearance") || "system"; } catch {}
 function setAppearance(value, save=true) {
   mode = value;
   appearance(mode==="system" ? scheme.matches : mode==="dark");
@@ -872,7 +872,7 @@ function compactLimit(peer) {
 }
 async function deliverBatch(job,peer,generation) {
   const rows=job.rows;
-  const active=()=>!job.cancel && !job.controller.signal.aborted && generation===version && peers.get(job.id)===peer && peer.live && peer.dc?.readyState==="open";
+  const active=()=>!spaceExpired() && !job.cancel && !job.controller.signal.aborted && generation===version && peers.get(job.id)===peer && peer.live && peer.dc?.readyState==="open";
   async function deliver(index) {
     const row=rows[index];
     row.status="Sending";
@@ -928,7 +928,12 @@ function stagePrivate(values) {
     return;
   }
   const job=batch??={rows:[],running:false};
+  job.skipped=0;
   for(const value of values){
+    if(!(value instanceof File) && !(typeof value==="string" && value.trim())){
+      job.skipped++;
+      continue;
+    }
     const text=typeof value==="string"?value:undefined;
     const file=text===undefined?value:new File([text],safeLink(text)?"Link.txt":"Note.txt",{type:"text/plain"});
     job.rows.push({file,text,key:crypto.randomUUID(),status:"Staged",verified:0});
@@ -1027,9 +1032,10 @@ function quickSend() {
   queueMicrotask(()=>{if(panel.open && out.classList.contains("quickPanel"))out.querySelector("button.primary:not(:disabled),button:not(:disabled)")?.focus({preventScroll:true})});
   const total = job.rows.reduce((n,r)=>n+r.file.size,0);
   const complete = job.rows.filter(r=>r.status==="Delivered").length;
+  if(job.skipped)el(out,"small",job.skipped+(job.skipped===1?" item skipped":" items skipped")+" · Choose a file or enter non-empty text.").setAttribute("role","alert");
   if(job.rows.length){
     const folders=new Set(job.rows.map(r=>r.file.webkitRelativePath?.split("/")[0]).filter(Boolean));
-    if(folders.size)el(out,"small",folders.size+" top-level folder(s) · Files arrive individually. Empty folders are omitted.");
+    if(folders.size)el(out,"small",folders.size+(folders.size===1?" top-level folder":" top-level folders")+" · Files arrive individually. Empty folders are omitted.");
     el(out,"strong",job.rows.length+(job.rows.length===1?" item":" items")+" · "+bytes(total));
     if(complete!==job.rows.length)el(out,"small","Private queue · Cleared when this tab closes or reloads.");
   }
@@ -1079,12 +1085,16 @@ function quickSend() {
     btn("Choose files",()=>pick(false),!job.rows.length,picks);
     btn("Text or link",()=>composePrivate(),false,picks);
     if ("webkitdirectory" in document.createElement("input")) btn("Choose folder",()=>pick(true),false,picks);
+    else el(out,"small","This browser cannot select folders. Choose individual files instead.");
   }
   if (!job.rows.length) return;
   if (job.running) {
     const meter = el(out,"progress"); meter.setAttribute("aria-label","Verified bytes"); meter.max=total||1;
     el(out,"strong","Sending to "+job.name+" · Keep both devices open");
     const info = el(out,"small");
+    const guidance=el(out,"small");
+    guidance.setAttribute("role","status");
+    let lastProgress=performance.now(),previousBytes=-1;
     const update=()=>{
       if (!panel.open || !meter.isConnected || !job.running || job.cancel) return;
       const n=job.rows.reduce((sum,r)=>sum+r.verified,0);
@@ -1096,7 +1106,12 @@ function quickSend() {
       });
       const speed=(n-job.startBytes)*1000/Math.max(1,performance.now()-job.start);
       meter.value=n;
-      info.textContent=device(job.id)+" · "+bytes(n)+" / "+bytes(total)+" verified"+(speed>0 && performance.now()-job.start>2500 ? " · "+bytes(speed)+"/s · ~"+Math.ceil((total-n)/speed)+"s left":"");
+      if(previousBytes!==n){
+        previousBytes=n;lastProgress=performance.now();guidance.textContent="";
+      }else if(!guidance.textContent && performance.now()-lastProgress>3500){
+        guidance.textContent="Waiting for the receiver to verify the original. Keep both tabs awake. If disconnected, check Received before retrying.";
+      }
+      info.textContent=device(job.id)+" · "+bytes(n)+" / "+bytes(total)+" verified"+(speed>0 && !guidance.textContent && performance.now()-job.start>2500 ? " · "+bytes(speed)+"/s · ~"+Math.ceil((total-n)/speed)+"s left":"");
       setTimeout(update,300);
     };
     update();

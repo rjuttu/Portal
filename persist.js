@@ -272,10 +272,6 @@
         listing = !!saved.listing;
         compactView = !!saved.compactView;
         sel = new Set(items.filter(i=>saved.selected?.includes(i.id)).map(i=>i.id));
-        if (typeof saved.dark === "boolean" && !localStorage.getItem("portal-appearance")) {
-          appearance(saved.dark);
-          sessionStorage.portalTheme = saved.dark ? "dark" : "light";
-        }
         // Rebuild stroke hit masks from the saved original PNGs.
         for (const i of items.filter(i => i.ink && i.file)) {
           if (!window.createImageBitmap) continue;
