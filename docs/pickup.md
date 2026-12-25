@@ -2,13 +2,17 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `dd3edda` · public asset fingerprint `35626c7af351` · SQLite migration 0002 · shell 56. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `bfd9708` · public asset fingerprint `f868c63cbbef` · SQLite migration 0002 · shell 57. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
 [Desktop before](pickup/before-1440-light.png) · [Desktop after](pickup/final-1440-light.png) · [Phone before](pickup/before-390-light.png) · [Phone after](pickup/final-390-light.png). [Dark phone](pickup/final-390-dark.png) · [Dark desktop](pickup/final-1440-dark.png). Before images use the v24 source locally with Windows line endings. The normalized checkout matched the deployed shell.
 
 The requested rotating headline starts with device and shuffles file, idea and person before the next cycle. Select the word to pause or resume. Reduced motion keeps device in place. The accessible heading stays constant. The layout test checks the sender’s light colors in both themes before and after assignment, including a personalized mint swatch.
+
+### Privacy and the sample Board
+
+The [Privacy card](pickup/storyprivacy1200.png) keeps the access state, animation and preview control together. [Locking the preview](pickup/locked360.png) keeps the guest outside. The [Lake Como sample](pickup/storyboardStory1200.png) pairs an illustrated lake postcard, a packing note and a train ticket. Move a card with a pointer or arrow keys. Tidy lines up all three, Undo Tidy returns to the previous layout and Reset restores the example. [Phone view](pickup/storyboardStory360.png).
 
 ### Identity and decisions
 
