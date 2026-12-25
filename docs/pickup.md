@@ -2,11 +2,13 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `8ff4f19` · public asset fingerprint `f05720bfce7e` · SQLite migration 0002 · shell 53. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `3e709df` · public asset fingerprint `caf943e76361` · SQLite migration 0002 · shell 54. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
-[Desktop before](pickup/before-1440-light.png) · [Desktop after](pickup/final-1440-light.png) · [Phone before](pickup/before-390-light.png) · [Phone after](pickup/final-390-light.png). Before images use the v24 source locally with Windows line endings. The normalized checkout matched the deployed shell.
+[Desktop before](pickup/before-1440-light.png) · [Desktop after](pickup/final-1440-light.png) · [Phone before](pickup/before-390-light.png) · [Phone after](pickup/final-390-light.png). [Dark phone](pickup/final-390-dark.png) · [Dark desktop](pickup/final-1440-dark.png). Before images use the v24 source locally with Windows line endings. The normalized checkout matched the deployed shell.
+
+The requested rotating headline starts with device and shuffles file, idea and person before the next cycle. Select the word to pause or resume. Reduced motion keeps device in place. The accessible heading stays constant. The layout test checks the sender’s light colors in both themes before and after assignment, including a personalized mint swatch.
 
 ### Identity and decisions
 
@@ -44,7 +46,7 @@ For the public comparison use a disposable checkout of f99ce0d and run `npm run 
 
 ### Evidence and limits
 
-Windows, Node 24.18, Playwright 1.66. Main passed seven core tests. Its initial browser launch could not find the sandbox engine cache. Pointing PLAYWRIGHT_BROWSERS_PATH at the installed cache enabled the reconciled run. Baseline 10 core and 37/41 Chromium. Three People assertions failed because avatar clicks intercepted the People button. The fourth expected an outdated swatch order. The first review push passed all 45 Chromium cases in CI. The final branch also runs 12 core and six assurance checks. Firefox and WebKit each passed the same 10 focused cases. These are desktop engines with isolated contexts. Firefox required a normal headless launch outside the sandbox. No dependency advisory was reported by npm audit.
+Windows, Node 24.18, Playwright 1.66. Main passed seven core tests. Its initial browser launch could not find the sandbox engine cache. Pointing PLAYWRIGHT_BROWSERS_PATH at the installed cache enabled the reconciled run. Baseline 10 core and 37/41 Chromium. Three People assertions failed because avatar clicks intercepted the People button. The fourth expected an outdated swatch order. The first review push passed all 45 Chromium cases in CI. The final branch also runs 12 core and nine assurance checks. Firefox and WebKit each passed the same 10 focused cases. These are desktop engines with isolated contexts. Firefox required a normal headless launch outside the sandbox. No dependency advisory was reported by npm audit.
 
 ```powershell
 foreach ($engine in "firefox","webkit") {
@@ -55,7 +57,7 @@ foreach ($engine in "firefox","webkit") {
 
 The [rollback rehearsal](../tests/rehearsal.mjs) requires PORTAL_V24_WORKER to point to the trusted archived v24 dist/server/index.js. Run `node tests/rehearsal.mjs` locally. The archive is intentionally outside GitHub. The [Board check](../tests/board-check.mjs) exercises sample isolation, selection and export.
 
-Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses disposable SQLite. [B](../tests/browser.test.mjs) covers guest workflows, forced relay and automatically negotiated peers. [A](../tests/assurance.mjs) checks transport, limits and failure handling. [L](../tests/layout.mjs) measures home reflow. [P](../tests/profile.mjs) profiles Board navigation. [V](../tests/verify-live.mjs) checks the public origin. Blocked includes incomplete evidence, even where a subtest passed.
+Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses disposable SQLite. [B](../tests/browser.test.mjs) covers guest workflows, forced relay and automatically negotiated peers. [A](../tests/assurance.mjs) checks transport, limits and failure handling. [L](../tests/layout.mjs) measures home reflow. [P](../tests/profile.mjs) profiles Board navigation. [V](../tests/verify-live.mjs) checks the public origin. [I](../tests/interrupt.mjs) simulates interrupted pickup. [J](../tests/cycles.mjs) repeats four-context handoffs. Blocked includes incomplete evidence, even where a subtest passed.
 
 | ID | Result | Evidence and remaining limit |
 |---|---|---|
@@ -66,12 +68,12 @@ Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses 
 | R05 | Pass | B QR camera fixture, A QR image entry, same-origin link and A denial with spaced code. Synthetic camera only. |
 | R06 | Pass | C replacement, lock, decline and superseded approval. A double tap and cancellation leave one host. |
 | R07 | Pass | B Home pickup and Quick Send isolate a 300000-byte original and note, earlier and later work and a third context. |
-| R08 | Pass | B late admission and four profiles, with and without host history. History is all eligible local items or none. |
+| R08 | Pass | B selected one of two named earlier notes when switching Spaces. Only the checked note arrived. Full and empty grants also covered. |
 | R09 | Pass | A negotiated direct and relay separately, each direction. B pipelined relay verified 3 MiB + 137 bytes and four 64 KiB files per sender. |
-| R10 | Blocked | B dropped receipts and A cancelled request. No physical connection cut during assembly. |
-| R11 | Blocked | B six-item batch held four receipts, cancelled two outstanding rows, retried without duplicate originals. A full interrupted recipient switch remains unverified. |
-| R12 | Blocked | A zero, 73 and 1048593 bytes with identical Unicode names and ZIP boundary. B duplicate ZIP names. No native nested directory picker trial. |
-| R13 | Blocked | C departure, transfer-only role protection and removal. B view/comment/edit changes. Rehearsal verified simulated Space expiry, with no active bytes in flight. |
+| R10 | Pass | A cancelled requests, B lost acknowledgments and I interrupted a stream after one chunk. Simulated disruptions only. |
+| R11 | Pass | B cancelled two outstanding rows after four receipts. I revoked the first recipient mid-batch and verified only the missing 2 MiB original reached the replacement. |
+| R12 | Pass | A zero, tiny, duplicate Unicode names, real nested directory via the browser picker, partial rejection and ZIP boundary. B duplicate ZIP names. |
+| R13 | Pass | C host departure and removal. B role changes. A delayed a compact receipt past simulated expiry. I revoked access during a stream. |
 | R14 | Pass | B simultaneous strokes, view preservation, edit conflict recovered into Recent boards and undo after additions. No rich-text merge. |
 | R15 | Pass | Board check isolated sample Tidy and Reset, navigated 100 items, undid Tidy and selected through List and Search. B exercised offscreen reveal. |
 | R16 | Pass | B reload and reopen original bytes. A missing storage and simulated quota failure both permitted export. |
@@ -80,17 +82,17 @@ Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses 
 | R19 | Blocked | B keyboard, focus after removal, touch viewport and reduced motion. No screen reader or device conformance claim. |
 | R20 | Blocked | B warm offline entry and update notice. No physical lock, roaming or live upgrade during transfer. |
 | R21 | Pass | L checked 16 width and theme combinations, comparison, sample and locked preview bounds. B covered mobile approval story, reduced motion and demo. Desktop emulation only. |
-| R22 | Blocked | B four independent participants and Space switching passed. No extended join and leave soak. |
+| R22 | Pass | J repeated three rounds with four contexts, nine joins and departures. Each round ended with 100 host tiles and no remaining peers or incoming tiles. |
 | R23 | Pass | B clean referral excludes query and fragment. Invite retains temporary code, audience and expiry. |
 | R24 | Pass | B selected recipient already has Board rights. Private copy reaches only that recipient and uses no role mutation. |
-| R25 | Blocked | Waiting and recovery text present. No sustained constrained-network usability trial. |
+| R25 | Pass | I withheld stream chunks and checked receiver progress and delayed sender verification guidance. Recovery required explicit restaging. |
 | R26 | Pass | B browser download events and retained source. UI reports a request, never a confirmed disk write. |
-| R27 | Blocked | B guest recovery and private home. Shared-browser preference reset still needs manual review. |
+| R27 | Pass | A reset the local profile and display while retaining work and contact preferences. B verified private guest home. |
 | R28 | Blocked | L small widths and A Unicode names. No physical virtual keyboard or full bidirectional translation review. |
 | R29 | Blocked | C acknowledged queue deletion and invitation invalidation. Rehearsal verified expiry cleanup on next create. Wall-clock cleanup lag and provider backups remain unknown. |
 | R30 | Pass | B diagnostics and clean link tests. Static social title and description, private route noindex. No uploaded cover supplied. |
 | R31 | Pass | Local rehearsal switched a receiver from v24 to the candidate and back, retained original bytes and checked worker compatibility on migration 0002. No hosted rollback. |
-| R32 | Blocked | P measured logical writes only. Peak memory, repeated allocation and service load need a longer soak. |
+| R32 | Blocked | P measured logical writes. J sampled Chromium heap after three cycles. Peak memory, repeated allocation and service load need a longer soak. |
 | R33 | Pass | A denied camera, B guest path without hosted account and private local queue. |
 | R34 | Blocked | Zero recruited participants. Completion, audience comprehension and comparison rates are undefined. |
 

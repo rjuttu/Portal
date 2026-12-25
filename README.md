@@ -110,3 +110,5 @@ The web preview includes a manifest and service worker for supported browsers. S
 [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) · [Release notes](CHANGELOG.md) · [Dependencies](docs/dependencies.md)
 
 This repository is available for review. No open-source license has been granted. Third-party packages retain their respective licenses.
+
+For the review branch, see [the acceptance matrix and screenshots](docs/pickup.md). After building and installing Playwright Chromium, run `node tests/interrupt.mjs` to exercise an interrupted pickup and `node tests/cycles.mjs` for repeated four-participant transfers.
