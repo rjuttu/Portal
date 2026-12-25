@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `bfd9708` · public asset fingerprint `f868c63cbbef` · SQLite migration 0002 · shell 57. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `9632698` · public asset fingerprint `185668f2b887` · SQLite migration 0002 · shell 58. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
@@ -12,7 +12,13 @@ The requested rotating headline starts with device and shuffles file, idea and p
 
 ### Privacy and the sample Board
 
-The [Privacy card](pickup/storyprivacy1200.png) keeps the access state, animation and preview control together. [Locking the preview](pickup/locked360.png) keeps the guest outside. The [Lake Como sample](pickup/storyboardStory1200.png) pairs an illustrated lake postcard, a packing note and a train ticket. Move a card with a pointer or arrow keys. Tidy lines up all three, Undo Tidy returns to the previous layout and Reset restores the example. [Phone view](pickup/storyboardStory360.png).
+The [Privacy card](pickup/storyprivacy1200.png) keeps the access state, animation and preview control together. [Locking the preview](pickup/locked360.png) keeps the guest outside. The [Lake Como sample](pickup/storyboardStory1200.png) uses workspace-style tiles for a photo, an interactive checklist and a travel note. Move a card with a pointer or arrow keys. Tidy lines up all three, Undo Tidy returns to the previous layout and Reset restores the example. [Phone view](pickup/storyboardStory360.png).
+
+### Lists and tasks
+
+Choose **Add → New note** or press N on the Board. Use [the list toolbar](pickup/editor.png) on a new line or select several lines to format at once. Enter continues a list, Enter on an empty marker ends it, and Shift+Enter inserts a plain line. Select Done to tick tasks in the tile or open the full note. Shared edits require Board edit access. Undo and redo include task changes.
+
+List markers are plain text in saved Boards, copies and Quick Send. On the drawing layer, placed text is part of the drawing. Use a note for interactive tasks. The tile preview shows the first 500 characters. Full notes over 32,000 characters use the plain text reader to limit rendering work.
 
 ### Identity and decisions
 
@@ -61,7 +67,7 @@ Windows, Node 24.18, Playwright 1.66. Main passed seven core tests. Its initial 
 ```powershell
 foreach ($engine in "firefox","webkit") {
   $env:PORTAL_BROWSER=$engine
-  node --test --test-name-pattern="Home pickup|Homepage keeps|Quick Send drops|workspace survives|Transfer-only admission|Offline launch|A real sample|Board import previews|Clean referral|Concurrent changes" tests/browser.test.mjs
+  node --test --test-name-pattern="List tools|Shared checklist|Home pickup|Homepage keeps|Quick Send drops|workspace survives|Transfer-only admission|Offline launch|A real sample|Board import previews|Clean referral|Concurrent changes" tests/browser.test.mjs
 }
 ```
 
