@@ -485,11 +485,7 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 #home #heroReel{display:inline-grid;vertical-align:baseline;text-align:left;overflow:clip;position:relative;background:none;color:inherit;border:0;box-shadow:none;border-radius:0;padding:0 .06em .2em;margin:0 -.06em -.2em 0;font:inherit;letter-spacing:inherit;transform:none}
 #heroReel:before,#heroReel span{grid-area:1/1}
 #heroReel:before{content:"person.";visibility:hidden}
-#heroReel:after{content:"";position:absolute;bottom:.025em;left:.12em;width:.1em;height:.13em;border-inline:.035em solid;box-sizing:border-box;opacity:0}
-#heroReel:is(:hover,:focus-visible):after{opacity:.7}
-#heroReel.paused:after{opacity:.7;border:solid transparent;border-width:.07em 0 .07em .11em;border-left-color:currentColor}
 #heroReel:disabled{opacity:1;cursor:default}
-#heroReel:disabled:after{display:none}
 
 #panel .historyReview{margin:8px 0 14px;font-size:14px}
 #panel .historyReview summary{cursor:pointer;color:var(--accent);padding:8px 0}

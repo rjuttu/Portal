@@ -1,29 +1,40 @@
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
-function pulse(n) {
+function pulse(n, delay=0) {
   if (n.matches(".orbit,.brand svg,.left svg") && !reduce.matches) {
     const svg = n.matches("svg") ? n : n.querySelector("svg");
     if (svg.querySelector("use")) {
       svg.setAttribute("viewBox", "0 0 48 48");
       svg.replaceChildren(document.querySelector("#logo g").cloneNode(true));
     }
-    if (n.matches(".orbit")) {
+    const portal=n.matches(".orbit");
+    const timing={duration:500,delay};
+    const stops=[0,0.1,0.29,1];
+    const frames=values=>values.map((value,i)=>({
+      ...value,offset:stops[i],easing:i===1?"ease-out":"ease-in-out"
+    }));
+    n.getAnimations().filter(a=>a.id==="portalGlow").forEach(a=>a.cancel());
+    const baseFilter=getComputedStyle(n).filter;
+    const shadow=baseFilter==="none"?"":baseFilter+" ";
+    const glow=shadow+"drop-shadow(0 0 "+(portal?12:4)+"px color-mix(in srgb,var(--accent) 48%,transparent))";
+    n.animate([{filter:baseFilter},{filter:glow,offset:.29,easing:"ease-out"},{filter:baseFilter}],{...timing,id:"portalGlow"});
+    if (portal) {
       const start = getComputedStyle(svg).scale;
       svg.getAnimations().forEach(a => a.cancel());
-      svg.animate([
+      svg.animate(frames([
         { scale: start === "none" ? "1" : start },
-        { scale: "0.95", offset: 0.33 },
-        { scale: "1.43", offset: 0.67 },
+        { scale: "0.98" },
+        { scale: "1.43" },
         { scale: "1" },
-      ], { duration: 600, easing: "ease-in-out" });
+      ]), timing);
     }
     for (const ray of svg.querySelectorAll("path")) {
       const base = ray.getAttribute("transform");
       ray.getAnimations().forEach((a) => a.cancel());
       ray.animate(
-        [0, 3, -3, 0].map((y) => ({
+        frames([0, 1, -3, 0].map((y) => ({
           transform: base.replace(")", "deg)") + " translateY(" + y + "px)",
-        })),
-        { duration: 600, easing: "ease-in-out" },
+        }))),
+        timing,
       );
     }
     return;
@@ -298,13 +309,13 @@ const tiles = shuffle([
           e.clientY >= b.top &&
           e.clientY <= b.bottom)
       )
-        fly();
+        fly(!tap);
       else n.style.transform = home;
     };
     n.onclick = (e) => {
       if (!e.detail && !playing) sent.includes(n) ? pickDemo(n) : fly();
     };
-    function fly() {
+    function fly(dropped=false) {
       if (sent.includes(n)) return;
       slots[sent.length].classList.add("occupied");
       const i = sent.push(n) - 1,
@@ -323,12 +334,8 @@ const tiles = shuffle([
           ],
           { duration: 650, easing: "ease-in-out" },
         );
-      setTimeout(
-        () => {
-          if (id === round) pulse(ring);
-        },
-        reduce.matches ? 0 : 240,
-      );
+      // Peak as the file reaches the center, 290 ms into the 650 ms flight.
+      pulse(ring,dropped ? 0 : 145);
       setTimeout(
         () => {
           if (id !== round) return;
@@ -404,6 +411,7 @@ function resetDemo() {
     .querySelectorAll(".picked")
     .forEach((t) => t.classList.remove("picked"));
   round++;
+  ring.getAnimations({subtree:true}).forEach(a=>a.cancel());
   sent = [];
   tiles.forEach((t) => t.reset());
   slots.forEach(t=>t.classList.remove("occupied"));

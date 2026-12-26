@@ -1067,6 +1067,7 @@ test("Homepage keeps one accessible promise with either motion preference", {tim
   assert.deepEqual(seen,new Set(["device.","idea.","file.","person."]));
   await reel.click();
   assert.equal(await reel.getAttribute("aria-label"),"Resume rotating words");
+  assert.equal(await reel.evaluate(n=>getComputedStyle(n,"::after").content),"none");
   await q.getByRole("button",{name:"Join with code",exact:true}).click();
   assert.ok(await q.getByLabel("Space code or link").isVisible());
   await q.keyboard.press("Escape");
@@ -1414,7 +1415,7 @@ test("Hero files align and the pulse crosses both panel edges without clipping",
       const ring=document.querySelector(".orbit");
       for(const a of ring.getAnimations({subtree:true})){
         a.pause();
-        a.currentTime=359;
+        a.currentTime=145;
       }
       const rect=x=>document.querySelector(x).getBoundingClientRect();
       const files=[...document.querySelectorAll(".scene .token")].map(n=>n.getBoundingClientRect());
@@ -1426,6 +1427,21 @@ test("Hero files align and the pulse crosses both panel edges without clipping",
     });
     assert.deepEqual(result,[6,3,2,"visible",true]);
   }
+  const entry=await page.evaluate(()=>{
+    const ring=document.querySelector(".orbit"),file=document.querySelector(".scene .token");
+    ring.getAnimations({subtree:true}).forEach(a=>a.cancel());
+    const rest=getComputedStyle(ring).filter;
+    file.click();
+    const animations=[...ring.getAnimations({subtree:true}),...file.getAnimations()];
+    const sample=ms=>{
+      for(const a of animations){a.pause();a.currentTime=ms}
+      const bounds=file.getBoundingClientRect(),center=ring.getBoundingClientRect();
+      return [getComputedStyle(ring).filter!==rest,Number(getComputedStyle(ring.querySelector("svg")).scale)>1.4,
+        bounds.left>center.left && bounds.right<center.right];
+    };
+    return [sample(290),sample(650)];
+  });
+  assert.deepEqual(entry,[[true,true,true],[false,false,false]]);
   await page.reload();
   await page.emulateMedia({reducedMotion:"reduce"});
   await page.locator(".orbit").click();
