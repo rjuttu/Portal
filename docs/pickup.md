@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `504d1eb` · public asset fingerprint `10eb389de3d3` · SQLite migration 0002 · shell 59. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `eb2d866` · public asset fingerprint `d750824141f1` · SQLite migration 0002 · shell 59. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
@@ -18,7 +18,7 @@ The [Privacy card](pickup/storyprivacy1200.png) keeps the access state, animatio
 
 ### Drawing and arrangement
 
-Choosing a drawing tool leaves automatic overview framing at the current camera position. In the 390 × 844 Chromium touch fixture the first pencil stroke previously displaced the camera 60 pixels horizontally and 136 vertically. After the change, two strokes per tool across Pencil, Marker, Line, Shapes and Eraser preserved the camera at overview and normal zoom. Physical phone input latency remains unmeasured.
+Choosing a drawing tool leaves automatic overview framing at the current camera position. In the 390 × 844 Chromium touch fixture the first pencil stroke previously displaced the camera 60 pixels horizontally and 136 vertically. After the change, two strokes per tool across Pencil, Marker, Line, Shapes and Eraser preserved the camera at overview and normal zoom. The phone toolbar checks cover eight widths from 320 to 1024 CSS pixels. Physical phone input latency remains unmeasured.
 
 Workspace Tidy compacts rows and columns using current tile centers. Nearly aligned centers share a row or column, and overlapping tiles spread out. Drawing strokes stay in place. Use Undo to restore the previous Board layout.
 
