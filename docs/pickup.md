@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `9632698` · public asset fingerprint `185668f2b887` · SQLite migration 0002 · shell 58. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `504d1eb` · public asset fingerprint `10eb389de3d3` · SQLite migration 0002 · shell 59. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
@@ -12,7 +12,15 @@ The requested rotating headline starts with device and shuffles file, idea and p
 
 ### Privacy and the sample Board
 
-The [Privacy card](pickup/storyprivacy1200.png) keeps the access state, animation and preview control together. [Locking the preview](pickup/locked360.png) keeps the guest outside. The [Lake Como sample](pickup/storyboardStory1200.png) uses workspace-style tiles for a photo, an interactive checklist and a travel note. Move a card with a pointer or arrow keys. Tidy lines up all three, Undo Tidy returns to the previous layout and Reset restores the example. [Phone view](pickup/storyboardStory360.png).
+The [Privacy card](pickup/storyprivacy1200.png) keeps the access state, animation and preview control together. [Locking the preview](pickup/locked360.png) keeps the guest outside. The [Lake Como sample](pickup/storyboardStory1200.png) uses workspace-style tiles for a photo, an interactive checklist and a travel note. Move a card with a pointer or arrow keys. Open a tile with Enter or a tap. Use its menu to edit notes, rename, download or delete. Tidy follows left-to-right order. Undo Tidy restores the layout. Reset restores example content while keeping relative tile positions. Sample edits stay in page memory. [Phone view](pickup/storyboardStory360.png).
+
+[The handoff](pickup/steps.png) uses centered steps with separators. [Shortcuts](pickup/shortcuts.png) compares the two routes at a larger size. The homepage copy button was removed by request. Invite links remain specific to temporary Spaces.
+
+### Drawing and arrangement
+
+Choosing a drawing tool leaves automatic overview framing at the current camera position. In the 390 × 844 Chromium touch fixture the first pencil stroke previously displaced the camera 60 pixels horizontally and 136 vertically. After the change, two strokes per tool across Pencil, Marker, Line, Shapes and Eraser preserved the camera at overview and normal zoom. Physical phone input latency remains unmeasured.
+
+Workspace Tidy compacts rows and columns using current tile centers. Nearly aligned centers share a row or column, and overlapping tiles spread out. Drawing strokes stay in place. Use Undo to restore the previous Board layout.
 
 ### Lists and tasks
 
@@ -99,7 +107,7 @@ Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses 
 | R20 | Blocked | Lifecycle upgraded the v24 service worker and reopened an intact original offline after clearing the old shell. Phone lock and live roaming remain unverified. |
 | R21 | Pass | L checked 16 width and theme combinations, comparison, sample and locked preview bounds. B covered mobile approval story, reduced motion and demo. Desktop emulation only. |
 | R22 | Pass | J repeated three rounds with four contexts, nine joins and departures. Each round ended with 100 host tiles and no remaining peers or incoming tiles. |
-| R23 | Pass | B clean referral excludes query and fragment. Invite retains temporary code, audience and expiry. |
+| R23 | Pass | Revised by request. B verifies removal of the public copy link and diagnostics privacy. Invite retains temporary code, audience and expiry. |
 | R24 | Pass | B selected recipient already has Board rights. Private copy reaches only that recipient and uses no role mutation. |
 | R25 | Pass | I withheld stream chunks and checked receiver progress and delayed sender verification guidance. Recovery required explicit restaging. |
 | R26 | Pass | B browser download events and retained source. UI reports a request, never a confirmed disk write. |
