@@ -1,10 +1,49 @@
 const reduce = matchMedia("(prefers-reduced-motion: reduce)");
+// Give each hero ray its own local coordinate system so light travels
+// from the inner edge to the tip even while the ray moves.
+function prepareHeroRays(svg) {
+  const rays=[...svg.querySelectorAll("path")];
+  const make=tag=>document.createElementNS(svg.namespaceURI,tag);
+  const defs=make("defs");
+  const clip=make("clipPath");
+  clip.id="heroRayClip";
+  const shape=rays[0].cloneNode();
+  shape.removeAttribute("transform");
+  clip.append(shape);
+  defs.append(clip);
+  defs.insertAdjacentHTML("beforeend", `
+    <linearGradient id="heroRayLight" x1="0" y1="1" x2=".26" y2="0">
+      <stop stop-color="var(--rayTint)" stop-opacity="0"/>
+      <stop offset=".29" stop-color="var(--rayTint)" stop-opacity=".5"/>
+      <stop offset=".51" stop-color="var(--rayPeak)"/>
+      <stop offset=".76" stop-color="var(--rayTint)" stop-opacity=".44"/>
+      <stop offset="1" stop-color="var(--rayTint)" stop-opacity="0"/>
+    </linearGradient>`);
+  svg.prepend(defs);
+  for(const path of rays){
+    const ray=make("g"),clipGroup=make("g"),light=make("rect");
+    ray.classList.add("heroRay");
+    ray.setAttribute("transform",path.getAttribute("transform"));
+    path.removeAttribute("transform");
+    path.replaceWith(ray);
+    clipGroup.setAttribute("clip-path","url(#heroRayClip)");
+    light.setAttribute("x","-10");
+    light.setAttribute("y","-10");
+    light.setAttribute("width","20");
+    light.setAttribute("height","20");
+    light.setAttribute("fill","url(#heroRayLight)");
+    light.setAttribute("opacity","0");
+    clipGroup.append(light);
+    ray.append(path,clipGroup);
+  }
+}
 function pulse(n, delay=0) {
   if (n.matches(".orbit,.brand svg,.left svg") && !reduce.matches) {
     const svg = n.matches("svg") ? n : n.querySelector("svg");
     if (svg.querySelector("use")) {
       svg.setAttribute("viewBox", "0 0 48 48");
       svg.replaceChildren(document.querySelector("#logo g").cloneNode(true));
+      if(n.matches(".orbit"))prepareHeroRays(svg);
     }
     if (!n.matches(".orbit")) {
       for (const ray of svg.querySelectorAll("path")) {
@@ -20,22 +59,6 @@ function pulse(n, delay=0) {
     const frames=values=>values.map((value,i)=>({
       ...value,offset:stops[i],easing:i===1?"ease-out":"ease-in-out"
     }));
-    // Only the hero has an illuminated core and traveling wave.
-    const core=n.querySelector(".portalCore"),wave=n.querySelector(".portalWave");
-    for(const layer of [core,wave])layer.getAnimations().forEach(a=>a.cancel());
-    core.animate([
-      {opacity:0,transform:"scale(.25)"},
-      {opacity:1,transform:"scale(.83)",offset:.2},
-      {opacity:.88,transform:"scale(1)",offset:.29},
-      {opacity:0,transform:"scale(1.2)",offset:.8},
-      {opacity:0,transform:"scale(1.2)"}
-    ],timing);
-    wave.animate([
-      {opacity:0,transform:"scale(.18)"},
-      {opacity:.95,transform:"scale(.65)",offset:.18},
-      {opacity:1,transform:"scale(1.09)",offset:.29,easing:"ease-out"},
-      {opacity:0,transform:"scale(1.92)"}
-    ],timing);
     const start = getComputedStyle(svg).scale;
     svg.getAnimations().forEach(a => a.cancel());
     svg.animate(frames([
@@ -44,7 +67,15 @@ function pulse(n, delay=0) {
       { scale: "1.43" },
       { scale: "1" },
     ]), timing);
-    for (const ray of svg.querySelectorAll("path")) {
+    for (const [index,ray] of svg.querySelectorAll(".heroRay").entries()) {
+      const light=ray.querySelector("rect");
+      light.getAnimations().forEach(a=>a.cancel());
+      light.animate([
+        {transform:"translateY(-5px)",opacity:0},
+        {transform:"translateY(-14px)",opacity:.8,offset:.29},
+        {transform:"translateY(-21px)",opacity:.74,offset:.54},
+        {transform:"translateY(-32px)",opacity:0}
+      ],{duration:380,delay:delay+index*12});
       const base = ray.getAttribute("transform");
       ray.getAnimations().forEach((a) => a.cancel());
       ray.animate(
@@ -207,7 +238,7 @@ Object.assign(paths, {
   Edit: paths.Pencil,
   Send: paths.Arrow,
 });
-ring.innerHTML = '<span class="portalCore" aria-hidden="true"></span><svg><use href="#logo"/></svg><span class="portalWave" aria-hidden="true"></span>';
+ring.innerHTML = '<svg><use href="#logo"/></svg>';
 ring.onclick = () => pulse(ring);
 const avatars = [...scene.querySelectorAll(".people span")];
 const shuffle = (xs) => {

@@ -1430,14 +1430,14 @@ test("Hero files align and the pulse crosses both panel edges without clipping",
   const entry=await page.evaluate(()=>{
     const ring=document.querySelector(".orbit"),file=document.querySelector(".scene .token");
     ring.getAnimations({subtree:true}).forEach(a=>a.cancel());
-    const wave=ring.querySelector(".portalWave");
-    if(document.querySelector(".brand .portalWave,.left .portalWave"))throw Error("Hero light leaked into branding");
+    const rays=[...ring.querySelectorAll(".heroRay rect")];
+    if(document.querySelector(".brand .heroRay,.left .heroRay"))throw Error("Hero light leaked into branding");
     file.click();
     const animations=[...ring.getAnimations({subtree:true}),...file.getAnimations()];
     const sample=ms=>{
       for(const a of animations){a.pause();a.currentTime=ms}
       const bounds=file.getBoundingClientRect(),center=ring.getBoundingClientRect();
-      return [Number(getComputedStyle(wave).opacity)>.9,Number(getComputedStyle(ring.querySelector("svg")).scale)>1.4,
+      return [rays.length===6 && rays.every(r=>Number(getComputedStyle(r).opacity)>.45),Number(getComputedStyle(ring.querySelector("svg")).scale)>1.4,
         bounds.left>center.left && bounds.right<center.right];
     };
     return [sample(290),sample(650)];
