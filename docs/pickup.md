@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `75e6e00` · public asset fingerprint `27fdc207aacf` · SQLite migration 0002 · shell 72. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `3e058eb` · public asset fingerprint `8ed836858805` · SQLite migration 0002 · shell 73. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
