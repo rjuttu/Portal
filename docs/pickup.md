@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `faf12e3` · public asset fingerprint `0a3dbfeb2090` · SQLite migration 0002 · shell 70. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `4b5719d` · public asset fingerprint `a505136e08a1` · SQLite migration 0002 · shell 71. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
@@ -129,8 +129,8 @@ Display and Edit Profile share one row of ten color families. Swatches and avata
 ## Collaboration and local tools
 
 - Dashboard → Split view opens two separate local Boards in a new tab. Join independently on either side. Drag the separator or use arrow keys and press Enter to equalize. On small screens switch between First and Second. Both connections remain active. The panes share the browser profile and saved Board library. Each remembers its own current Board.
-- People → Space chat uses existing peer channels. A compatible Board participant with Comment, Edit or Owner access can send. Viewers can read. Transfer guests are excluded. Queued counts describe local sends, with no delivery guarantee. The latest 100 messages stay in each open tab and clear on leaving. Other participants can keep copies.
-- On compatible browsers with a ready Summarizer model, choose Open on a text tile of at least 160 characters, then Summarize on this device → Create summary. Only the selected text is passed to the browser. No automatic model download or cloud fallback. The integration test uses a substitute model. Model quality and native execution remain unverified.
+- People → Space chat uses existing peer channels. A compatible Board participant with Comment, Edit or Owner access can send. Viewers can read. Transfer guests are excluded. Queued counts describe local sends, with no delivery guarantee. Use New messages to catch up while reading earlier replies. The latest 100 messages stay in each open tab and clear on leaving. Other participants can keep copies.
+- On browsers reporting Summarizer support, choose Open on a text tile of at least 160 characters, then Summarize on this device → Create summary. If setup is needed, review the storage warning before choosing Download model and summarize. Cancel summary stops the request. Only the selected text is passed to the browser model. No automatic model download or cloud fallback. The integration test uses a substitute model. Model quality and native execution remain unverified.
 
 Drawing tools start with the theme’s dark ink and a lighter highlighter. A manual color stays selected for that tool during the session. Use the first color swatch to follow the theme again. Existing strokes retain their original color.
 
