@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `02edbb8` · public asset fingerprint `8d6d5e2d829f` · SQLite migration 0002 · shell 65. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `702e3e9` · public asset fingerprint `bf386932a662` · SQLite migration 0002 · shell 66. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
@@ -124,7 +124,7 @@ See [operations and review notes](pickup-operations.md) for access, data, measur
 
 ## Display checks
 
-In Settings → Display, compare Blue with Sky and Green with Mint. Each choice keeps its profile swatch and has a distinct solid action color, night accent and surface tint. The sender files stay white. The browser suite checks 20 choices in each mode, including the hero bounds and contrast of text against background, panel and soft surfaces. The contrast check covers these solid colors only.
+Display and Edit Profile share one row of ten color families. Swatches and avatars adapt to appearance. Previously saved shades remain recognized. The sender files stay white. The invitation panel offers Copy invite link for both Board and transfer invitations. Local preview links only work on the same computer.
 
 ## Collaboration and local tools
 
