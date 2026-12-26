@@ -564,7 +564,7 @@ let active = "Move",
   drawing = null,
   inkFrame = 0;
 const defaults = {
-  color: "#6534c6",
+  color: null,
   width: 4,
   opacity: 100,
   flow: 70,
@@ -579,7 +579,7 @@ const defaults = {
 };
 const pens = {
   Pencil: { ...defaults, pressure:"Automatic" },
-  Marker: { ...defaults, width: 24, opacity: 42, color: "#fb902a" },
+  Marker: { ...defaults, width: 24, opacity: 42 },
   Line: { ...defaults },
   Shapes: { ...defaults },
   Text: { ...defaults },
@@ -762,6 +762,11 @@ for (const name of [
   };
 }
 syncTools();
+function themeInk(name) {
+  const light = name === "Marker";
+  return document.documentElement.style.getPropertyValue(light ? "--night" : "--deep") ||
+    (light ? "#c4a4ff" : "#6640cc");
+}
 function styles(name) {
   const p = pens[name],
     out = sheet(name + " settings");
@@ -771,10 +776,10 @@ function styles(name) {
     colors.className = "colors";
     const wheel = el(colors, "input");
     wheel.type = "color";
-    wheel.value = p.color;
+    wheel.value = p.color || themeInk(name);
     wheel.setAttribute("aria-label", "Color wheel");
     const hex = el(colors, "input");
-    hex.value = p.color;
+    hex.value = wheel.value;
     hex.setAttribute("aria-label", "Hex color");
     const apply = (v) => {
       p.color = wheel.value = hex.value = v;
@@ -788,10 +793,16 @@ function styles(name) {
     };
     const presets = el(out, "div");
     presets.className = "presets";
+    const follow=btn("",()=>{
+      apply(themeInk(name));
+      p.color=null;
+    },false,presets);
+    follow.style.background=themeInk(name);
+    follow.title="Use theme color";
+    follow.setAttribute("aria-label",follow.title);
     for (const c of [
       "#21192f",
       "#ffffff",
-      "#6735c5",
       "#246cdc",
       "#10855f",
       "#f7bc25",
@@ -1200,7 +1211,7 @@ pad.onpointerdown = (e) => {
   if(overview){overview=false;view()}
   e.preventDefault();
   const p = drawPoint(e),
-    s = { ...pens[active], tool: active, clip: ruleCorners(), points: [p] };
+    s = { ...pens[active], color:pens[active].color || themeInk(active), tool: active, clip: ruleCorners(), points: [p] };
   if (active === "Text") {
     sheet("Place text");
     const a = el(bodyPanel, "textarea");

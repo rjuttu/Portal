@@ -2744,7 +2744,7 @@ body.readOnlySpace #pad {pointer-events:none}
 .quickPanel progress {width:100%;accent-color:var(--accent)}
 #panel .quickPanel button {margin:4px 5px 4px 0}
 
-#panel.bloom.menu .row #plus {position:absolute;display:grid;place-items:center;inset:auto auto 0 0;width:calc(2 * var(--origin));height:calc(2 * var(--origin));padding:0;background:var(--deep,#6735c5);animation:none}
+#panel.bloom.menu .row #plus {border:0;position:absolute;display:grid;place-items:center;inset:auto auto 0 0;width:calc(2 * var(--origin));height:calc(2 * var(--origin));padding:0;background:var(--deep,#6735c5);animation:none}
 #panel.bloom.menu .row #plus:after {display:none}
 #panel.bloom.menu .row #plus svg {grid-area:1/1;transform:rotate(45deg);color:white}
 #panel.bloom.menu .row button[hidden] {display:none!important}

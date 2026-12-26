@@ -1556,3 +1556,26 @@ test("Local summary requests only the chosen note after consent and leaves origi
   await q.evaluate(()=>{window.Summarizer.availability=async()=>"downloadable";openItem(items[0])});
   assert.equal(await q.getByText("Summarize on this device",{exact:true}).isVisible(),false);
 });
+
+test("Add floats without a frame and default ink follows the chosen theme",async t=>{
+  const q=await (await setup(t))({viewport:{width:390,height:844},reducedMotion:"reduce"});
+  await q.locator("#plus").click();
+  assert.deepEqual(await q.evaluate(()=>[getComputedStyle(panel).backgroundColor,getComputedStyle(panel).boxShadow,getComputedStyle(plus).borderWidth]),["rgba(0, 0, 0, 0)","none","0px"]);
+  await q.locator("#plus").click();
+  await q.evaluate(()=>applyProfileColor("#8cbaff"));
+  const hex=q.getByLabel("Hex color");
+  for(const [tool,color] of [["Pencil","#165e86"],["Marker","#a4d9ff"]]){
+    await q.evaluate(name=>styles(name),tool);
+    assert.equal(await hex.inputValue(),color);
+    await q.evaluate(name=>{panel.close();choosePen(name)},tool);
+    await q.mouse.move(100,380);await q.mouse.down();
+    assert.equal(await q.evaluate(()=>drawing.color),color);
+    await q.mouse.move(195,430);await q.mouse.up();
+  }
+  await q.evaluate(()=>styles("Pencil"));
+  await hex.fill("#987654");
+  await q.evaluate(()=>{panel.close();applyProfileColor("#7edca1");styles("Pencil")});
+  assert.equal(await hex.inputValue(),"#987654");
+  await q.getByRole("button",{name:"Use theme color"}).click();
+  assert.equal(await hex.inputValue(),"#24653f");
+});
