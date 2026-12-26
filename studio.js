@@ -6,6 +6,16 @@ function pulse(n) {
       svg.setAttribute("viewBox", "0 0 48 48");
       svg.replaceChildren(document.querySelector("#logo g").cloneNode(true));
     }
+    if (n.matches(".orbit")) {
+      const start = getComputedStyle(svg).scale;
+      svg.getAnimations().forEach(a => a.cancel());
+      svg.animate([
+        { scale: start === "none" ? "1" : start },
+        { scale: "0.95", offset: 0.33 },
+        { scale: "1.43", offset: 0.67 },
+        { scale: "1" },
+      ], { duration: 600, easing: "ease-in-out" });
+    }
     for (const ray of svg.querySelectorAll("path")) {
       const base = ray.getAttribute("transform");
       ray.getAnimations().forEach((a) => a.cancel());
@@ -234,12 +244,7 @@ const tiles = shuffle([
     n.setAttribute("aria-label", "Move example " + kind);
     n.innerHTML = "<span>" + glyph(kind) + "</span>";
     n.title=kind;
-    const vary = () => Math.random() * 14 - 7;
-    const home = at(
-      32 + (i % 3) * 87 + vary(),
-      100 + Math.floor(i / 3) * 90 + vary(),
-      vary() * 1.6,
-    );
+    const home = at(33 + (i % 3) * 85, 98 + Math.floor(i / 3) * 88);
     let drag;
     n.onpointerdown = (e) => {
       if (e.button || playing) return;
