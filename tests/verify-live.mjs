@@ -13,6 +13,7 @@ async function content(response, path) {
   if (/\.(png|woff2)$/.test(path)) return Buffer.from(await response.arrayBuffer());
   let text = await response.text();
   // Cloudflare adds a per-request challenge immediately before the closing body.
+  if(path==="/split.html")text=text.replace(/<script>\(function\(\)\{function c\(\)\{[^<]*window\.__CF\$cv\$params=[^<]*<\/script>$/,"");
   if (path === "/" || ["/board","/dashboard","/index.html"].includes(path)) {
     const raw = text; text = text.replace(/<script>\(function\(\)\{function c\(\)\{[^<]*window\.__CF\$cv\$params=[^<]*<\/script>(?=<\/body>)/, "");
     if(raw!==text)console.log("Normalized Cloudflare challenge",path);

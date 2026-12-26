@@ -1343,9 +1343,13 @@ test("Sample edits stay isolated and Reset follows the four spatial extremes", {
  const q=await (await setup(t))({viewport:{width:390,height:820},hasTouch:true,reducedMotion:"reduce"});
  await q.goto(new URL("/",q.url()).href);
  await q.evaluate(()=>portalWorkspaces.ready);
- const sample=q.locator(".sample"),tiles=sample.locator(".sampleField>div"),note=tiles.last();
+ const sample=q.locator(".sample"),tiles=sample.locator(".sampleField>div"),note=tiles.nth(1),ticket=tiles.last();
  const reset=sample.getByRole("button",{name:"Reset",exact:true});
  const dialog=q.locator("dialog[open]");
+ await ticket.getByRole("button",{name:/Actions/}).tap();
+ await dialog.getByRole("button",{name:"Open",exact:true}).tap();
+ assert.equal(await dialog.getByRole("img",{name:/Sample train ticket/}).count(),1);
+ await q.keyboard.press("Escape");
  await note.getByRole("button",{name:/Actions/}).tap();
  await dialog.getByRole("button",{name:"Edit",exact:true}).tap();
  await q.getByLabel("Edit sample note").fill("☐ New idea");
@@ -1362,8 +1366,8 @@ test("Sample edits stay isolated and Reset follows the four spatial extremes", {
  await reset.tap();
  assert.ok(await note.isVisible());
  for(const [key,axis,sign] of [["Left","left",-1],["Right","left",1],["Up","top",-1],["Down","top",1]]){
-   await note.focus();
-   await note.evaluate((t,key)=>{for(let i=0;i<20;i++)t.dispatchEvent(new KeyboardEvent("keydown",{bubbles:true,key:"Arrow"+key}))},key);
+   await ticket.focus();
+   await ticket.evaluate((t,key)=>{for(let i=0;i<20;i++)t.dispatchEvent(new KeyboardEvent("keydown",{bubbles:true,key:"Arrow"+key}))},key);
    await reset.tap();
    const pos=await tiles.evaluateAll((tiles,axis)=>tiles.map(t=>parseFloat(t.style[axis])),axis);
    assert.ok(pos.slice(0,2).every(v=>sign*(pos[2]-v)>0),key+" "+pos);

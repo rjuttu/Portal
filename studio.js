@@ -1914,7 +1914,7 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
   const originals=[
     {name:"Lake Como",image:tiles[0].querySelector("svg").cloneNode(true)},
     {name:"Packing list",text:"☑ Camera\n☑ Boots\n☐ Snacks"},
-    {name:"Travel note",text:"Milano → Como\n08:20\nPlatform 3"}
+    {name:"Milano to Como ticket",image:tiles[2].querySelector("svg").cloneNode(true)}
   ];
   const data=originals.map(o=>({...o}));
   const initial=[[3,7],[35,26],[67,5]];
