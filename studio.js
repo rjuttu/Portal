@@ -1833,8 +1833,8 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
 
 
 
-// Sample changes live only in this page. Copy and download require explicit actions.
-{
+// Isolate sample helpers from the global workspace and room event handlers.
+(()=>{
   const field=document.querySelector(".sampleField");
   const [reset,tidy]=document.querySelectorAll(".sampleTools button");
   const status=document.querySelector(".sampleStatus");
@@ -1890,7 +1890,7 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
         item.text=lines.join("\n");
         task.setAttribute("aria-checked",String(checked));
         reset.disabled=false;
-        if(panel.contains(task))render(tile);
+        if(panel.contains(task))renderSampleTile(tile);
       },false,parent);
       task.setAttribute("role","checkbox");
       task.setAttribute("aria-label",line.slice(2)||"Untitled task");
@@ -1898,7 +1898,7 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
       task.className="noteTask";
     });
   }
-  function render(tile){
+  function renderSampleTile(tile){
     const item=data[tiles.indexOf(tile)];
     tile.replaceChildren();
     tile.setAttribute("aria-label",item.name+". Drag or use arrow keys. Press Enter to open.");
@@ -1932,7 +1932,7 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
         if(rename&&!input.value.trim())return input.focus();
         if(rename)item.name=input.value.trim();
         else item.text=input.value;
-        render(tile);reset.disabled=false;panel.close();tile.focus({preventScroll:true});
+        renderSampleTile(tile);reset.disabled=false;panel.close();tile.focus({preventScroll:true});
       },true);
       input.addEventListener("keydown",e=>{
         if(!e.isComposing&&e.key==="Enter"&&(rename||e.ctrlKey||e.metaKey)){e.preventDefault();save.click()}
@@ -1958,7 +1958,7 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
       if(!item.image)btn("Copy",()=>{panel.close();copy(item.text)},false,organize);
       btn("Download",saveExample,false,organize);
       btn("Delete",()=>{
-        item.removed=true;render(tile);moved();panel.close();
+        item.removed=true;renderSampleTile(tile);moved();panel.close();
         status.textContent="Tile removed. Reset restores the sample.";
         reset.focus({preventScroll:true});
       },false,remove).className="tileDelete";
@@ -1986,11 +1986,11 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
     btn("Rename",()=>openExample(tile,"rename"));
     btn("Download",saveExample);
   }
-  tiles.forEach((tile,k)=>{place(tile,...initial[k]);render(tile)});
+  tiles.forEach((tile,k)=>{place(tile,...initial[k]);renderSampleTile(tile)});
   reset.onclick=()=>{
     if(drag)return;
     previous=null;
-    tiles.forEach((t,k)=>{data[k]={...originals[k]};render(t)});
+    tiles.forEach((t,k)=>{data[k]={...originals[k]};renderSampleTile(t)});
     arrange(false);
   };
   tidy.onclick=()=>{
@@ -2039,7 +2039,7 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
       moved();
     });
   }
-}
+})();
 
 {
   const back=document.getElementById("returnTop");
