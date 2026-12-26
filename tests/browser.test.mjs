@@ -971,7 +971,7 @@ test("Returning home leaves the Space and keeps later drops private", {timeout:6
 test("Phone toolbar keeps time and privacy separate and the interactive demo completes",async t=>{
   const page=await (await setup(t))({viewport:{width:390,height:844},reducedMotion:"reduce"});
   await page.evaluate(()=>document.fonts.ready);
-  for(const width of [320,390,430]){
+  for(const width of [320,360,375,390,430,600,768,1024]){
     await page.setViewportSize({width,height:844});
     assert.ok(await page.evaluate(()=>{
       const privacy=privacyControl.getBoundingClientRect(),timer=clock.getBoundingClientRect();
