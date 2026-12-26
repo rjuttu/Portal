@@ -457,7 +457,6 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 
 #panel.dropdown .sectionStart{border-top:1px solid var(--hair);margin-top:5px}
 
-#home main #why .whyQuestion{margin-top:18px;color:var(--muted)}
 #privacy .gateCaption{display:block;margin-top:10px}
 #home #gatePreview{display:block;margin:0 auto 16px;min-height:44px;font-size:14px;color:var(--accent);background:var(--soft);border:1px solid var(--hair)}
 #home #gatePreview[aria-pressed=true]{background:var(--deep,#6740cc);color:white}
