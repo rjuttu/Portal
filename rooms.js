@@ -26,13 +26,34 @@ function heroName() {
 let alias = heroName();
 const personPalette = ["#111111","#47505e","#804729","#ba490c","#bd2532","#b32670","#7545d3","#2765c4","#007782","#08775e",
   "#ffffff","#cbd0d7","#d2a181","#ffac55","#ff8386","#ffa5d2","#c3a1ff","#8cbaff","#66dce3","#7edca1"];
-const personColorNames = ["Black","Dark gray","Brown","Orange","Red","Pink","Purple","Blue","Aqua","Green",
-  "White","Light gray","Sand","Apricot","Coral","Blush","Lavender","Sky","Ice","Mint"];
+const personColorNames = ["Monochrome","Gray","Brown","Orange","Red","Pink","Purple","Blue","Aqua","Green"];
+function colorFamily(color) {
+  return personPalette.indexOf(color.toLowerCase()) % 10;
+}
+function adaptiveColor(index, reverse=false) {
+  const dark=personPalette[index], light=personPalette[index+10];
+  return reverse ? `light-dark(${light}, ${dark})` : `light-dark(${dark}, ${light})`;
+}
 function styleEditBadge(button,color) {
-  const index=personPalette.indexOf(color.toLowerCase());
-  const shade=index<0 ? 16 : (index+10)%20;
-  button.style.setProperty("--badge",personPalette[shade]);
-  button.style.setProperty("--badge-ink",shade<10 ? "#ffffff" : "#16121c");
+  const index=colorFamily(color);
+  button.style.setProperty("--badge",adaptiveColor(index<0?6:index,true));
+  button.style.setProperty("--badge-ink","light-dark(#16121c, white)");
+}
+function profileSwatches(out,selected,choose) {
+  const palette=el(out,"div");
+  palette.className="personSwatches";
+  palette.setAttribute("role","group");
+  palette.setAttribute("aria-label","Profile color");
+  personColorNames.forEach((name,index)=>{
+    const b=btn("",()=>{
+      choose(personPalette[index],index);
+      for(const other of palette.children)other.setAttribute("aria-pressed",other===b);
+    },false,palette);
+    b.title=name;
+    b.setAttribute("aria-label",name);
+    b.style.setProperty("--swatch",adaptiveColor(index));
+    b.setAttribute("aria-pressed",index===colorFamily(selected));
+  });
 }
 function managesSpace(){return !!state?.resume || state?.roles?.[state?.id]==="Owner"}
 function managesPerson(id){
@@ -78,11 +99,12 @@ let presenceSignature = "", activityAt = Date.now(), presenceSentAt = 0, lastPre
 function personAvatar(id, color, status) {
   const node = document.createElement("span");
   node.className = "personAvatar";
-  node.style.setProperty("--person-color", color);
+  const family=colorFamily(color);
+  node.style.setProperty("--person-color", family<0 ? color : adaptiveColor(family));
   const rgb = color.match(/[0-9a-f]{2}/gi)?.map(v => parseInt(v, 16) / 255) || [0.46,0.27,0.83];
   const lum = rgb.map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
     .reduce((n,v,i) => n + v * [.2126,.7152,.0722][i], 0);
-  node.style.setProperty("--person-ink", lum > .179 ? "#16121c" : "#fff");
+  node.style.setProperty("--person-ink", family>=0 ? "light-dark(white, #16121c)" : lum > .179 ? "#16121c" : "#fff");
   const label=id==="you" || id===state?.id ? alias : device(id);
   const initials=label.trim().split(/\s+/u).slice(0,2)
     .map(word=>Array.from(word)[0]).join("").toUpperCase();
@@ -469,12 +491,9 @@ function displaySettings(back=settingsPanel){
     button.setAttribute("aria-pressed",mode===value);
   }
   const heading=el(out,"h3","Profile and theme");
-  const selected=el(heading,"span",personColorNames[personPalette.indexOf(chosenPresenceColor)] || "Portal");
+  const selected=el(heading,"span",personColorNames[colorFamily(chosenPresenceColor)] || "Portal");
   selected.setAttribute("aria-live","polite");
-  const palette=el(out,"div");palette.className="personSwatches";
-  palette.setAttribute("role","group");palette.setAttribute("aria-label","Profile color");
-  personPalette.forEach((color,index)=>{
-    const b=btn("",()=>{
+  profileSwatches(out,chosenPresenceColor,(color,index)=>{
       selected.textContent=personColorNames[index];
       chosenPresenceColor=color;
       applyProfileColor(color);
@@ -482,11 +501,6 @@ function displaySettings(back=settingsPanel){
       try{localStorage.setItem("portal-person-color",color)}catch{}
       if(state?.users)post({alias,color});
       renderPresence();
-      for(const other of palette.children)other.setAttribute("aria-pressed",other===b);
-    },false,palette);
-    b.title=personColorNames[index];b.setAttribute("aria-label",b.title);
-    b.style.setProperty("--swatch",color);
-    b.setAttribute("aria-pressed",color===chosenPresenceColor);
   });
   btn("Done",back,true);
 }
@@ -498,20 +512,11 @@ function profilePanel(returnTo = presencePanel) {
   preview.append(personAvatar(state?.id || "you", color, "Active"));
   const name = field("Username", alias);
   name.maxLength = 32;
-  const caption = el(out, "h3", "Profile color");
-  const palette = el(out, "div"); palette.className = "personSwatches";
-  palette.setAttribute("role", "group"); palette.setAttribute("aria-label", "Profile color");
-  for (const [i, c] of personPalette.entries()) {
-    const swatch = btn("", () => {
-      color = c;
-      preview.replaceChildren(personAvatar(state?.id || "you", color, "Active"));
-      for (const b of palette.children) b.setAttribute("aria-pressed", b === swatch);
-    }, false, palette);
-    swatch.style.setProperty("--swatch", c);
-    swatch.title = personColorNames[i];
-    swatch.setAttribute("aria-label", personColorNames[i]);
-    swatch.setAttribute("aria-pressed", color === c);
-  }
+  el(out,"h3","Profile color");
+  profileSwatches(out,color,c=>{
+    color=c;
+    preview.replaceChildren(personAvatar(state?.id || "you",color,"Active"));
+  });
   const controls=el(out,"div");
   controls.className="profileControls";
   btn("Save profile", () => {
@@ -1330,7 +1335,7 @@ function sharing() {
       image.src = qr;
       image.alt = reachable ? "Scan to request entry" : "Space PIN";
       if (!reachable)
-        el(room, "small", "PIN only · This preview runs on one computer.");
+        el(room, "small", "Preview links work only on this computer.");
     } else
       el(
         room,
@@ -1338,30 +1343,35 @@ function sharing() {
         "This computer only · QR requires a reachable HTTPS address.",
       );
     const link = location.origin + "/#" + code;
-    for (const [label, value] of [
-      ["code", code],
-      ...(reachable ? [["link",link]] : []),
-    ]) {
-      const row = el(room, "div");
-      row.className = "copyrow";
-      const v = el(
-        row,
-        label === "code" ? "strong" : "span",
-        label === "code" ? code.slice(0, 3) + " " + code.slice(3) : link,
-      );
-      if (label === "code") v.id = "invite";
-      const b = btn(
-        "",
-        () => {
-          copy(value);
-          b.title = "Copied";
-        },
-        false,
-        row,
-      );
-      b.title = "Copy " + label;
-      b.setAttribute("aria-label", b.title);
-      b.innerHTML = glyph("Copy");
+    const row=el(room,"div");
+    row.className="copyrow";
+    el(row,"strong",code.slice(0,3)+" "+code.slice(3)).id="invite";
+    const codeButton=btn("",()=>copyInvitation(code,"Code copied"),false,row);
+    codeButton.title="Copy code";
+    codeButton.setAttribute("aria-label",codeButton.title);
+    codeButton.innerHTML=glyph("Copy");
+    const linkButton=btn("Copy invite link",()=>copyInvitation(link,"Invite link copied"),true,room);
+    linkButton.classList.add("copyInviteLink");
+    linkButton.insertAdjacentHTML("afterbegin",glyph("Copy"));
+    const result=el(room,"small");
+    result.setAttribute("role","status");
+    result.hidden=true;
+    async function copyInvitation(value,message){
+      if(state?.code!==code || Date.now()>=until)return say("Request a new invitation first.");
+      result.hidden=false;
+      result.replaceChildren();
+      try{
+        await navigator.clipboard.writeText(value);
+        result.textContent=message;
+      }catch{
+        if(!result.isConnected)return;
+        const field=el(result,"input");
+        field.readOnly=true;
+        field.value=value;
+        field.setAttribute("aria-label","Copy manually");
+        field.focus();
+        field.select();
+      }
     }
     el(room, "small", "Valid until " + new Date(until).toLocaleTimeString());
     btn("Regenerate", () => post({ invite: true, transferOnly:state.transferOnly }));

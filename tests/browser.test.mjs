@@ -1579,3 +1579,38 @@ test("Add floats without a frame and default ink follows the chosen theme",async
   await q.getByRole("button",{name:"Use theme color"}).click();
   assert.equal(await hex.inputValue(),"#24653f");
 });
+
+test("One profile row follows appearance and keeps legacy shade selections",async t=>{
+  const q=await (await setup(t))({viewport:{width:320,height:800},reducedMotion:"reduce"});
+  await q.evaluate(()=>localStorage.setItem("portal-person-color","#8cbaff"));
+  await q.reload();
+  await q.evaluate(()=>displaySettings(()=>{}));
+  const row=q.locator(".personSwatches button");
+  for(const [mode,color] of [["Light","rgb(39, 101, 196)"],["Dark","rgb(140, 186, 255)"]]){
+    await q.getByRole("button",{name:mode,exact:true}).click();
+    await q.waitForFunction(c=>getComputedStyle(document.querySelector('.personSwatches [aria-pressed=true]')).backgroundColor===c,color,{timeout:3000});
+    assert.equal(await row.count(),10);
+    assert.equal(await row.evaluateAll(bs=>new Set(bs.map(b=>b.offsetTop)).size),1);
+    assert.equal(await q.getByRole("button",{name:"Blue",exact:true}).getAttribute("aria-pressed"),"true");
+  }
+  await q.evaluate(()=>profilePanel());
+  assert.equal(await row.count(),10);
+  assert.equal(await q.locator(".profilePreview .personAvatar").evaluate(n=>getComputedStyle(n).backgroundColor),"rgb(140, 186, 255)");
+});
+
+test("Copy invite link opens the current code and still requires approval",async t=>{
+  const page=await setup(t),host=await page({viewport:{width:360,height:780}}),guest=await page();
+  await host.evaluate(()=>{
+    Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async text=>window.copiedInvite=text}});
+    sharing();
+  });
+  const button=host.getByRole("button",{name:"Copy invite link",exact:true});
+  await button.click({timeout:7000});
+  const [url,code]=await host.evaluate(()=>[window.copiedInvite,state.code]);
+  assert.equal(url,new URL("/#"+code,host.url()).href);
+  await guest.goto(url);
+  assert.equal(await guest.getByLabel("Space code or link").inputValue(),code);
+  await guest.getByText("Request entry",{exact:true}).click();
+  await host.waitForFunction(()=>state?.pending,null,{timeout:7000});
+  assert.equal(await host.evaluate(()=>state.users.length),1);
+});

@@ -587,3 +587,6 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 #panel .spaceChat section p{white-space:pre-wrap;margin:4px 0;color:var(--ink);line-height:1.45}
 #panel .spaceChat textarea{width:100%;min-height:68px;font-size:16px;margin:0}
 #panel .spaceChat small:empty{display:none}
+
+#panel #bodyPanel button.copyInviteLink{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:46px;margin:10px 0}
+#panel #bodyPanel button.copyInviteLink svg{width:18px;height:18px;margin:0}
