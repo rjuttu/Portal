@@ -44,6 +44,9 @@ for(const width of [320,360,390,430,768,1024,1280,1440])for(const colorScheme of
      else assert.deepEqual(palette,palettes.get(color));
    }
  }
+ const checkVisitor=async()=>assert.equal(await q.locator("#privacy .visitor use").evaluate(n=>getComputedStyle(n).color),
+   colorScheme==="dark"?"rgb(255, 255, 255)":"rgb(0, 0, 0)");
+ await checkVisitor();
  const gate=q.locator('#gatePreview');
  const card=q.locator(".gateCard");
  assert.ok(await card.evaluate(c=>{
@@ -73,6 +76,7 @@ for(const width of [320,360,390,430,768,1024,1280,1440])for(const colorScheme of
  assert.ok(!await task.isChecked());
  assert.equal(await q.evaluate(()=>items.length),0);
  await gate.click();
+ await checkVisitor();
  assert.equal(await q.locator("#gateState").textContent(),"Requests locked");
  if(await q.locator('.admitted').evaluate(e=>getComputedStyle(e).opacity)!=="0")throw Error("Gate did not lock");
  await gate.click();
