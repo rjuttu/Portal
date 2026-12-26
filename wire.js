@@ -141,6 +141,7 @@ function bind(p, x, d) {
         return;
       }
       const m = JSON.parse(data);
+      if (m && Object.hasOwn(m,"chat")) return spaceChat.receive(p,x,m.chat);
       if (!boardPeer(x) && (m.preview || m.announce || m.layout?.live || m.revise ||
           m.moveCopy || m.eraseStroke || m.discussion)) return;
       if (m && (m.viewRequest===true || Object.hasOwn(m,"viewBounds")))return viewMessage(p,x,m);

@@ -40,6 +40,15 @@ function dashboard(){
   btn("Quick Send",()=>{enter();quickSend()},true,shortcuts);
   btn("Join",()=>joinRoom(),false,shortcuts);
   if(items.some(i=>i.receivedCopy&&!i.ink))btn("Received",()=>{enter();receivedItems()},false,shortcuts);
+  if(!window.frameElement?.dataset.pane){
+    const split=btn("Split view",()=>{
+      const info=sheet("Split view");
+      el(info,"p","Open two independent Boards in a new tab. Join a different Space on each side, or open saved Boards from each Dashboard.");
+      el(info,"p","Your current Board stays here. Both panes keep their own local work and stay connected when hidden.");
+      btn("Open split view",()=>{window.open("/split.html","_blank","noopener,noreferrer");panel.close()},true);
+    },false,shortcuts);
+    split.title="Work in two Spaces side by side";
+  }
   const tools=el(area,"div");tools.className="dashTools";
   btn("Recent boards",recentBoards,false,tools);
   btn("Library",library,false,tools);

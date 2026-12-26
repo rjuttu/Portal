@@ -384,7 +384,7 @@ button,input,select,textarea{font-family:inherit}
 
 #home #surveyEntry,#home #feedbackTab {display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--hair);border-radius:40px;background:var(--panel);color:var(--ink);font-weight:650;font-size:13px}
 #home #surveyEntry {padding:8px 14px;margin:0 0 20px;color:var(--accent);background:var(--soft);border-color:transparent}
-#home #feedbackTab {position:fixed;bottom:calc(18px + env(safe-area-inset-bottom));right:18px;z-index:9;box-shadow:var(--lift);height:46px;padding:0 17px}
+#home footer :is(#feedbackTab,#surveyEntry){min-height:44px;margin:0;padding:0 12px}
 #home #feedbackTab svg,#home #surveyEntry svg {width:18px;height:18px;color:var(--accent);margin:0}
 #home :is(#surveyEntry,#feedbackTab):hover {border-color:var(--accent)}
 #panel.feedbackSheet {width:min(408px,96vw);max-height:92dvh;margin:auto 18px 18px auto;padding:22px}
@@ -397,9 +397,6 @@ button,input,select,textarea{font-family:inherit}
 #panel .feedbackForm .trap {display:none}
 #panel .feedbackForm [role=status]:empty{display:none}
 @media(max-width:680px){
- #home #feedbackTab {width:44px;height:44px;padding:0;right:10px;bottom:calc(12px + env(safe-area-inset-bottom))}
- #home #feedbackTab span{display:none}
- #home #surveyEntry{margin-bottom:14px}
  #panel.feedbackSheet{width:100%;margin:auto 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:no-preference){
@@ -448,7 +445,7 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 #home .heroActions button{padding-inline:16px}
 #home .heroActions .boardEntry{background:transparent;border-color:transparent;box-shadow:none;color:var(--accent);padding-inline:6px}
 #home footer{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;padding:28px 0 64px}
-#home footer #surveyEntry{margin:0}
+@media(max-width:360px){#home footer{gap:6px}#home footer :is(#feedbackTab,#surveyEntry){padding-inline:8px;gap:5px}}
 #panel .queueList b,.pickupPanel strong{overflow-wrap:anywhere;unicode-bidi:isolate}
 .quickPanel progress,.quickPanel small{font-variant-numeric:tabular-nums}
 #heading:focus{outline:none}
@@ -580,3 +577,14 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 @media(prefers-reduced-motion:no-preference){
  #panel.dashboardShell .dashTools button,#world .card:not(.ink){transition:border-color .15s,box-shadow .15s,background-color .15s}
 }
+
+#presenceDock[data-unread]{box-shadow:0 0 0 3px var(--accent),var(--lift)}
+#panel .spaceChat{display:grid;gap:12px}
+#panel .spaceChat small{color:var(--muted);line-height:1.45}
+#panel .spaceChat section{display:flex;flex-direction:column;gap:12px;overflow:auto;height:clamp(125px,37dvh,390px);overscroll-behavior:contain;padding:6px}
+#panel .spaceChat section:empty::before{content:"Start a conversation";margin:auto;color:var(--muted)}
+#panel .spaceChat section div{align-self:flex-start;max-width:88%;overflow-wrap:anywhere;background:var(--bg);border-radius:17px 17px 17px 5px;padding:10px 14px}
+#panel .spaceChat section .mine{align-self:flex-end;border-radius:17px 17px 5px;background:var(--soft)}
+#panel .spaceChat section p{white-space:pre-wrap;margin:4px 0;color:var(--ink);line-height:1.45}
+#panel .spaceChat textarea{width:100%;min-height:68px;font-size:16px;margin:0}
+#panel .spaceChat small:empty{display:none}

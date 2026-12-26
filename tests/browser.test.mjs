@@ -1479,3 +1479,80 @@ test("Every profile theme has distinct readable surfaces and identical geometry"
     }
   }
 });
+
+test("Split view keeps two Boards separate across resize and reload",async t=>{
+  const q=await (await setup(t))({viewport:{width:1240,height:810}});
+  await q.evaluate(async()=>{await portalWorkspaces.ready;add(["Primary only"]);dashboard()});
+  await q.getByRole("button",{name:"Split view",exact:true}).click();
+  const popup=q.context().waitForEvent("page");
+  await q.getByText("Open split view",{exact:true}).click();
+  const split=await popup;
+  await split.setViewportSize({width:1240,height:810});
+  const frames=async()=>{
+    await split.waitForFunction(()=>[...document.querySelectorAll("iframe")].filter(f=>f.contentWindow.portalWorkspaces).length===2);
+    const panes=split.frames().filter(f=>f.parentFrame()===split.mainFrame());
+    for(const f of panes)await f.evaluate(()=>portalWorkspaces.ready);
+    return panes;
+  };
+  let i=0;
+  for(const f of await frames()){
+    assert.equal(await f.evaluate(()=>items.length),0);
+    await f.evaluate(n=>add(["Pane "+n]),++i);
+  }
+  await split.locator("#divider").press("ArrowRight");
+  assert.equal(await split.locator("#divider").getAttribute("aria-valuenow"),"55");
+  await split.setViewportSize({width:390,height:844});
+  await split.locator("button[data-view=both]").waitFor({state:"hidden"});
+  await split.getByText("Second",{exact:true}).click();
+  assert.equal(await split.locator("iframe:visible").count(),1);
+  await split.waitForFunction(()=>localStorage.getItem("portal-current-workspace-split-first") && localStorage.getItem("portal-current-workspace-split-second"));
+  await split.reload();
+  i=0;
+  for(const f of await frames())assert.deepEqual(await f.evaluate(()=>items.map(i=>i.text)),["Pane "+(++i)]);
+  await q.reload();
+  assert.deepEqual(await q.evaluate(async()=>{await portalWorkspaces.ready;return items.map(i=>i.text)}),["Primary only"]);
+});
+test("Space chat carries plain text without adding tiles or retaining it after leaving",async t=>{
+  const {a,p}=await pair(await setup(t,true));
+  await a.getByRole("button",{name:"People in this space"}).click();
+  await a.getByText("Space chat",{exact:true}).click();
+  await a.getByLabel("Message the Space").fill("<b>Live only</b>");
+  await a.getByText("Send message",{exact:true}).click();
+  await p.waitForFunction(()=>presenceDock.hasAttribute("data-unread"));
+  await p.evaluate(()=>spaceChat.open());
+  assert.equal(await p.getByRole("log").locator("p").textContent(),"<b>Live only</b>");
+  assert.equal(await p.getByRole("log").locator("b").count(),0);
+  assert.equal(await p.evaluate(()=>items.some(i=>i.text?.includes("Live only"))),false);
+  assert.equal(await p.evaluate(()=>{
+    const id=state.users[0], peer=peers.get(id);
+    state.roles[state.id]="Transfer";
+    spaceChat.receive(peer,id,"Not for transfer");
+    const count=document.querySelectorAll(".spaceChat section p").length;
+    reset();
+    return count===1 && !document.querySelector(".spaceChat");
+  }),true);
+});
+
+test("Local summary requests only the chosen note after consent and leaves originals intact",async t=>{
+  const q=await (await setup(t))();
+  const text="A local note with sufficient context. ".repeat(7);
+  await q.evaluate(async note=>{
+    await portalWorkspaces.ready;
+    window.calls=[];
+    Object.defineProperty(window,"Summarizer",{configurable:true,value:{
+      availability:async()=>"available",
+      create:async()=>({summarize:async source=>{calls.push(source);return "Selected summary"},destroy(){calls.push("destroyed")}})
+    }});
+    add([note,"Other private note"]);
+    openItem(items.find(i=>i.text===note));
+  },text);
+  await q.getByText("Summarize on this device",{exact:true}).click();
+  assert.deepEqual(await q.evaluate(()=>calls),[]);
+  await q.getByText("Create summary",{exact:true}).click();
+  await q.getByText("Selected summary",{exact:true}).waitFor();
+  assert.deepEqual(await q.evaluate(()=>calls),[text,"destroyed"]);
+  await q.getByText("View original",{exact:true}).click();
+  assert.equal(await q.evaluate(note=>items.length===2 && items.some(i=>i.text===note),text),true);
+  await q.evaluate(()=>{window.Summarizer.availability=async()=>"downloadable";openItem(items[0])});
+  assert.equal(await q.getByText("Summarize on this device",{exact:true}).isVisible(),false);
+});

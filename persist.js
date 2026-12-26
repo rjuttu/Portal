@@ -1,13 +1,15 @@
 // Keep the current workspace on this browser, including original file bytes.
 (() => {
-  const key = "portal-current-workspace";
+  const pane=window.frameElement?.dataset.pane;
+  const suffix=["first","second"].includes(pane)?"-split-"+pane:"";
+  const key = "portal-current-workspace"+suffix;
   let db, ready = false, timer, pending = false, failed = false, revision = 0;
   let initialized;
   const initialization = new Promise(resolve => { initialized = resolve; });
   const memory = new Map();
   let id;
   try {
-    id = sessionStorage.getItem(key) || localStorage.getItem(key) || crypto.randomUUID();
+    id = (!suffix && sessionStorage.getItem(key)) || localStorage.getItem(key) || crypto.randomUUID();
     sessionStorage.setItem(key, id);
   } catch { id = crypto.randomUUID(); }
   function snapshot() {
@@ -194,7 +196,7 @@
   paint = function(...args) { const result = originalPaint.apply(this, args); changed(); return result; };
   // Keep navigation separate from original blobs. A full snapshot still records
   // the view on content edits and archival. A tab remembers its last position.
-  const viewportKey="portal-view-v1";
+  const viewportKey="portal-view-v1"+suffix;
   let frame;
   function rememberView(){
     frame=0;

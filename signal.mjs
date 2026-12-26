@@ -51,6 +51,7 @@ export async function signal(request, DB, binaryFrames = null) {
   const member = () => ({
     pub: typeof m.pub === "string" && m.pub.length === 88 ? m.pub : null,
     alias,
+    chat: m.chat === true,
     previews: m.previews === true,
     compact: m.compact === true,
     revisions: m.revisions===true,
@@ -454,6 +455,7 @@ export async function signal(request, DB, binaryFrames = null) {
             names: Object.fromEntries(s.users.map((p) => [p.id, p.alias])),
             colors: Object.fromEntries(s.users.map((p, i) => [p.id, p.color || presenceColors[i % presenceColors.length]])),
             presence: Object.fromEntries(s.users.map(p => [p.id, p.idle || now - (p.activeAt || p.seen) > 60000 ? "Idle" : "Active"])),
+            chat: s.users.filter(p=>p.chat).map(p=>p.id),
             previews: s.users.filter((p) => p.previews).map((p) => p.id),
             compact: s.users.filter((p) => p.compact).map((p) => p.id),
             revisions: s.users.filter(p=>p.revisions).map(p=>p.id),

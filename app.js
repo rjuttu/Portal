@@ -1366,6 +1366,58 @@ function sendTile(i) {
   const data = i.file ? {files:[i.file]} : {text:i.text};
   offerDeviceShare(out,data);
 }
+// Summarize only the selected note, on request. Never send it to a remote fallback.
+function offerSummary(out,item){
+  if(item.file || !item.text?.trim() || item.text.length<160 || !window.Summarizer?.availability)return;
+  const source=item.text;
+  const options={type:"key-points",format:"plain-text",length:"short"};
+  const action=btn("Summarize on this device",()=>{
+    if(!items.includes(item) || item.text!==source)return say("Reopen the updated note first.");
+    const area=sheet("Note summary");
+    const status=el(area,"p","Only this note goes to your browser’s on-device AI. Check the result before using it.");
+    status.setAttribute("role","status");
+    const run=btn("Create summary",async()=>{
+      if(!items.includes(item) || item.text!==source)return say("Reopen the updated note first.");
+      run.disabled=true;
+      const controller=new AbortController();
+      const stop=()=>controller.abort();
+      panel.addEventListener("close",stop,{once:true});
+      const current=()=>run.isConnected && panel.open && !controller.signal.aborted;
+      let model;
+      try{
+        status.textContent="Summarizing on this device…";
+        model=await window.Summarizer.create({...options,signal:controller.signal});
+        if(!current())return;
+        const text=await model.summarize(source,{signal:controller.signal});
+        if(!current())return;
+        if(!text.trim())throw Error();
+        if(!items.includes(item) || item.text!==source){
+          status.textContent="The original changed. Reopen the note to summarize it again.";
+          run.remove();
+          return;
+        }
+        status.textContent="AI summary · Check against the original.";
+        run.remove();
+        el(area,"p",text).style.whiteSpace="pre-wrap";
+        btn("Copy summary",()=>copy(text),true);
+        btn("View original",()=>items.includes(item)?openItem(item):panel.close());
+      }catch{
+        if(current()){
+          status.textContent="This browser couldn’t summarize the note. Try shorter text or check the language.";
+          run.disabled=false;
+        }
+      }finally{
+        panel.removeEventListener("close",stop);
+        model?.destroy?.();
+      }
+    },true);
+  },false,out);
+  action.hidden=true;
+  window.Summarizer.availability(options).then(status=>{
+    if(status==="available" && action.isConnected)action.hidden=false;
+  }).catch(()=>{});
+}
+
 function openItem(i) {
   const out = sheet(i.name);
   preview(out, i, true);
@@ -1386,6 +1438,7 @@ function openItem(i) {
   btn(i.file ? "Copy file" : "Copy text", () => copyTile(i), false, share);
   btn("Send", () => sendTile(i), false, share);
   btn("Download", () => download(i), false, share);
+  offerSummary(out,i);
   itemDiscussion(i);
 }
 let copiedFile;

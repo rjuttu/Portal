@@ -5,6 +5,8 @@ import { build } from "esbuild";
 const assets = {};
 for (const name of [
   "index.html",
+  "split.html",
+  "split.js",
   "theme.js",
   "app.js",
   "rooms.js",
@@ -40,8 +42,7 @@ for (const name of [
       .replace(
         '<script src="/zip.js">',
         '<script src="/channel.js"></script><script src="/zip.js">',
-      )
-      .replace("On a reachable HTTPS host,", "On your other device,");
+      );
   if (name === "sw.js")
     value = value.replace('"/zip.js",', '"/channel.js","/zip.js",');
   assets["/" + name] = [value, type];

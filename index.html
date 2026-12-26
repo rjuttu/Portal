@@ -115,14 +115,14 @@
 
           <h1 aria-label="One space. Every device. Every file. Every idea. Every person.">One space.<br><em>Every <button id="heroReel" aria-label="Pause rotating words"><span id="heroWord" aria-hidden="true">device.</span></button></em></h1>
           <p>
-            Send files, notes and links between devices, or bring everyone together on a shared Board.
+            Move files, notes and links between devices, or work together on a shared Board.
           </p>
           <div class="heroActions">
             <button class="primary" data-command="quickSend">Quick Send</button>
             <button data-command="join">Join with code</button>
             <button class="boardEntry" data-command="open">Open a Board <span aria-hidden="true">↗</span></button>
           </div>
-          <div class="guestLine">No account needed. Keep both devices open during transfer.</div>
+          <div class="guestLine">No account needed. Keep both tabs open until delivery.</div>
           </div>
           <div id="demo">
             <svg class="waves" viewBox="0 0 900 580" aria-hidden="true" preserveAspectRatio="none"></svg>
@@ -152,12 +152,12 @@
             <div>
               <div class="illustrate"></div>
               <h3>Connect</h3>
-              <p>Scan the code and approve the device.</p>
+              <p>Join by code. Approve the device.</p>
             </div>
             <div>
               <div class="illustrate"></div>
               <h3>Pick up</h3>
-              <p>Send it over and open the original.</p>
+              <p>Send it, then open it on the other device.</p>
             </div>
           </div>
         </section>
@@ -166,8 +166,8 @@
             <small>02 &nbsp; / &nbsp; SHORTCUTS</small>
 <p class="whyQuestion">Still emailing yourself files?</p>
 <h2>Just use Portal.</h2>
-<p>Attach a file, send the message, open your inbox on the other device and download it.</p>
-<p>Approve a device, then send a copy of the original. Keep working together on the Board, or use Quick Send for a single handoff.</p>
+<p>Skip the attachments and the hunt through your inbox.</p>
+<p>Quick Send delivers the original to the device you approve.</p>
 </div>
 <figure class="shortcutMap" aria-label="Two ways to move a file. Email uses an attachment and an inbox. Portal uses a code and device approval.">
 <svg viewBox="0 0 480 300" aria-hidden="true">
@@ -197,17 +197,17 @@
             <button type="button" id="gatePreview" aria-pressed="false">Preview locked gate</button>
           </div>
           <small>03 &nbsp; / &nbsp; PRIVACY</small>
-          <h2 id="privacyTitle">You decide who gets in.</h2>
+          <h2 id="privacyTitle">Stay in control.</h2>
           <p>
-            A code lets someone ask to join. You choose what they can do and which earlier items they can see.
-            <span class="gateCaption">Lock the Board to stop new requests. Everyone already inside stays connected.</span>
+            A code lets someone ask to join. You choose who gets in, what they can do and which earlier items they can see.
+            <span class="gateCaption">Lock the Board to pause new requests. Everyone already inside stays connected.</span>
           </p>
         </section>
         <section id="boardStory" aria-labelledby="sampleTitle">
           <div>
             <small>04 &nbsp; / &nbsp; THE BOARD</small>
             <h2 id="sampleTitle">Make it yours.</h2>
-            <p>Start with a blank Board. Drop in files, write notes and draw connections. Move things around until they make sense to you.</p>
+            <p>Drop in files, turn notes into checklists and sketch ideas alongside them. Arrange the Board your way, on your own or together.</p>
             <button class="tryBoard" data-command="open">Open your Board <span aria-hidden="true">↗</span></button>
           </div>
           <div class="sample" role="group" aria-label="Sample trip Board">
@@ -247,7 +247,7 @@
                 <span>Milano → Como</span><span>08:20</span><span>Platform 3</span>
               </div>
             </div>
-            <div class="sampleHint">Drag tiles to arrange them. Open ••• to edit a note.</div>
+            <div class="sampleHint">Drag a tile to move it. Use ••• to edit a note.</div>
             <div class="sampleTools"><button type="button" title="Restore sample content and keep your tile order" disabled><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 8a7 7 0 1 1 1 7M3 3v5h5"/></svg>Reset</button><button type="button"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M3 3h5v5H3zM12 3h5v5h-5zM3 12h5v5H3zM12 12h5v5h-5z"/></svg>Tidy</button></div>
             <span class="sampleStatus" role="status"></span>
           </div>
@@ -263,30 +263,37 @@
           </details>
           <details>
             <summary>Do I need a code?</summary>
-            Choose Open a Board. Invite others later, or work solo.
+            You only need a code or invitation to join someone else. Choose Open a Board to start on your own.
             Bookmark /board to return to your current Board in this browser.
           </details>
           <details>
             <summary>How do I join from a phone?</summary>
-            On a reachable HTTPS host, scan the invitation with your camera or
-            use Join and enter the code. Compare the phrase with the host. A
-            localhost preview only connects tabs on this computer.
+            Scan the QR code with your camera or choose Join with code and enter the six digits.
+            Check that the phrase matches on both screens before approval.
+            A local preview only connects tabs on the same computer.
           </details>
           <details>
             <summary>Can I install Portal?</summary>
             Open your avatar, then Settings → Install app. On iPhone or iPad, open the site
             in Safari and choose Share → Add to Home Screen.
           </details>
+          <details id="access">
+            <summary>How can I use Portal with a keyboard?</summary>
+            Use List for chronological navigation. Tab to a card, press Enter to
+            select, then use Actions. Arrow keys move cards. Escape clears
+            selection. Appearance follows your choice and motion respects system
+            preferences.
+          </details>
           <h3>Sending and receiving</h3>
           <details>
             <summary>Quick Send or a shared Board?</summary>
             For a one-time handoff, drop files on the homepage, invite a device and choose the recipient.
             Keep both tabs open until delivery is confirmed. Open Received to download or reply.
-            For ongoing work, open a Space and add items to the Board.
+            For ongoing work, open a Space and add items to the Board. Choose Dashboard → Split view to work in two Spaces at once.
           </details>
           <details>
             <summary>Who can see changes?</summary>
-            Board participants see new items after joining. Transfer-only guests receive only what you send them. Quick Send goes only to the chosen recipient. Drawings, notes, files and edits sync automatically. Manage access in Settings.
+            Board participants see new items after joining. Transfer-only guests receive only what you send them. Quick Send goes only to the chosen recipient. Drawings, notes, files and edits sync automatically. Manage access in Settings. Space chat goes to connected Board members, including viewers. Transfer-only guests are excluded. Leaving clears your chat.
           </details>
           <details>
             <summary>What are the limits?</summary>
@@ -301,11 +308,16 @@
             both tabs awake.
           </details>
           <details>
+            <summary>Can I use AirDrop?</summary>
+            Stage your files in Quick Send. If your browser supports file sharing, choose Share via device.
+            The system share sheet decides which nearby devices and apps are available.
+          </details>
+          <h3>Troubleshooting</h3>
+          <details>
             <summary>Why won’t my devices connect?</summary>
             Keep both tabs awake and check that you opened the same server.
             If direct connections are blocked, Portal automatically tries an encrypted relay. Check Invite for the connection status.
           </details>
-          <h3>Join and troubleshoot</h3>
           <details>
             <summary>What if the camera or code doesn’t work?</summary>
             Choose Join with code and paste the full link, type six digits or open a QR image.
@@ -320,7 +332,7 @@
           </details>
           <h3>Keeping your work</h3>
           <details>
-            <summary>What stays on this computer?</summary>
+            <summary>What stays on this device?</summary>
             Boards and received copies can remain in this browser after leaving a Space or signing out.
             Clearing browser data can remove them. Download originals before clearing storage.
             ZIP exports contain content without the editable layout. Use Save for a Board copy.
@@ -331,11 +343,6 @@
             Open it with the same account and passphrase on your other device. Each copy is independent.
             Titles and timestamps are visible to the service. Keep the passphrase safe. Portal cannot recover it.
             The preview supports 24 snapshots of up to 1 MB each. Larger Boards can use Save or Quick Send.
-          </details>
-          <details>
-            <summary>Can I use AirDrop?</summary>
-            Stage your files in Quick Send. If your browser supports file sharing, choose Share via device.
-            The system share sheet decides which nearby devices and apps are available.
           </details>
           <details>
             <summary>How do I reopen my Board?</summary>
@@ -361,20 +368,14 @@
             signals help people join. Relayed packets are encrypted in your browser and removed from the queue after acknowledgment. Expired Spaces are cleaned up on later joins or creation. Invitations last five minutes. People keep copies you send
             them. Save before closing the tab.
           </details>
-          <details id="access">
-            <summary>How can I use Portal with a keyboard?</summary>
-            Use List for chronological navigation. Tab to a card, press Enter to
-            select, then use Actions. Arrow keys move cards. Escape clears
-            selection. Appearance follows your choice and motion respects system
-            preferences.
-          </details>
         </section>
         <button type="button" id="returnTop">Back to top
           <svg width="16" height="16" aria-hidden="true" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M8 14V2m-5 5 5-5 5 5"/></svg>
         </button>
-        <footer><button id="surveyEntry" type="button"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15V9m6 6V4m6 11v-4"/></svg>Quick survey <span aria-hidden="true"><svg class="portalArrow" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 16 4M5 4h11v11"/></svg></span></button></footer>
+        <footer><button id="surveyEntry" type="button"><svg viewBox="0 0 20 20" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 15V9m6 6V4m6 11v-4"/></svg>Quick survey <span aria-hidden="true"><svg class="portalArrow" viewBox="0 0 20 20" width="16" height="16" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 16 16 4M5 4h11v11"/></svg></span></button>
+          <button type="button" id="feedbackTab" aria-label="Feedback" title="Feedback"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M7 18H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-5 4zM8 9h8M8 13h5"/></svg><span>Feedback</span></button>
+        </footer>
       </main>
-      <button type="button" id="feedbackTab" aria-label="Feedback" title="Feedback"><svg viewBox="0 0 24 24" fill="none" aria-hidden="true" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" stroke-linecap="round"><path d="M7 18H6a3 3 0 0 1-3-3V6a3 3 0 0 1 3-3h12a3 3 0 0 1 3 3v9a3 3 0 0 1-3 3h-6l-5 4zM8 9h8M8 13h5"/></svg><span>Feedback</span></button>
     </div>
     <section id="board" hidden>
       <div id="surface" class="dots" tabindex="0" aria-label="Spatial board">

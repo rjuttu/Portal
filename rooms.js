@@ -285,10 +285,122 @@ surface.addEventListener("pointermove", e=>{
 });
 surface.addEventListener("pointerleave",()=>broadcastCursor(null));
 document.addEventListener("visibilitychange",()=>{if(document.hidden) broadcastCursor(null)});
+// Messages live only in this Space's open tab. No history replay or Board persistence.
+const spaceChat = (() => {
+  const entries = [];
+  let sentTimes=[];
+  let unread = 0, draft = "";
+  const visible = () => panel.open && bodyPanel.classList.contains("spaceChat");
+  function updateBadge() {
+    presenceDock.toggleAttribute("data-unread", unread > 0);
+    presenceDock.setAttribute("aria-description", unread ? unread+" unread chat messages" : "");
+  }
+  function clear() {
+    entries.length = unread = 0;
+    sentTimes=[];
+    draft = "";
+    updateBadge();
+    if (bodyPanel.classList.contains("spaceChat")) {
+      panel.close();
+      bodyPanel.replaceChildren();
+      bodyPanel.className="";
+    }
+  }
+  function canWrite(id) {
+    return boardPeer(id) && (canRevise(id) || state.roles?.[id]==="Comment");
+  }
+  function paintRow(list,entry) {
+    const row=el(list,"div");
+    if(entry.mine) row.className="mine";
+    el(row,"small",entry.name+" · "+entry.time);
+    el(row,"p",entry.text);
+    if(list.childElementCount>100)list.firstChild.remove();
+  }
+  function append(name,text,mine=false) {
+    const entry={name,text,mine,time:new Date().toLocaleTimeString([],{hour:"numeric",minute:"2-digit"})};
+    entries.push(entry);
+    if(entries.length>100)entries.shift();
+    if(visible()){
+      const list=bodyPanel.querySelector('[role="log"]');
+      const end=list.scrollHeight-list.clientHeight-list.scrollTop<32;
+      paintRow(list,entry);
+      if(end || mine)list.scrollTop=list.scrollHeight;
+    }else if(!mine){
+      unread=Math.min(100,unread+1);
+      updateBadge();
+      if(unread===1 && !panel.open)say("New message · Open People → Space chat");
+    }
+  }
+  function receive(p,id,text) {
+    if(!p.chat || !boardPeer(state?.id) || !canWrite(id) || typeof text!=="string" || text.length>1000 || !text.trim())return;
+    const now=performance.now();
+    p.chatTimes=(p.chatTimes||[]).filter(t=>now-t<5000);
+    if(p.chatTimes.length>=10)return;
+    p.chatTimes.push(now);
+    append(device(id),text.trim());
+  }
+  function open() {
+    if(!boardPeer(state?.id))return;
+    const out=sheet("Space chat");
+    out.className="spaceChat";
+    unread=0;
+    updateBadge();
+    el(out,"small","Connected Board members only, including viewers. Last 100 messages in this tab. Leaving clears your chat.");
+    const list=el(out,"section");
+    list.setAttribute("role","log");
+    list.setAttribute("aria-label","Space messages");
+    list.tabIndex=0;
+    entries.forEach(entry=>paintRow(list,entry));
+    if(!canWrite(state.id))el(out,"p","View only · Ask the host for Comment access to reply.");
+    else {
+      const input=el(out,"textarea");
+      input.setAttribute("aria-label","Message the Space");
+      input.placeholder="Message the Space";
+      input.maxLength=1000;
+      input.value=draft;
+      const status=el(out,"small");
+      status.setAttribute("role","status");
+      const send=btn("Send message",()=>{
+        const text=input.value.trim();
+        if(!text || !canWrite(state?.id))return;
+        if(reconnecting || ws?.readyState!==1 || spaceExpired())return status.textContent="Disconnected. Your draft is still here.";
+        const now=performance.now();
+        sentTimes=sentTimes.filter(t=>now-t<5500);
+        if(sentTimes.length>=10)return status.textContent="Wait a few seconds before sending another message.";
+        const targets=state.users.filter(id=>id!==state.id && boardPeer(id));
+        let count=0;
+        for(const id of targets){
+          const p=peers.get(id);
+          if(!p?.chat || p.dc?.readyState!=="open" || p.dc.bufferedAmount>524288)continue;
+          try{p.dc.send(JSON.stringify({chat:text}));count++}catch{}
+        }
+        if(!count)return status.textContent="No chat connections ready. Check People or retry shortly.";
+        sentTimes.push(now);
+        append("You",text,true);
+        status.textContent="Queued for "+count+" of "+targets.length+" other Board members.";
+        input.value=draft="";
+        send.disabled=true;
+        input.focus({preventScroll:true});
+      },true);
+      send.disabled=!draft.trim();
+      input.oninput=()=>{draft=input.value;send.disabled=!draft.trim()};
+      input.onkeydown=e=>{
+        if(e.key==="Enter" && !e.shiftKey && !e.isComposing){e.preventDefault();send.click()}
+      };
+    }
+    list.scrollTop=list.scrollHeight;
+  }
+  function action(){
+    if(boardPeer(state?.id) && !state.transferOnly)btn(unread?"Space chat · "+unread+" unread":"Space chat",open);
+  }
+  return {action,receive,clear,open,visible};
+})();
+
 function presencePanel() {
   if (!state?.users) return;
   const out = sheet("People");
   out.className = "peoplePanel";
+  spaceChat.action();
   if (boardPeer(state.id)) {
     const bounds=checkBox("Share my Board view outline",shareView);
     bounds.onchange=()=>{shareView=bounds.checked;try{localStorage.setItem("portal-view-outline",shareView?"on":"off")}catch{}};
@@ -336,6 +448,7 @@ function userMenu(){
   btn("Settings",portalSettings);
   btn("Dashboard",dashboard);
   if(state?.users)btn("People",presencePanel);
+  spaceChat.action();
   icons(out);
   const pencil=btn("",()=>profilePanel(userMenu),false,avatar);
   styleEditBadge(pencil,color);
@@ -531,6 +644,7 @@ function reset(t) {
   warmConnection(null);
   reconnecting = false;
   version++;
+  spaceChat.clear();
   state = null;
   awaitingCopy=false;updatePickupStatus();
   document.body.classList.remove("readOnlySpace");
@@ -588,7 +702,7 @@ function connect(m) {
   ));
   socket.onopen = () => {
     if (ws === socket)
-      post({ ...m, alias, color: chosenPresenceColor || undefined, auto: true, compact: true, previews: true, revisions:true, geometry: true, pipeline: true, fastRelay: true, instant: true });
+      post({ ...m, alias, color: chosenPresenceColor || undefined, auto: true, compact: true, chat:true, previews: true, revisions:true, geometry: true, pipeline: true, fastRelay: true, instant: true });
   };
   socket.onclose = () => {
     if (ws !== socket) return;
@@ -640,7 +754,10 @@ function connect(m) {
         if(watched===id)stopWatching();
       }
     }
+    const oldChatRole=state?.roles?.[state?.id];
     state = m;
+    if(!boardPeer(m.id))spaceChat.clear();
+    else if(spaceChat.visible() && oldChatRole!==m.roles?.[m.id])spaceChat.open();
     if(watched && m.users?.includes(watched))labelFrame(watched);
     if (m.applicantId && m.resume) warmConnection(m.applicantId);
     if (panel.open && heading.textContent === "Manage users" && change)
@@ -700,6 +817,7 @@ function connect(m) {
             pc,
             live: m.auto?.includes(x) ? new Map() : null,
             since: serial,
+            chat: m.chat?.includes(x),
             previews: m.previews?.includes(x),
             compact: m.compact?.includes(x),
             revisions: m.revisions?.includes(x),
