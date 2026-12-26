@@ -475,7 +475,7 @@ function userMenu(){
   const color=state?.id ? personColor(state.id) : chosenPresenceColor||personPalette[6];
   avatar.append(personAvatar("you",color,"Active"));
   const label=el(row,"div");
-  el(label,"strong",alias);
+  el(label,"strong",state?.users ? device(state.id) : alias);
   el(label,"small",state?.users ? (state.id===state.users[0]?"Owner":accessLabel(state.roles?.[state.id]))+" · "+boardTitle.value : "Local profile");
 
   btn("Settings",portalSettings);
@@ -610,9 +610,17 @@ function nameControl(back = sharing, joining = false) {
   el(button, "strong", alias);
   el(button, "span", joining ? "Guest" : state?.resume ? "Owner" : accessLabel(state?.roles?.[state?.id])).className = "roleTag";
 }
-const device = (x) =>
-  state?.names?.[x] ||
-  (x === state?.users?.[0] ? "Host " : "Guest ") + x.slice(0, 5);
+function device(id) {
+  const label=x=>state?.names?.[x] || (x===state?.users?.[0]?"Host ":"Guest ")+x.slice(0,5);
+  const name=label(id);
+  const key=text=>text.normalize("NFKC").replace(/\s+/g," ").trim().toLowerCase();
+  const others=state?.users?.filter(x=>x!==id && key(label(x))===key(name)) || [];
+  if(!others.length)return name;
+  // A short, session-local suffix lets each person confirm their label in People.
+  let length=4;
+  while(length<id.length && others.some(x=>x.slice(0,length)===id.slice(0,length)))length++;
+  return name+" · "+id.slice(0,length).toUpperCase();
+}
 // Gathering is local. Only admission can release the prepared offer.
 let waitingOffer;
 function warmConnection(id) {

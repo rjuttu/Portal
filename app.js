@@ -1350,18 +1350,27 @@ function sendTile(i) {
     el(out, "small", "Choose a recipient in this space.");
     const status = el(out, "p");
     status.setAttribute("role", "status");
-    for (const [id] of available) btn(device(id), async () => {
-      const buttons = [...out.querySelectorAll("button")];
-      buttons.forEach(b => b.disabled = true);
-      status.textContent = "Sending…";
-      try {
-        await sendToPerson(i, id);
-        panel.close(); say("Sent to " + device(id));
-      } catch {
-        status.textContent = "Could not send. Check the connection and retry.";
-        buttons.forEach(b => b.disabled = false);
-      }
-    }, false, out);
+    for (const [id,peer] of available) {
+      const name=device(id);
+      btn(name, async () => {
+        if(peers.get(id)!==peer || device(id)!==name){
+          sendTile(i);
+          say("People changed. Check the recipient again.");
+          return;
+        }
+        const buttons = [...out.querySelectorAll("button")];
+        buttons.forEach(b => b.disabled = true);
+        status.textContent = "Sending…";
+        try {
+          await sendToPerson(i, id);
+          if(status.isConnected)panel.close();
+          say("Sent to " + name);
+        } catch {
+          status.textContent = "Could not send. Check the connection and retry.";
+          buttons.forEach(b => b.disabled = false);
+        }
+      }, false, out);
+    }
   } else el(out, "p", "No connected people in this space.");
   const data = i.file ? {files:[i.file]} : {text:i.text};
   offerDeviceShare(out,data);

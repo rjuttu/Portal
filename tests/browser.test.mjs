@@ -1692,3 +1692,25 @@ test("Feedback moves, minimizes over another dialog and preserves a private draf
   assert.equal(await q.getByLabel("What brings you to Portal?").inputValue(),"Just looking");
   assert.equal(await q.evaluate(()=>items.length),0);
 });
+
+test("Same-name recipients are distinct and a stale tile choice cannot send",async t=>{
+  const q=await (await setup(t))();
+  const result=await q.evaluate(async()=>{
+    await portalWorkspaces.ready;
+    add(["Private note"]);
+    const users=["host","acde1","acde2"];
+    state={id:"host",users,names:{host:"Owner",acde1:"Alex",acde2:"alex"}};
+    for(const id of users.slice(1))peers.set(id,{live:new Map(),dc:{readyState:"open"}});
+    let sends=0;
+    const original=sendToPerson;
+    sendToPerson=async()=>{sends++};
+    try{
+      sendTile(items[0]);
+      const labels=[...bodyPanel.querySelectorAll("button")].slice(0,2).map(b=>b.textContent);
+      state.names.acde1="Taylor";
+      bodyPanel.querySelector("button").click();
+      return {labels,sends,current:bodyPanel.querySelector("button").textContent};
+    }finally{sendToPerson=original;state=null;peers.clear();panel.close()}
+  });
+  assert.deepEqual(result,{labels:["Alex · ACDE1","alex · ACDE2"],sends:0,current:"Taylor"});
+});
