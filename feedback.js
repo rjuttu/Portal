@@ -2,8 +2,15 @@
 const responseDrafts=new Map();
 function openFeedback(kind){
   const survey=kind==="survey";
-  const out=sheet(survey?"Quick survey":"Feedback");
-  panel.classList.add("feedbackSheet");
+  const host=survey?panel:feedbackWindow;
+  const out=survey?sheet("Quick survey"):feedbackContent;
+  if(survey)panel.classList.add("feedbackSheet");
+  else{
+    out.replaceChildren();
+    document.body.append(host);
+    host.showModal();
+    host.scrollTop=0;
+  }
   if(responseDrafts.has(kind)){
     out.append(responseDrafts.get(kind));
     return;
@@ -62,7 +69,7 @@ function openFeedback(kind){
     if(!discard.dataset.confirm){
       discard.dataset.confirm="yes";discard.textContent="Confirm discard";return;
     }
-    responseDrafts.delete(kind);form.reset();panel.close();
+    responseDrafts.delete(kind);form.reset();host.close();
   },false,form);
   discard.className="discardResponse";
   discard.type="button";discard.hidden=true;
@@ -91,13 +98,63 @@ function openFeedback(kind){
       form.replaceChildren();
       el(form,"strong",survey?"Thanks for taking the survey.":"Thanks for your feedback.");
       el(form,"small",receipt.savedPrivately?"Saved in Portal’s private inbox. Email forwarding wasn’t confirmed. No need to resend.":"Your response was submitted.").setAttribute("role","status");
-      const done=btn("Done",()=>panel.close(),true,form);
+      const done=btn("Done",()=>host.close(),true,form);
       done.type="button";
-      if(panel.open && form.isConnected)done.focus();
+      if(host.open && form.isConnected)done.focus();
       else say("Response submitted");
     }catch{status.textContent="Couldn’t confirm delivery. Your draft is still here."}
     finally{lock(false)}
   };
 }
 document.getElementById("surveyEntry").onclick=()=>openFeedback("survey");
-document.getElementById("feedbackTab").onclick=()=>openFeedback("feedback");
+const feedbackDock=document.getElementById("feedbackTab");
+const feedbackWindow=document.getElementById("feedbackWindow");
+const feedbackContent=document.getElementById("feedbackContent");
+feedbackWindow.remove();
+feedbackWindow.onkeydown=e=>e.stopPropagation();
+function positionFeedback(){
+  const parent=panel.open?panel:document.body;
+  if(feedbackDock.parentNode!==parent)parent.append(feedbackDock);
+  if(feedbackDock.showPopover && !feedbackDock.matches(":popover-open"))feedbackDock.showPopover();
+}
+new MutationObserver(positionFeedback).observe(panel,{attributes:true,attributeFilter:["open"]});
+positionFeedback();
+feedbackWindow.querySelector("button").onclick=()=>feedbackWindow.close();
+feedbackWindow.onclose=()=>{
+  if(feedbackWindow.open)return;
+  feedbackWindow.remove();
+  feedbackDock.toggleAttribute("data-draft",!!responseDrafts.get("feedback")?.querySelector(".discardResponse:not([hidden])"));
+  positionFeedback();
+};
+feedbackWindow.onclick=e=>{
+  if(e.target!==feedbackWindow)return;
+  const r=feedbackWindow.getBoundingClientRect();
+  if(e.clientX<r.left || e.clientX>r.right || e.clientY<r.top || e.clientY>r.bottom)feedbackWindow.close();
+};
+let dockDrag;
+function moveFeedback(y){
+  feedbackDock.style.setProperty("--dock-y",Math.max(8,Math.min(92,100*y/innerHeight))+"%");
+}
+feedbackDock.onpointerdown=e=>{
+  if(e.button!==0)return;
+  dockDrag={y:e.clientY,moved:false};
+  feedbackDock.setPointerCapture(e.pointerId);
+};
+feedbackDock.onpointermove=e=>{
+  if(!dockDrag || !feedbackDock.hasPointerCapture(e.pointerId))return;
+  if(Math.abs(e.clientY-dockDrag.y)>5)dockDrag.moved=true;
+  if(dockDrag.moved)moveFeedback(e.clientY);
+};
+feedbackDock.onpointercancel=()=>dockDrag=null;
+feedbackDock.onkeydown=e=>{
+  if(!["ArrowUp","ArrowDown"].includes(e.key))return;
+  e.preventDefault();
+  e.stopPropagation();
+  const r=feedbackDock.getBoundingClientRect();
+  moveFeedback(r.top+r.height/2+(e.key==="ArrowUp"?-48:48));
+};
+feedbackDock.onclick=e=>{
+  e.stopPropagation();
+  if(!e.detail || !dockDrag?.moved)openFeedback("feedback");
+  dockDrag=null;
+};

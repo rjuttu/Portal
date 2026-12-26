@@ -1614,3 +1614,31 @@ test("Copy invite link opens the current code and still requires approval",async
   await host.waitForFunction(()=>state?.pending,null,{timeout:7000});
   assert.equal(await host.evaluate(()=>state.users.length),1);
 });
+
+test("Feedback moves, minimizes over another dialog and preserves a private draft",async t=>{
+  const q=await (await setup(t))({viewport:{width:360,height:780},reducedMotion:"reduce"});
+  const dock=q.locator("#feedbackTab");
+  const start=await dock.boundingBox();
+  await q.mouse.move(start.x+12,start.y+20);
+  await q.mouse.down();
+  await q.mouse.move(start.x+12,start.y-110,{steps:6});
+  await q.mouse.up();
+  assert.ok((await dock.boundingBox()).y<start.y-90);
+  await dock.click();
+  await q.getByLabel("Your feedback").fill("Private draft");
+  await q.getByRole("button",{name:"Minimize feedback"}).click();
+  await q.evaluate(()=>displaySettings(()=>{}));
+  await dock.click();
+  assert.equal(await q.getByLabel("Your feedback").inputValue(),"Private draft");
+  await q.keyboard.press("Escape");
+  assert.ok(await q.locator("#panel").isVisible());
+  await q.evaluate(()=>{panel.close();goHome(true)});
+  assert.equal(await q.locator("footer #feedbackTab").count(),0);
+  await q.locator("#surveyEntry").click();
+  await q.getByLabel("What brings you to Portal?").selectOption("Just looking");
+  await dock.click();
+  assert.equal(await q.getByLabel("Your feedback").inputValue(),"Private draft");
+  await q.getByRole("button",{name:"Minimize feedback"}).click();
+  assert.equal(await q.getByLabel("What brings you to Portal?").inputValue(),"Just looking");
+  assert.equal(await q.evaluate(()=>items.length),0);
+});

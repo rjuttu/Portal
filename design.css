@@ -382,34 +382,34 @@ button,input,select,textarea{font-family:inherit}
 #closeFrame b{font-size:19px;line-height:1}
 .viewFrame {box-shadow:0 0 0 1px var(--panel),0 0 0 2px var(--hair)}
 
-#home #surveyEntry,#home #feedbackTab {display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--hair);border-radius:40px;background:var(--panel);color:var(--ink);font-weight:650;font-size:13px}
+#home #surveyEntry {display:inline-flex;align-items:center;justify-content:center;gap:8px;border:1px solid var(--hair);border-radius:40px;background:var(--panel);color:var(--ink);font-weight:650;font-size:13px}
 #home #surveyEntry {padding:8px 14px;margin:0 0 20px;color:var(--accent);background:var(--soft);border-color:transparent}
-#home footer :is(#feedbackTab,#surveyEntry){min-height:44px;margin:0;padding:0 12px}
-#home #feedbackTab svg,#home #surveyEntry svg {width:18px;height:18px;color:var(--accent);margin:0}
-#home :is(#surveyEntry,#feedbackTab):hover {border-color:var(--accent)}
-#panel.feedbackSheet {width:min(408px,96vw);max-height:92dvh;margin:auto 18px 18px auto;padding:22px}
-#panel .feedbackForm {display:grid;gap:16px;padding-top:12px}
-#panel .feedbackForm label {display:grid;gap:7px;background:transparent;padding:0;margin:0;font-size:14px;font-weight:600}
-#panel .feedbackForm :is(input,textarea,select){margin:0;width:100%;min-width:0;padding:11px;font-size:16px;border-radius:12px;border:1px solid var(--line);color:var(--ink);background:var(--bg)}
-#panel .feedbackForm textarea {min-height:100px;resize:vertical}
-#panel .feedbackForm small {font-size:13px;line-height:1.45;color:var(--muted);margin:0}
-#panel .feedbackForm button {margin:0;justify-content:center;width:100%}
-#panel .feedbackForm .trap {display:none}
-#panel .feedbackForm [role=status]:empty{display:none}
+#home footer #surveyEntry{min-height:44px;margin:0;padding:0 12px}
+#home #surveyEntry svg {width:18px;height:18px;color:var(--accent);margin:0}
+#home #surveyEntry:hover {border-color:var(--accent)}
+:is(#panel,#feedbackWindow).feedbackSheet {width:min(408px,96vw);max-height:92dvh;margin:auto 18px 18px auto;padding:22px}
+:is(#panel,#feedbackWindow) .feedbackForm {display:grid;gap:16px;padding-top:12px}
+:is(#panel,#feedbackWindow) .feedbackForm label {display:grid;gap:7px;background:transparent;padding:0;margin:0;font-size:14px;font-weight:600}
+:is(#panel,#feedbackWindow) .feedbackForm :is(input,textarea,select){margin:0;width:100%;min-width:0;padding:11px;font-size:16px;border-radius:12px;border:1px solid var(--line);color:var(--ink);background:var(--bg)}
+:is(#panel,#feedbackWindow) .feedbackForm textarea {min-height:100px;resize:vertical}
+:is(#panel,#feedbackWindow) .feedbackForm small {font-size:13px;line-height:1.45;color:var(--muted);margin:0}
+:is(#panel,#feedbackWindow) .feedbackForm button {margin:0;justify-content:center;width:100%}
+:is(#panel,#feedbackWindow) .feedbackForm .trap {display:none}
+:is(#panel,#feedbackWindow) .feedbackForm [role=status]:empty{display:none}
 @media(max-width:680px){
- #panel.feedbackSheet{width:100%;margin:auto 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
+ :is(#panel,#feedbackWindow).feedbackSheet{width:100%;margin:auto 0 0;padding-bottom:calc(22px + env(safe-area-inset-bottom))}
 }
 @media(prefers-reduced-motion:no-preference){
- #panel.feedbackSheet[open]{animation:feedbackIn .22s ease-out}
+ :is(#panel,#feedbackWindow).feedbackSheet[open]{animation:feedbackIn .22s ease-out}
  @keyframes feedbackIn{from{opacity:0;transform:translateY(14px)}}
 }
 
-#panel .feedbackForm .discardResponse {border:0;background:transparent;color:var(--muted);font-size:13px;padding:4px;min-height:34px}
-#panel .feedbackForm .discardResponse[hidden]{display:none}
-#panel .feedbackForm .discardResponse[data-confirm]{color:var(--ink);border:1px solid var(--line)}
-#panel .feedbackForm :is(select,input,textarea){font-weight:450}
-#panel .feedbackForm textarea{min-height:86px}
-@media(max-height:760px){#panel .feedbackForm{gap:11px}#panel .feedbackForm textarea{height:86px}}
+:is(#panel,#feedbackWindow) .feedbackForm .discardResponse {border:0;background:transparent;color:var(--muted);font-size:13px;padding:4px;min-height:34px}
+:is(#panel,#feedbackWindow) .feedbackForm .discardResponse[hidden]{display:none}
+:is(#panel,#feedbackWindow) .feedbackForm .discardResponse[data-confirm]{color:var(--ink);border:1px solid var(--line)}
+:is(#panel,#feedbackWindow) .feedbackForm :is(select,input,textarea){font-weight:450}
+:is(#panel,#feedbackWindow) .feedbackForm textarea{min-height:86px}
+@media(max-height:760px){:is(#panel,#feedbackWindow) .feedbackForm{gap:11px}:is(#panel,#feedbackWindow) .feedbackForm textarea{height:86px}}
 
 button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 #home button span svg.portalArrow,#home #surveyEntry span svg.portalArrow{display:inline-block;width:1em;height:1em;vertical-align:-.13em;margin:0;color:inherit;pointer-events:none}
@@ -445,7 +445,7 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 #home .heroActions button{padding-inline:16px}
 #home .heroActions .boardEntry{background:transparent;border-color:transparent;box-shadow:none;color:var(--accent);padding-inline:6px}
 #home footer{display:flex;justify-content:center;align-items:center;gap:12px;flex-wrap:wrap;padding:28px 0 64px}
-@media(max-width:360px){#home footer{gap:6px}#home footer :is(#feedbackTab,#surveyEntry){padding-inline:8px;gap:5px}}
+@media(max-width:360px){#home footer{gap:6px}#home footer #surveyEntry{padding-inline:8px;gap:5px}}
 #panel .queueList b,.pickupPanel strong{overflow-wrap:anywhere;unicode-bidi:isolate}
 .quickPanel progress,.quickPanel small{font-variant-numeric:tabular-nums}
 #heading:focus{outline:none}
@@ -590,3 +590,23 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 
 #panel #bodyPanel button.copyInviteLink{display:flex;align-items:center;justify-content:center;gap:9px;width:100%;min-height:46px;margin:10px 0}
 #panel #bodyPanel button.copyInviteLink svg{width:18px;height:18px;margin:0}
+
+#feedbackWindow{border:1px solid var(--hair);border-radius:24px;box-shadow:0 16px 58px #09051b30;background:var(--panel)}
+#feedbackWindow .row button{width:40px;height:40px;display:grid;place-items:center;background:var(--soft);color:var(--accent);border:0;border-radius:50%;padding:0;font-size:22px}
+body #feedbackTab,body #panel #feedbackTab{
+ position:fixed;inset:clamp(30px,var(--dock-y,56%),calc(100dvh - 30px)) 0 auto auto;
+ transform:translateY(-50%);margin:0;padding:0;z-index:20;box-sizing:border-box;
+ width:26px;height:44px;min-height:0;min-width:0;border:1px solid var(--hair);border-right:0;
+ border-radius:14px 0 0 14px;align-items:center;justify-content:center;gap:6px;
+ background:color-mix(in srgb,var(--panel) 94%,transparent);color:var(--accent);box-shadow:var(--lift);
+ cursor:pointer;touch-action:none;user-select:none;font:600 13px "Portal Sans",sans-serif
+}
+#feedbackTab:popover-open{display:flex}
+#feedbackTab svg,#panel #feedbackTab svg{width:16px;height:16px;margin:0;flex:none;color:inherit}
+#feedbackTab span{display:none}
+#feedbackTab[data-draft]::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
+@media(hover:hover){
+ body #feedbackTab:is(:hover,:focus-visible),body #panel #feedbackTab:is(:hover,:focus-visible){width:108px;background:var(--panel)}
+ #feedbackTab:is(:hover,:focus-visible) span{display:inline}
+}
+@media(max-width:520px){#feedbackWindow{border-radius:24px 24px 0 0}}
