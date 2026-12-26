@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `4b5719d` · public asset fingerprint `a505136e08a1` · SQLite migration 0002 · shell 71. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `75e6e00` · public asset fingerprint `27fdc207aacf` · SQLite migration 0002 · shell 72. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
@@ -135,3 +135,5 @@ Display and Edit Profile share one row of ten color families. Swatches and avata
 Drawing tools start with the theme’s dark ink and a lighter highlighter. A manual color stays selected for that tool during the session. Use the first color swatch to follow the theme again. Existing strokes retain their original color.
 
 Feedback opens from the right edge. Drag the tab vertically or focus it and use the up and down arrow keys. Minimize or press Escape to resume the current screen. The draft stays in memory in this tab. Quick survey remains in the homepage footer.
+
+If two people have the same name, check their temporary suffix in People before sending. A changed recipient label requires a fresh selection.
