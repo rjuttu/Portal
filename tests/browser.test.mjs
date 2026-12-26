@@ -1403,3 +1403,31 @@ test("Phone drawing holds the viewport across strokes from overview and normal z
    assert.equal(await q.evaluate(()=>items.some(i=>!i.ink)),false);
  }
 });
+
+test("Hero files align and the pulse crosses both panel edges without clipping",async t=>{
+  const page=await (await setup(t))({viewport:{width:360,height:800},reducedMotion:"no-preference"});
+  await page.goto(new URL("/",page.url()).href);
+  for(const width of [360,1440]){
+    await page.setViewportSize({width,height:800});
+    await page.locator(".orbit").click();
+    const result=await page.evaluate(()=>{
+      const ring=document.querySelector(".orbit");
+      for(const a of ring.getAnimations({subtree:true})){
+        a.pause();
+        a.currentTime=359;
+      }
+      const rect=x=>document.querySelector(x).getBoundingClientRect();
+      const files=[...document.querySelectorAll(".scene .token")].map(n=>n.getBoundingClientRect());
+      const art=rect(".orbit svg");
+      return [files.length,new Set(files.map(f=>Math.round(f.x))).size,
+        new Set(files.map(f=>Math.round(f.y))).size,
+        getComputedStyle(ring.querySelector("svg")).overflow,
+        art.left<rect(".folder").right && art.right>rect(".target").left];
+    });
+    assert.deepEqual(result,[6,3,2,"visible",true]);
+  }
+  await page.reload();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.locator(".orbit").click();
+  assert.equal(await page.locator(".orbit").evaluate(n=>n.getAnimations({subtree:true}).length),0);
+});
