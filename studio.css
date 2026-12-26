@@ -1065,7 +1065,18 @@ dialog.dropdown .iconMenu button {
   background: transparent;
   filter: drop-shadow(0 14px 16px var(--halo,#6524c52b));
 }
+#demo .orbit {overflow:visible;--flash:#88baff;--flash:oklch(from var(--accent) .77 .2 calc(h - 20))}
+#demo .orbit .portalCore,#demo .orbit .portalWave {
+  position:absolute;inset:0;pointer-events:none;border-radius:50%;opacity:0;
+}
+#demo .orbit .portalCore {
+  background:radial-gradient(circle closest-side,white 4%,#f2ffff 17%,var(--flash) 40%,transparent 94%);
+}
+#demo .orbit .portalWave {
+  background:radial-gradient(circle closest-side,transparent 27%,color-mix(in srgb,var(--flash) 55%,transparent) 52%,#eaffffde 63%,var(--flash) 66%,transparent 86%);
+}
 #demo .orbit svg {
+  position:relative;
   overflow: visible;
   pointer-events: none;
   width: 100%;

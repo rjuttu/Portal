@@ -6,27 +6,44 @@ function pulse(n, delay=0) {
       svg.setAttribute("viewBox", "0 0 48 48");
       svg.replaceChildren(document.querySelector("#logo g").cloneNode(true));
     }
-    const portal=n.matches(".orbit");
+    if (!n.matches(".orbit")) {
+      for (const ray of svg.querySelectorAll("path")) {
+        const base=ray.getAttribute("transform").replace(")", "deg)");
+        ray.getAnimations().forEach(a=>a.cancel());
+        ray.animate([0,3,-3,0].map(y=>({transform:base+" translateY("+y+"px)"})),
+          {duration:600,easing:"ease-in-out"});
+      }
+      return;
+    }
     const timing={duration:500,delay};
     const stops=[0,0.1,0.29,1];
     const frames=values=>values.map((value,i)=>({
       ...value,offset:stops[i],easing:i===1?"ease-out":"ease-in-out"
     }));
-    n.getAnimations().filter(a=>a.id==="portalGlow").forEach(a=>a.cancel());
-    const baseFilter=getComputedStyle(n).filter;
-    const shadow=baseFilter==="none"?"":baseFilter+" ";
-    const glow=shadow+"drop-shadow(0 0 "+(portal?12:4)+"px color-mix(in srgb,var(--accent) 48%,transparent))";
-    n.animate([{filter:baseFilter},{filter:glow,offset:.29,easing:"ease-out"},{filter:baseFilter}],{...timing,id:"portalGlow"});
-    if (portal) {
-      const start = getComputedStyle(svg).scale;
-      svg.getAnimations().forEach(a => a.cancel());
-      svg.animate(frames([
-        { scale: start === "none" ? "1" : start },
-        { scale: "0.98" },
-        { scale: "1.43" },
-        { scale: "1" },
-      ]), timing);
-    }
+    // Only the hero has an illuminated core and traveling wave.
+    const core=n.querySelector(".portalCore"),wave=n.querySelector(".portalWave");
+    for(const layer of [core,wave])layer.getAnimations().forEach(a=>a.cancel());
+    core.animate([
+      {opacity:0,transform:"scale(.25)"},
+      {opacity:1,transform:"scale(.83)",offset:.2},
+      {opacity:.88,transform:"scale(1)",offset:.29},
+      {opacity:0,transform:"scale(1.2)",offset:.8},
+      {opacity:0,transform:"scale(1.2)"}
+    ],timing);
+    wave.animate([
+      {opacity:0,transform:"scale(.18)"},
+      {opacity:.95,transform:"scale(.65)",offset:.18},
+      {opacity:1,transform:"scale(1.09)",offset:.29,easing:"ease-out"},
+      {opacity:0,transform:"scale(1.92)"}
+    ],timing);
+    const start = getComputedStyle(svg).scale;
+    svg.getAnimations().forEach(a => a.cancel());
+    svg.animate(frames([
+      { scale: start === "none" ? "1" : start },
+      { scale: "0.98" },
+      { scale: "1.43" },
+      { scale: "1" },
+    ]), timing);
     for (const ray of svg.querySelectorAll("path")) {
       const base = ray.getAttribute("transform");
       ray.getAnimations().forEach((a) => a.cancel());
@@ -190,7 +207,7 @@ Object.assign(paths, {
   Edit: paths.Pencil,
   Send: paths.Arrow,
 });
-ring.innerHTML = '<svg><use href="#logo"/></svg>';
+ring.innerHTML = '<span class="portalCore" aria-hidden="true"></span><svg><use href="#logo"/></svg><span class="portalWave" aria-hidden="true"></span>';
 ring.onclick = () => pulse(ring);
 const avatars = [...scene.querySelectorAll(".people span")];
 const shuffle = (xs) => {
