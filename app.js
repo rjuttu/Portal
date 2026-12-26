@@ -896,24 +896,45 @@ function arrangeSelection() {
     if(group.length>=3) btn("Equal "+title.toLowerCase()+" spacing",()=>arrange(axis,"space"));
   }
 }
+// Compact each axis independently. Never reorder the Board's item/stack array.
+function spatialRanks(entries,coordinate,tolerance=0) {
+  const sorted=[...entries].sort((a,b)=>coordinate(a)-coordinate(b));
+  const ranks=new Map();
+  let anchor=-Infinity,rank=-1;
+  for(const entry of sorted){
+    const value=coordinate(entry);
+    if(value-anchor>tolerance){anchor=value;rank++}
+    ranks.set(entry,rank);
+  }
+  return ranks;
+}
 function tidy() {
   if (!requireBoardEdit()) return;
-  const g = sel.size ? chosen() : items;
-  if (!g.length) {
-    panel.close();
-    say("Add items first");
-    return;
+  const g=(sel.size?chosen():items).filter(i=>!i.ink);
+  if(!g.length){panel.close();say("Add files or notes to tidy. Drawings stay in place.");return}
+  const x=i=>i.x+i.w/2,y=i=>i.y+i.h/2;
+  const w=Math.max(...g.map(i=>i.w))+20,h=Math.max(...g.map(i=>i.h))+20;
+  const cols=spatialRanks(g,x,Math.min(18,w/10)),rows=spatialRanks(g,y,Math.min(18,h/10));
+  const slots=new Map();
+  // Resolve stacked tiles in reading order, without mutating their stacking order.
+  const next=new Map();
+  for(const i of [...g].sort((a,b)=>rows.get(a)-rows.get(b)||x(a)-x(b))){
+    const row=rows.get(i);
+    const col=Math.max(cols.get(i),next.get(row)??0);
+    next.set(row,col+1);
+    slots.set(i,{x:col*w,y:row*h});
   }
+  const bounds=boardBounds(g);
+  const dx=bounds.cx-Math.max(...g.map(i=>slots.get(i).x))/2;
+  const dy=bounds.cy-Math.max(...g.map(i=>slots.get(i).y))/2;
   commit();
-  const cols = Math.ceil(Math.sqrt(g.length)),
-    w = Math.max(...g.map((i) => i.w)) + 20,
-    h = Math.max(...g.map((i) => i.h)) + 20;
-  g.forEach((i, j) => {
-    i.x = (j % cols) * w;
-    i.y = Math.floor(j / cols) * h;
-  });
+  for(const [i,pos] of slots){
+    i.x=pos.x+dx-i.w/2;
+    i.y=pos.y+dy-i.h/2;
+  }
   panel.close();
   focusItems(g);
+  syncBoards();
 }
 function renameTile(i) {
   if (!requireBoardEdit()) return;
@@ -2015,7 +2036,7 @@ function finish(e) {
 window.addEventListener("pointerup", finish);
 window.addEventListener("pointercancel", finish);
 surface.ondblclick = (e) => {
-  if (!listing && !e.target.closest(".card"))
+  if (!listing && !board.classList.contains("inking") && !e.target.closest(".card"))
     add([""], [e.clientX, e.clientY], true);
 };
 surface.oncontextmenu = (e) => {

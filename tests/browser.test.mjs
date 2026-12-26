@@ -1279,8 +1279,8 @@ test("Board import previews duplicates and cancellation and invalid input leave 
 test("Clean referral and diagnostic preview omit workspace and invitation data",async t=>{
  const q=await (await setup(t))();
  await q.goto(new URL("/?source=fixture#privacy",q.url()).href);
- await q.evaluate(()=>{copy=value=>window.payload=value;document.querySelector("#sharePortal").click()});
- assert.equal(await q.evaluate(()=>payload),new URL(q.url()).origin+"/");
+ assert.equal(await q.locator("#sharePortal").count(),0);
+ await q.evaluate(()=>{copy=value=>window.payload=value});
  await q.evaluate(()=>{add(["SYNTHETIC_PRIVATE"]);boardTitle.value="SYNTHETIC_PRIVATE";portalSettings()});
  await q.getByRole("button",{name:"Diagnostics",exact:true}).click();
  await q.getByRole("button",{name:"Copy diagnostics",exact:true}).click();
@@ -1336,4 +1336,70 @@ test("Shared checklist changes sync and view access prevents task edits",{timeou
  await task(p).tap();
  assert.ok(await task(p).isChecked());
  assert.ok(await task(a).isChecked());
+});
+
+test("Sample edits stay isolated and Reset follows the four spatial extremes", {timeout:45000},async t=>{
+ const q=await (await setup(t))({viewport:{width:390,height:820},hasTouch:true,reducedMotion:"reduce"});
+ await q.goto(new URL("/",q.url()).href);
+ await q.evaluate(()=>portalWorkspaces.ready);
+ const sample=q.locator(".sample"),tiles=sample.locator(".sampleField>div"),note=tiles.last();
+ const reset=sample.getByRole("button",{name:"Reset",exact:true});
+ const dialog=q.locator("dialog[open]");
+ await note.getByRole("button",{name:/Actions/}).tap();
+ await dialog.getByRole("button",{name:"Edit",exact:true}).tap();
+ await q.getByLabel("Edit sample note").fill("☐ New idea");
+ await dialog.getByRole("button",{name:"Done"}).tap();
+ await note.getByRole("checkbox",{name:"New idea"}).tap();
+ assert.ok(await note.getByRole("checkbox").isChecked());
+ await note.getByRole("button",{name:/Actions/}).tap();
+ await dialog.getByRole("button",{name:"Rename"}).tap();
+ await q.getByLabel("Tile name").fill("Ideas");
+ await dialog.getByRole("button",{name:"Done"}).tap();
+ await note.getByRole("button",{name:"Actions for Ideas"}).tap();
+ await dialog.getByRole("button",{name:"Delete"}).tap();
+ assert.ok(await note.isHidden());
+ await reset.tap();
+ assert.ok(await note.isVisible());
+ for(const [key,axis,sign] of [["Left","left",-1],["Right","left",1],["Up","top",-1],["Down","top",1]]){
+   await note.focus();
+   await note.evaluate((t,key)=>{for(let i=0;i<20;i++)t.dispatchEvent(new KeyboardEvent("keydown",{bubbles:true,key:"Arrow"+key}))},key);
+   await reset.tap();
+   const pos=await tiles.evaluateAll((tiles,axis)=>tiles.map(t=>parseFloat(t.style[axis])),axis);
+   assert.ok(pos.slice(0,2).every(v=>sign*(pos[2]-v)>0),key+" "+pos);
+ }
+ assert.equal(await q.evaluate(()=>items.length),0);
+ await q.getByRole("button",{name:"Open your Board"}).click();
+ await q.evaluate(()=>{add(["first","second","third"]);select([])});
+ for(const [axis,sign] of [["x",-1],["x",1],["y",-1],["y",1]]){
+   const pos=await q.evaluate(([axis,sign])=>{
+     items[2][axis]=sign*4000;
+     tidy();const result=items.map(i=>i[axis]);historyStep(past,future);return result;
+   },[axis,sign]);
+   assert.ok(pos.slice(0,2).every(v=>sign*(pos[2]-v)>0));
+ }
+});
+
+test("Phone drawing holds the viewport across strokes from overview and normal zoom",{timeout:45000},async t=>{
+ const q=await (await setup(t))({viewport:{width:390,height:844},deviceScaleFactor:2,isMobile:true,hasTouch:true});
+ await q.evaluate(()=>portalWorkspaces.ready);
+ const c=await q.context().newCDPSession(q);
+ const touch=(type,x,y)=>c.send("Input.dispatchTouchEvent",{type,touchPoints:type==="touchEnd"?[]:[{x,y,id:1}]});
+ const camera=()=>q.evaluate(()=>[z,ox,oy,scrollY]);
+ for(const whole of [true,false]){
+   await q.evaluate(whole=>{stopPen();overview=whole;if(!whole){z=1.2;ox=22;oy=-13}view()},whole);
+   const before=await camera();
+   for(const tool of ["Pencil","Marker","Line","Shapes","Eraser"]){
+     await q.evaluate(n=>choosePen(n),tool);
+     for(const y of [250,430]){
+       const count=await q.evaluate(()=>items.length);
+       await touch("touchStart",60,y);
+       for(let i=1;i<=6;i++)await touch("touchMove",60+25*i,y+12*i);
+       await touch("touchEnd");
+       await q.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+       assert.deepEqual(await camera(),before,tool);
+       if(tool!=="Eraser")assert.equal(await q.evaluate(()=>items.length),count+1);
+     }
+   }
+   assert.equal(await q.evaluate(()=>items.some(i=>!i.ink)),false);
+ }
 });

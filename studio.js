@@ -658,6 +658,8 @@ function choosePen(name) {
     paint();
   }
   select([]);
+  if(overview){overview=false;view()}
+  touches.clear();gesture=null;box.hidden=true;
   active = name;
   syncTools();
   pad.width = innerWidth;
@@ -1031,6 +1033,13 @@ function trace(ctx, s) {
   }
   ctx.restore();
 }
+function pngBytes(canvas){
+  const encoded=canvas.toDataURL("image/png").split(",")[1];
+  if(Uint8Array.fromBase64)return Uint8Array.fromBase64(encoded);
+  const binary=atob(encoded), bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return bytes;
+}
 function commitInk(s) {
   if (!requireBoardEdit()) return;
   const scale = Math.min(devicePixelRatio || 1, 2),
@@ -1070,27 +1079,25 @@ function commitInk(s) {
     t = h,
     r = -1,
     b = -1;
-  for (let j = 3; j < bytes.length; j += 4)
-    if (bytes[j]) {
-      const k = (j - 3) / 4,
-        x = k % w,
-        y = Math.floor(k / w);
-      l = Math.min(l, x);
-      t = Math.min(t, y);
-      r = Math.max(r, x);
-      b = Math.max(b, y);
-    }
+  // Only the first and last nontransparent pixels of a scanline affect the crop.
+  for(let y=0;y<h;y++){
+    const row=y*w*4+3;
+    let first=0,last=w-1;
+    while(first<w && !bytes[row+first*4])first++;
+    if(first===w)continue;
+    while(last>first && !bytes[row+last*4])last--;
+    if(first<l)l=first;
+    if(last>r)r=last;
+    if(t===h)t=y;
+    b=y;
+  }
   if (r < 0) return;
   const cut = document.createElement("canvas");
   cut.width = r - l + 1;
   cut.height = b - t + 1;
   cut.getContext("2d", { willReadFrequently: true }).drawImage(c, -l, -t);
   const file = new File(
-    [
-      Uint8Array.from(atob(cut.toDataURL().split(",")[1]), (v) =>
-        v.charCodeAt(0),
-      ),
-    ],
+    [pngBytes(cut)],
     s.tool + " " + (serial + 1) + ".png",
     { type: "image/png" },
   );
@@ -1167,7 +1174,7 @@ function finishErase(s,cancel=false){
     if(!mask || !mask.getContext("2d").getImageData(0,0,mask.width,mask.height).data.some((v,k)=>k%4===3 && v)){
       edits.set(item,null);
     }else{
-      const bytes=Uint8Array.from(atob(mask.toDataURL().split(",")[1]),c=>c.charCodeAt(0));
+      const bytes=pngBytes(mask);
       edits.set(item,{mask,file:new File([bytes],item.file.name,{type:"image/png"})});
     }
   }
@@ -1184,6 +1191,9 @@ pad.onpointerdown = (e) => {
   e.stopPropagation();
   if (!requireBoardEdit()) return;
   if (e.button !== 0 || drawing) return;
+  // Overview tracks the content bounds. Freeze its current camera before changing ink.
+  if(overview){overview=false;view()}
+  e.preventDefault();
   const p = drawPoint(e),
     s = { ...pens[active], tool: active, clip: ruleCorners(), points: [p] };
   if (active === "Text") {
@@ -1211,6 +1221,7 @@ pad.onpointerdown = (e) => {
     p[2]=e.pressure || 0.5;
   }
   drawing = s;
+  s.pointerId=e.pointerId;
   s.strokeId = crypto.randomUUID();
   pad.setPointerCapture(e.pointerId);
   if (active === "Eraser") eraseAt(p);
@@ -1231,14 +1242,14 @@ pad.onpointermove = (e) => {
     p[0] = x + Math.cos(a) * r;
     p[1] = y + Math.sin(a) * r;
   }
-  if(drawing.variablePressure){
-    const samples=e.getCoalescedEvents?.() || [];
-    for(const sample of samples.slice(0,-1)){
-      const xy=drawPoint(sample);
-      xy[2]=sample.pressure || drawing.points.at(-1)[2];
+  if(active==="Pencil"||active==="Marker"){
+    const samples=e.getCoalescedEvents?.();
+    for(let k=0;k<(samples?.length??0)-1;k++){
+      const xy=drawPoint(samples[k]);
+      if(drawing.variablePressure)xy[2]=samples[k].pressure || drawing.points.at(-1)[2];
       drawing.points.push(xy);
     }
-    p[2]=e.pressure || drawing.points.at(-1)[2];
+    if(drawing.variablePressure)p[2]=e.pressure || drawing.points.at(-1)[2];
   }
   drawing.points.push(p);
   if (!inkFrame)
@@ -1254,13 +1265,15 @@ pad.onpointermove = (e) => {
 pad.onpointerup = (e) => {
   if (!drawing || !pad.hasPointerCapture(e.pointerId)) return;
   const s = drawing;
+  delete s.pointerId;
   drawing = null;
-  pad.width = innerWidth;
+  pad.getContext("2d").clearRect(0,0,pad.width,pad.height);
   if (s.tool === "Eraser") finishErase(s);
   else commitInk(s);
 };
-pad.onlostpointercapture = () => { if(drawing?.tool==="Eraser")pad.onpointercancel(); };
-pad.onpointercancel = () => {
+pad.onlostpointercapture = (e) => { if(drawing && e.pointerId===drawing.pointerId)pad.onpointercancel(e); };
+pad.onpointercancel = (e) => {
+  if(e && drawing && e.pointerId!==drawing.pointerId)return;
   if(drawing?.tool==="Eraser")finishErase(drawing,true);
   drawing = null;
   pad.width = innerWidth;
@@ -1818,78 +1831,211 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
   schedule();
 }
 
-document.getElementById("sharePortal").onclick=()=>copy(location.origin+"/");
 
-// Sample items are independent of the visitor's Board, clipboard and storage.
+
+// Sample changes live only in this page. Copy and download require explicit actions.
 {
   const field=document.querySelector(".sampleField");
   const [reset,tidy]=document.querySelectorAll(".sampleTools button");
   const status=document.querySelector(".sampleStatus");
   const tiles=[...field.children];
-  const initial=[[3,7,0],[35,26,0],[67,5,0]];
-  let layer=1, drag, previous;
-  function place(tile,x,y,angle=0){
+  const originals=[
+    {name:"Lake Como",image:tiles[0].querySelector("svg").cloneNode(true)},
+    {name:"Packing list",text:"☑ Camera\n☑ Boots\n☐ Snacks"},
+    {name:"Travel note",text:"Milano → Como\n08:20\nPlatform 3"}
+  ];
+  const data=originals.map(o=>({...o}));
+  const initial=[[3,7],[35,26],[67,5]];
+  let layer=1,drag,previous;
+  const coords=t=>[parseFloat(t.style.left),parseFloat(t.style.top)];
+  function place(tile,x,y){
     tile.style.left=Math.max(0,Math.min(71,x))+"%";
     tile.style.top=Math.max(0,Math.min(31,y))+"%";
-    tile.style.setProperty("--tilt",angle+"deg");
+    tile.style.setProperty("--tilt","0deg");
+  }
+  function moved(){
+    previous=null;
+    tidy.lastChild.textContent="Tidy";
+    reset.disabled=false;
   }
   function arrange(aligned){
     if(drag)return;
-    if(!aligned)tiles.forEach(tile=>tile.style.zIndex="");
-    previous=aligned ? tiles.map(t=>[parseFloat(t.style.left),parseFloat(t.style.top),parseFloat(t.style.getPropertyValue("--tilt"))]) : null;
-    tiles.forEach((tile,k)=>place(tile,...(aligned?[2+33.5*k,15.5,0]:initial[k])));
+    const visible=aligned?tiles.filter(t=>!t.hidden):tiles;
+    const horizontal=spatialRanks(visible,t=>coords(t)[0]);
+    const vertical=spatialRanks(visible,t=>coords(t)[1]);
+    const maxY=Math.max(...vertical.values());
+    const order=[...visible].sort((a,b)=>horizontal.get(a)-horizontal.get(b)||vertical.get(a)-vertical.get(b));
+    for(const tile of visible){
+      const x=order.indexOf(tile),y=vertical.get(tile);
+      if(aligned){
+        place(tile,35.5+(x-(visible.length-1)/2)*33.5,15.5);
+      }else{
+        const left=3+x*32;
+        const top=maxY?[5,7,26][Math.round(y*2/maxY)]:15.5;
+        place(tile,left,top);
+        tile.style.zIndex="";tile.classList.remove("sampleSelected");
+      }
+    }
     reset.disabled=!aligned;
     tidy.lastChild.textContent=aligned?"Undo Tidy":"Tidy";
-    status.textContent=aligned?"Three items aligned":"Sample layout restored";
+    status.textContent=aligned?"Tiles aligned from left to right":"Example content restored in your layout";
   }
-  arrange(false);
-  const examples=field.querySelectorAll('[role="checkbox"]');
-  for(const task of examples){
-    task.onclick=()=>{
-      task.setAttribute("aria-checked",String(task.getAttribute("aria-checked")!=="true"));
-      reset.disabled=false;
+  function taskLines(parent,item,tile){
+    item.text.split("\n").forEach((line,index)=>{
+      if(!/^[☑☐] /.test(line)){el(parent,"span",line||"\u00a0");return}
+      const task=btn(line.slice(2),()=>{
+        const lines=item.text.split("\n");
+        const checked=lines[index][0]==="☐";
+        lines[index]=(checked?"☑":"☐")+lines[index].slice(1);
+        item.text=lines.join("\n");
+        task.setAttribute("aria-checked",String(checked));
+        reset.disabled=false;
+        if(panel.contains(task))render(tile);
+      },false,parent);
+      task.setAttribute("role","checkbox");
+      task.setAttribute("aria-label",line.slice(2)||"Untitled task");
+      task.setAttribute("aria-checked",String(line[0]==="☑"));
+      task.className="noteTask";
+    });
+  }
+  function render(tile){
+    const item=data[tiles.indexOf(tile)];
+    tile.replaceChildren();
+    tile.setAttribute("aria-label",item.name+". Drag or use arrow keys. Press Enter to open.");
+    const menu=btn("•••",()=>openExample(tile,"actions"),false,tile);
+    menu.className="exampleMenu";
+    menu.setAttribute("aria-label","Actions for "+item.name);
+    tile.title=item.name;
+    const content=el(tile,"div");
+    content.className="exampleBody";
+    if(item.image)content.append(item.image);
+    else taskLines(content,item,tile);
+    tile.hidden=!!item.removed;
+    tidy.disabled=tiles.filter(t=>!t.hidden).length<2;
+  }
+  function openExample(tile,mode="open"){
+    const item=data[tiles.indexOf(tile)];
+    const out=sheet(mode==="edit"?"Edit note":mode==="rename"?"Rename tile":item.name);
+    out.className="samplePanel";
+    el(out,"small","Sample Board · Changes stay in this example.");
+    if(mode==="edit"||mode==="rename"){
+      const rename=mode==="rename";
+      const input=el(out,rename?"input":"textarea");
+      if(rename){input.value=item.name;input.setAttribute("aria-label","Tile name")}
+      input.maxLength=rename?60:2000;
+      if(!rename){
+        input.value=item.text;
+        input.setAttribute("aria-label","Edit sample note");
+        listTools(input);
+      }
+      const save=btn("Done",()=>{
+        if(rename&&!input.value.trim())return input.focus();
+        if(rename)item.name=input.value.trim();
+        else item.text=input.value;
+        render(tile);reset.disabled=false;panel.close();tile.focus({preventScroll:true});
+      },true);
+      input.addEventListener("keydown",e=>{
+        if(!e.isComposing&&e.key==="Enter"&&(rename||e.ctrlKey||e.metaKey)){e.preventDefault();save.click()}
+      });
+      btn("Cancel",()=>panel.close());
+      input.focus();if(rename)input.select();
+      return;
+    }
+    const saveExample=()=>{
+      if(!item.image)return download(item);
+      const svg=item.image.cloneNode(true);
+      svg.setAttribute("width","750");svg.setAttribute("height","850");
+      saveAs(new Blob([new XMLSerializer().serializeToString(svg)],{type:"image/svg+xml"}),filename({name:item.name,file:{name:"image.svg"}}));
     };
+    if(mode==="actions"){
+      panel.classList.add("tileActions");
+      const view=el(out,"div"),organize=el(out,"div"),remove=el(out,"div");
+      for(const group of [view,organize,remove])group.className="tileActionGroup";
+      btn("Open",()=>openExample(tile),false,view);
+      if(!item.image)btn("Edit",()=>openExample(tile,"edit"),false,view);
+      btn("Rename",()=>openExample(tile,"rename"),false,organize);
+      btn("Bring to front",()=>{tile.style.zIndex=++layer;panel.close();reset.disabled=false},false,organize);
+      if(!item.image)btn("Copy",()=>{panel.close();copy(item.text)},false,organize);
+      btn("Download",saveExample,false,organize);
+      btn("Delete",()=>{
+        item.removed=true;render(tile);moved();panel.close();
+        status.textContent="Tile removed. Reset restores the sample.";
+        reset.focus({preventScroll:true});
+      },false,remove).className="tileDelete";
+      popup(tile.querySelector(".exampleMenu").getBoundingClientRect());
+      return;
+    }
+    if(mode==="open"){
+      if(item.image){
+        const art=item.image.cloneNode(true);
+        art.querySelectorAll("[id]").forEach(n=>n.id+="Preview");
+        art.querySelectorAll("[fill],[href]").forEach(n=>{
+          for(const key of ["fill","href"])if(n.getAttribute(key)?.includes("#como"))
+            n.setAttribute(key,n.getAttribute(key).replace(/#como\w+/,match=>match+"Preview"));
+        });
+        art.classList.add("examplePhoto");out.append(art);
+      }else{
+        const body=el(out,"div");body.className="noteLines";
+        taskLines(body,item,tile);
+      }
+    }
+    if(!item.image){
+      btn("Edit",()=>openExample(tile,"edit"),mode==="open");
+      btn("Copy text",()=>copy(item.text));
+    }
+    btn("Rename",()=>openExample(tile,"rename"));
+    btn("Download",saveExample);
   }
+  tiles.forEach((tile,k)=>{place(tile,...initial[k]);render(tile)});
   reset.onclick=()=>{
     if(drag)return;
-    examples.forEach((task,k)=>task.setAttribute("aria-checked",String(k<2)));
+    previous=null;
+    tiles.forEach((t,k)=>{data[k]={...originals[k]};render(t)});
     arrange(false);
   };
   tidy.onclick=()=>{
     if(drag)return;
-    if(!previous)return arrange(true);
-    tiles.forEach((tile,k)=>place(tile,...previous[k]));
-    previous=null;
-    tidy.lastChild.textContent="Tidy";
+    if(!previous){previous=tiles.map(coords);arrange(true);return}
+    tiles.forEach((t,k)=>place(t,...previous[k]));
+    moved();
     status.textContent="Previous arrangement restored";
   };
-  function moved(){
-    if(previous)tidy.lastChild.textContent="Tidy";
-    previous=null;
-    reset.disabled=false;
-  }
   for(const tile of tiles){
+    const open=()=>openExample(tile);
+    tile.oncontextmenu=e=>{e.preventDefault();if(!drag?.moving)openExample(tile,"actions")};
+    tile.onclick=e=>{if(e.detail===1&&!e.target.closest("button")){for(const t of tiles)t.classList.toggle("sampleSelected",t===tile)}};
+    tile.ondblclick=e=>{
+      if(!e.target.closest("button"))openExample(tile,data[tiles.indexOf(tile)].image?"open":"edit");
+    };
     tile.addEventListener("pointerdown",e=>{
       if(drag||e.button!==0||e.target.closest("button"))return;
       tile.setPointerCapture(e.pointerId);
-      drag={id:e.pointerId,x:e.clientX-tile.offsetLeft,y:e.clientY-tile.offsetTop};
+      drag={id:e.pointerId,startX:e.clientX,startY:e.clientY,origin:coords(tile)};
       tile.style.zIndex=++layer;
-      tile.classList.add("dragging");
     });
     tile.addEventListener("pointermove",e=>{
-      if(drag?.id!==e.pointerId || !(e.buttons&1))return;
-      place(tile,(e.clientX-drag.x)*100/field.clientWidth,(e.clientY-drag.y)*100/field.clientHeight);
+      if(drag?.id!==e.pointerId)return;
+      const dx=e.clientX-drag.startX,dy=e.clientY-drag.startY;
+      if(!drag.moving&&Math.hypot(dx,dy)<5)return;
+      drag.moving=true;
+      tile.classList.add("dragging");
+      place(tile,drag.origin[0]+dx*100/field.clientWidth,drag.origin[1]+dy*100/field.clientHeight);
       moved();
+    });
+    tile.addEventListener("pointerup",e=>{
+      if(drag?.id===e.pointerId&&!drag.moving&&e.pointerType==="touch")open();
     });
     tile.addEventListener("lostpointercapture",e=>{
       if(drag?.id===e.pointerId){drag=null;tile.classList.remove("dragging")}
     });
     tile.addEventListener("keydown",e=>{
+      if(e.target!==tile||drag||e.altKey||e.metaKey||e.ctrlKey)return;
+      if(e.key==="Enter"||e.key===" "){e.preventDefault();open();return}
       const delta={ArrowRight:[4,0],ArrowLeft:[-4,0],ArrowDown:[0,6],ArrowUp:[0,-6]}[e.key];
-      if(e.target!==tile||drag||!delta||e.altKey||e.metaKey||e.ctrlKey)return;
+      if(!delta)return;
       e.preventDefault();e.stopPropagation();
       tile.style.zIndex=++layer;
-      place(tile,parseFloat(tile.style.left)+delta[0],parseFloat(tile.style.top)+delta[1]);
+      place(tile,coords(tile)[0]+delta[0],coords(tile)[1]+delta[1]);
       moved();
     });
   }
