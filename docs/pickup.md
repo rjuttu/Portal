@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `f86cef3` · public asset fingerprint `2fda7cbf60a4` · SQLite migration 0002 · shell 60. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `4afc0b3` · public asset fingerprint `b36d09612c9a` · SQLite migration 0002 · shell 61. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
@@ -121,3 +121,7 @@ Evidence keys link to the executable fixtures. [C](../tests/core.test.mjs) uses 
 | R34 | Blocked | Zero recruited participants. Completion, audience comprehension and comparison rates are undefined. |
 
 See [operations and review notes](pickup-operations.md) for access, data, measurements, rollback and product decisions.
+
+## Display checks
+
+In Settings → Display, compare Blue with Sky and Green with Mint. Each choice keeps its profile swatch and has a distinct solid action color, night accent and surface tint. The sender files stay white. The browser suite checks 20 choices in each mode, including the hero bounds and contrast of text against background, panel and soft surfaces. The contrast check covers these solid colors only.
