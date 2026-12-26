@@ -2,7 +2,7 @@
 
 ## Release review · 24 December 2026
 
-Review branch `codex/portal-pickup` · runtime commit `702e3e9` · public asset fingerprint `bf386932a662` · SQLite migration 0002 · shell 66. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
+Review branch `codex/portal-pickup` · runtime commit `238de23` · public asset fingerprint `6845694e5ab4` · SQLite migration 0002 · shell 67. **Hold production.** The public fingerprint excludes server code. Check the commit as well.
 
 A guest can send an original to one chosen device and see a verified receipt. The recipient can copy one item to a new private Board, then separately invite a collaborator. This worked in isolated browser profiles. No first-time participants or physical phones were tested.
 
@@ -133,3 +133,5 @@ Display and Edit Profile share one row of ten color families. Swatches and avata
 - On compatible browsers with a ready Summarizer model, choose Open on a text tile of at least 160 characters, then Summarize on this device → Create summary. Only the selected text is passed to the browser. No automatic model download or cloud fallback. The integration test uses a substitute model. Model quality and native execution remain unverified.
 
 Drawing tools start with the theme’s dark ink and a lighter highlighter. A manual color stays selected for that tool during the session. Use the first color swatch to follow the theme again. Existing strokes retain their original color.
+
+Feedback opens from the right edge. Drag the tab vertically or focus it and use the up and down arrow keys. Minimize or press Escape to resume the current screen. The draft stays in memory in this tab. Quick survey remains in the homepage footer.
