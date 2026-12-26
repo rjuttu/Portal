@@ -1540,13 +1540,21 @@ test("Space chat carries plain text without adding tiles or retaining it after l
   assert.equal(await p.getByRole("log").locator("p").textContent(),"<b>Live only</b>");
   assert.equal(await p.getByRole("log").locator("b").count(),0);
   assert.equal(await p.evaluate(()=>items.some(i=>i.text?.includes("Live only"))),false);
+  await p.evaluate(()=>{
+    const id=state.users[0],peer=peers.get(id);
+    for(let i=0;i<7;i++)spaceChat.receive(peer,id,"An earlier message "+i);
+    document.querySelector(".spaceChat section").scrollTop=0;
+    spaceChat.receive(peer,id,"Latest reply");
+  });
+  await p.getByRole("button",{name:/New messages/}).click({timeout:3500});
+  assert.ok(await p.getByRole("log").evaluate(list=>list.scrollHeight-list.clientHeight-list.scrollTop<2));
   assert.equal(await p.evaluate(()=>{
     const id=state.users[0], peer=peers.get(id);
     state.roles[state.id]="Transfer";
     spaceChat.receive(peer,id,"Not for transfer");
     const count=document.querySelectorAll(".spaceChat section p").length;
     reset();
-    return count===1 && !document.querySelector(".spaceChat");
+    return count===9 && !document.querySelector(".spaceChat");
   }),true);
 });
 
@@ -1570,7 +1578,26 @@ test("Local summary requests only the chosen note after consent and leaves origi
   assert.deepEqual(await q.evaluate(()=>calls),[text,"destroyed"]);
   await q.getByText("View original",{exact:true}).click();
   assert.equal(await q.evaluate(note=>items.length===2 && items.some(i=>i.text===note),text),true);
-  await q.evaluate(()=>{window.Summarizer.availability=async()=>"downloadable";openItem(items[0])});
+  await q.evaluate(note=>{
+    window.Summarizer.availability=async()=>"downloadable";
+    openItem(items.find(i=>i.text===note));
+  },text);
+  await q.getByText("Summarize on this device",{exact:true}).click();
+  await q.getByText("Download model and summarize",{exact:true}).waitFor();
+  assert.deepEqual(await q.evaluate(()=>calls),[text,"destroyed"]);
+  await q.evaluate(()=>{
+    window.Summarizer.create=({signal,monitor})=>new Promise((resolve,reject)=>{
+      const events=new EventTarget();
+      monitor(events);
+      events.dispatchEvent(Object.assign(new Event("downloadprogress"),{loaded:.5}));
+      signal.addEventListener("abort",()=>{window.setupStopped=true;reject(signal.reason)});
+    });
+  });
+  await q.getByText("Download model and summarize",{exact:true}).click();
+  await q.getByText("Preparing local model · 50%",{exact:true}).waitFor({timeout:3000});
+  await q.getByText("Cancel summary",{exact:true}).click();
+  await q.waitForFunction(()=>window.setupStopped,null,{timeout:3000});
+  await q.evaluate(note=>{window.Summarizer.availability=async()=>"unavailable";openItem(items.find(i=>i.text===note))},text);
   assert.equal(await q.getByText("Summarize on this device",{exact:true}).isVisible(),false);
 });
 
@@ -1643,6 +1670,12 @@ test("Feedback moves, minimizes over another dialog and preserves a private draf
   assert.ok((await dock.boundingBox()).y<start.y-90);
   await dock.click();
   await q.getByLabel("Your feedback").fill("Private draft");
+  await q.evaluate(()=>{
+    const data=new DataTransfer();
+    data.items.add(new File(["private"],"draft.txt"));
+    document.querySelector("#feedbackWindow").dispatchEvent(new DragEvent("drop",{bubbles:true,dataTransfer:data}));
+  });
+  assert.equal(await q.evaluate(()=>items.length),0);
   await q.getByRole("button",{name:"Minimize feedback"}).click();
   await q.evaluate(()=>displaySettings(()=>{}));
   await dock.click();

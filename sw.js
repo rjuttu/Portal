@@ -1,4 +1,4 @@
-const cacheName = "portal-shell-70",
+const cacheName = "portal-shell-71",
   shell = [
     "/",
     "/board",

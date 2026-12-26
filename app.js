@@ -1371,23 +1371,46 @@ function offerSummary(out,item){
   if(item.file || !item.text?.trim() || item.text.length<160 || !window.Summarizer?.availability)return;
   const source=item.text;
   const options={type:"key-points",format:"plain-text",length:"short"};
+  let availability;
   const action=btn("Summarize on this device",()=>{
     if(!items.includes(item) || item.text!==source)return say("Reopen the updated note first.");
     const area=sheet("Note summary");
+    area.className="noteSummary";
     const status=el(area,"p","Only this note goes to your browser’s on-device AI. Check the result before using it.");
     status.setAttribute("role","status");
-    const run=btn("Create summary",async()=>{
+    const setup=availability!=="available";
+    if(setup)el(area,"small","Your browser needs a local model. The download can be several gigabytes and uses device storage. Summarizing does not send the note to a server.");
+    const meter=el(area,"progress");
+    meter.hidden=true;
+    meter.max=1;
+    meter.setAttribute("aria-label","Model download");
+    const run=btn(setup?"Download model and summarize":"Create summary",async()=>{
       if(!items.includes(item) || item.text!==source)return say("Reopen the updated note first.");
       run.disabled=true;
+      cancel.hidden=false;
       const controller=new AbortController();
       const stop=()=>controller.abort();
       panel.addEventListener("close",stop,{once:true});
       const current=()=>run.isConnected && panel.open && !controller.signal.aborted;
       let model;
       try{
-        status.textContent="Summarizing on this device…";
-        model=await window.Summarizer.create({...options,signal:controller.signal});
+        status.textContent=setup?"Preparing local model…":"Summarizing on this device…";
+        model=await window.Summarizer.create({...options,signal:controller.signal,monitor(monitor){
+          monitor.addEventListener("downloadprogress",event=>{
+            if(!current())return;
+            meter.hidden=false;
+            meter.value=event.loaded;
+            status.textContent="Preparing local model · "+Math.round(100*event.loaded)+"%";
+          });
+        }});
         if(!current())return;
+        if(!items.includes(item) || item.text!==source){
+          status.textContent="The note changed. Reopen it before summarizing.";
+          run.remove();
+          return;
+        }
+        meter.hidden=true;
+        status.textContent="Summarizing on this device…";
         const text=await model.summarize(source,{signal:controller.signal});
         if(!current())return;
         if(!text.trim())throw Error();
@@ -1403,18 +1426,25 @@ function offerSummary(out,item){
         btn("View original",()=>items.includes(item)?openItem(item):panel.close());
       }catch{
         if(current()){
-          status.textContent="This browser couldn’t summarize the note. Try shorter text or check the language.";
+          status.textContent=setup && !model?"Model setup didn’t finish. Check your connection and device storage.":"This browser couldn’t summarize the note. Try shorter text or check the language.";
           run.disabled=false;
         }
       }finally{
+        cancel.hidden=true;
+        meter.hidden=true;
         panel.removeEventListener("close",stop);
         model?.destroy?.();
       }
     },true);
+    const cancel=btn("Cancel summary",()=>panel.close());
+    cancel.hidden=true;
   },false,out);
   action.hidden=true;
   window.Summarizer.availability(options).then(status=>{
-    if(status==="available" && action.isConnected)action.hidden=false;
+    if(["available","downloadable","downloading"].includes(status) && action.isConnected){
+      availability=status;
+      action.hidden=false;
+    }
   }).catch(()=>{});
 }
 
@@ -1917,7 +1947,7 @@ function ingest(data, at) {
 }
 ondragover = (e) => {
   if(!e.dataTransfer.types.includes("Files"))return;
-  if (panel.open) {
+  if (panel.open || feedbackWindow.open) {
     e.preventDefault();
     return;
   }
@@ -1930,11 +1960,11 @@ ondrop = (e) => {
   ondragleave();
   if (!e.dataTransfer.files.length) return;
   e.preventDefault();
-  if (!panel.open)
+  if (!panel.open && !feedbackWindow.open)
     ingest(e.dataTransfer, board.hidden ? null : [e.clientX, e.clientY]);
 };
 document.addEventListener("paste", (e) => {
-  if(editable(e))return;
+  if(editable(e) || feedbackWindow.open)return;
   if(panel.open){
     if(bodyPanel.classList.contains("quickPanel") && (!batch?.id || deliveredBatch(batch))){
       e.preventDefault();

@@ -606,3 +606,8 @@ body #feedbackTab,body #panel #feedbackTab{
  #feedbackTab:is(:hover,:focus-visible) span{display:inline}
 }
 @media(max-width:520px){#feedbackWindow{border-radius:24px 24px 0 0}}
+
+#panel .noteSummary{display:grid;gap:14px}
+#panel .noteSummary :is(button,p,small,progress){margin:0;line-height:1.5}
+#panel .noteSummary button,#panel .spaceChat .latestChat{justify-content:center;width:100%}
+#panel .spaceChat .latestChat{margin:0;color:var(--accent);background:var(--soft)}

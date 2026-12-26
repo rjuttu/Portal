@@ -347,6 +347,7 @@ const spaceChat = (() => {
       const end=list.scrollHeight-list.clientHeight-list.scrollTop<32;
       paintRow(list,entry);
       if(end || mine)list.scrollTop=list.scrollHeight;
+      else bodyPanel.querySelector(".latestChat").hidden=false;
     }else if(!mine){
       unread=Math.min(100,unread+1);
       updateBadge();
@@ -373,6 +374,16 @@ const spaceChat = (() => {
     list.setAttribute("aria-label","Space messages");
     list.tabIndex=0;
     entries.forEach(entry=>paintRow(list,entry));
+    const latest=btn("New messages ↓",()=>{
+      list.scrollTop=list.scrollHeight;
+      latest.hidden=true;
+      list.focus({preventScroll:true});
+    });
+    latest.className="latestChat";
+    latest.hidden=true;
+    list.onscroll=()=>{
+      if(list.scrollHeight-list.clientHeight-list.scrollTop<32)latest.hidden=true;
+    };
     if(!canWrite(state.id))el(out,"p","View only · Ask the host for Comment access to reply.");
     else {
       const input=el(out,"textarea");
