@@ -2698,17 +2698,18 @@ body.readOnlySpace #pad {pointer-events:none}
 }
 
 :root.personal {
-  --accent:var(--deep); --soft:color-mix(in srgb,var(--profile) 14%,white);
-  --bg:color-mix(in srgb,var(--profile) 4%,white); --line:color-mix(in srgb,var(--deep) 16%,white);
+  --accent:var(--deep); --soft:color-mix(in srgb,var(--tint) 12%,white);
+  --panel:color-mix(in srgb,var(--tint) 1%,white);
+  --bg:color-mix(in srgb,var(--tint) 5%,white); --line:color-mix(in srgb,var(--deep) 16%,white);
   --dot:color-mix(in srgb,var(--deep) 30%,white); --ink:#191b20; --muted:#565961;
 }
 :root.personal.dark {
-  --accent:color-mix(in srgb,var(--profile) 42%,white); --soft:color-mix(in srgb,var(--profile) 18%,#17181c);
-  --panel:color-mix(in srgb,var(--profile) 6%,#191a20); --bg:#131419;
+  --accent:var(--night); --soft:color-mix(in srgb,var(--tint) 17%,#17181c);
+  --panel:color-mix(in srgb,var(--tint) 9%,#191a20); --bg:color-mix(in srgb,var(--tint) 5%,#101115);
   --line:#393c43; --dot:#464951; --ink:#fafafa; --muted:#c2c5cc;
 }
-.personal #rim stop:nth-child(1){stop-color:color-mix(in srgb,var(--profile) 28%,white)}
-.personal #rim stop:nth-child(2){stop-color:color-mix(in srgb,var(--profile) 70%,white)}
+.personal #rim stop:nth-child(1){stop-color:color-mix(in srgb,var(--night) 48%,white)}
+.personal #rim stop:nth-child(2){stop-color:color-mix(in srgb,var(--tint) 75%,white)}
 .personal #rim stop:nth-child(3){stop-color:var(--deep)}
 .personal #rim stop:nth-child(4){stop-color:color-mix(in srgb,var(--deep) 65%,black)}
 #world .card header {justify-content:flex-end}
@@ -2905,3 +2906,6 @@ body.readOnlySpace #pad {pointer-events:none}
  #panel .dashRecents button:nth-of-type(3){animation-delay:60ms}
  @keyframes recentIn {from{opacity:0;translate:0 5px}}
 }
+
+#panel .profilePanel h3:has([aria-live]){display:flex;justify-content:space-between;gap:6px;flex-wrap:wrap}
+#panel .profilePanel h3 [aria-live]{color:var(--accent);font-weight:600}

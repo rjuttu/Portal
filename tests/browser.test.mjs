@@ -1431,3 +1431,51 @@ test("Hero files align and the pulse crosses both panel edges without clipping",
   await page.locator(".orbit").click();
   assert.equal(await page.locator(".orbit").evaluate(n=>n.getAnimations({subtree:true}).length),0);
 });
+
+test("Every profile theme has distinct readable surfaces and identical geometry",async t=>{
+  const page=await (await setup(t))({viewport:{width:390,height:844},reducedMotion:"reduce"});
+  await page.goto(new URL("/",page.url()).href);
+  await page.evaluate(()=>document.fonts.ready);
+  const rows=await page.evaluate(()=>{
+    const root=document.documentElement,ctx=document.createElement("canvas").getContext("2d");
+    function rgb(name){
+      ctx.fillStyle=getComputedStyle(root).getPropertyValue("--"+name).trim();
+      ctx.fillRect(0,0,1,1);
+      return Array.from(ctx.getImageData(0,0,1,1).data.slice(0,3));
+    }
+    function luminance(color){
+      return color.reduce((sum,x,i)=>{
+        const n=x/255;
+        return sum+[.2126,.7152,.0722][i]*(n<=.04045?n/12.92:((n+.055)/1.055)**2.4);
+      },.05);
+    }
+    function contrast(a,b){
+      const ratio=luminance(a)/luminance(b);
+      return Math.max(ratio,1/ratio);
+    }
+    return [false,true].flatMap(dark=>{
+      root.classList.toggle("dark",dark);
+      return personPalette.map((color,i)=>{
+        applyProfileColor(color);
+        const surfaces=["bg","panel","soft"].map(rgb);
+        const minimum=Math.min(contrast(rgb("deep"),[255,255,255]),
+          ...["ink","muted","accent"].flatMap(key=>surfaces.map(bg=>contrast(rgb(key),bg))));
+        const geometry=["#home h1","#demo",".scene .token","#home .heroActions"].map(selector=>{
+          const {x,y,width,height}=document.querySelector(selector).getBoundingClientRect();
+          return [x,y,width,height];
+        });
+        return {name:personColorNames[i],dark,minimum,geometry,accent:rgb("accent").join(),wash:surfaces[2].join(),
+          sender:getComputedStyle(document.querySelector(".scene .token span")).color};
+      });
+    });
+  });
+  assert.deepEqual(rows.filter(r=>r.minimum<4.5).map(r=>[r.name,r.dark,r.minimum]),[]);
+  for(const dark of [false,true]){
+    const themes=rows.filter(r=>r.dark===dark);
+    for(const key of ["accent","wash"])assert.equal(new Set(themes.map(r=>r[key])).size,20,key);
+    for(const [i,row] of themes.entries()){
+      assert.deepEqual(row.geometry,rows[0].geometry);
+      assert.equal(row.sender,rows[i].sender);
+    }
+  }
+});

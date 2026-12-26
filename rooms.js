@@ -34,13 +34,6 @@ function styleEditBadge(button,color) {
   button.style.setProperty("--badge",personPalette[shade]);
   button.style.setProperty("--badge-ink",shade<10 ? "#ffffff" : "#16121c");
 }
-function applyProfileColor(color) {
-  if (!/^#[0-9a-f]{6}$/i.test(color)) return;
-  const root = document.documentElement;
-  root.style.setProperty("--profile", color);
-  root.style.setProperty("--deep", personPalette[personPalette.indexOf(color) % 10] || "#474952");
-  root.classList.add("personal");
-}
 function managesSpace(){return !!state?.resume || state?.roles?.[state?.id]==="Owner"}
 function managesPerson(id){
   return managesSpace() && id!==state.id && id!==state.users[0] && (state.resume || state.roles[id]!=="Owner");
@@ -57,7 +50,7 @@ try {
   const color = localStorage.getItem("portal-person-color") || "";
   if (/^#[0-9a-f]{6}$/i.test(color)) chosenPresenceColor = color;
 } catch {}
-applyProfileColor(chosenPresenceColor);
+
 const presenceDock = el(board, "button");
 presenceDock.id = "presenceDock";
 presenceDock.hidden = true;
@@ -362,11 +355,14 @@ function displaySettings(back=settingsPanel){
     },false,modes);
     button.setAttribute("aria-pressed",mode===value);
   }
-  el(out,"h3","Profile color");
+  const heading=el(out,"h3","Profile and theme");
+  const selected=el(heading,"span",personColorNames[personPalette.indexOf(chosenPresenceColor)] || "Portal");
+  selected.setAttribute("aria-live","polite");
   const palette=el(out,"div");palette.className="personSwatches";
   palette.setAttribute("role","group");palette.setAttribute("aria-label","Profile color");
   personPalette.forEach((color,index)=>{
     const b=btn("",()=>{
+      selected.textContent=personColorNames[index];
       chosenPresenceColor=color;
       applyProfileColor(color);
       setAppearance(mode,false);
@@ -377,7 +373,7 @@ function displaySettings(back=settingsPanel){
     },false,palette);
     b.title=personColorNames[index];b.setAttribute("aria-label",b.title);
     b.style.setProperty("--swatch",color);
-    b.setAttribute("aria-pressed",color===(chosenPresenceColor||personPalette[6]));
+    b.setAttribute("aria-pressed",color===chosenPresenceColor);
   });
   btn("Done",back,true);
 }
@@ -1388,8 +1384,9 @@ function settingsPanel(scope) {
       chosenPresenceColor="";
       const root=document.documentElement;
       root.classList.remove("personal");
-      root.style.removeProperty("--profile");
       root.style.removeProperty("--deep");
+      root.style.removeProperty("--night");
+      root.style.removeProperty("--tint");
       setAppearance("system",false);
       renderPresence();
       portalSettings();

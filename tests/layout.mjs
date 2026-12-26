@@ -39,7 +39,7 @@ for(const width of [320,360,390,430,768,1024,1280,1440])for(const colorScheme of
          return [backgroundColor,color,borderColor];
        });
      });
-     if(color)assert.equal(palette[0][1],"rgb(8, 119, 94)");
+     if(color)assert.equal(palette[0][1],"rgb(36, 101, 63)");
      if(colorScheme==="light")palettes.set(color,palette);
      else assert.deepEqual(palette,palettes.get(color));
    }
