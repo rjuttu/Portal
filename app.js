@@ -1509,6 +1509,7 @@ function actions(anchor) {
       addAction(organize, "Tidy selection", tidy);
     }
   }
+  if(group.some(i=>!i.file&&i.text?.trim()))addAction(section("Notes"),"Board assistant",boardAssistant);
   const share = section("Copy and export");
   addAction(share,"Folder",()=>fileLocally(group));
   if (group.length === 1) {
@@ -1697,26 +1698,27 @@ function more() {
     fn();
   };
   btn("Quick Send", quickSend);
-  spaceChat.action();
-  btn("Board assistant",boardAssistant);
+  if(!sel.size&&items.some(i=>!i.file&&i.text?.trim()))btn("Board assistant",boardAssistant);
   if(!window.frameElement?.dataset.pane)btn("Split view",showSplit);
-  btn("Received",()=>receivedItems());
+  if(items.some(i=>i.receivedCopy&&!i.ink))btn("Received",()=>receivedItems());
   btn("Library", library);
   btn("Dashboard", dashboard);
-  btn("Search", searchBoard).classList.add("sectionStart");
-  btn(
-    listing ? "Back to board" : "List",
-    closeDo(() => {
-      listing = !listing; compactView=false;
-      paint();
-    }),
-  );
-  btn(listing && compactView ? "Full rows" : "Compact",closeDo(()=>{
-    compactView = !(listing && compactView); listing = true; paint();
-  }));
-  if(canModifyBoard()) btn("Tidy", tidy);
-  btn("Save", saveBoard).classList.add("sectionStart");
-  btn("Export", exportsPanel);
+  if(items.length){
+    btn("Search", searchBoard).classList.add("sectionStart");
+    btn(
+      listing ? "Back to board" : "List",
+      closeDo(() => {
+        listing = !listing; compactView=false;
+        paint();
+      }),
+    );
+    if(listing)btn(compactView ? "Full rows" : "Compact",closeDo(()=>{
+      compactView = !(listing && compactView); listing = true; paint();
+    }));
+    if(canModifyBoard()&&items.filter(i=>!i.ink).length>1) btn("Tidy", tidy);
+    btn("Save", saveBoard).classList.add("sectionStart");
+    btn("Export", exportsPanel);
+  }
   btn("Import", () => {
     sheet("Import");
     btn(
@@ -1726,7 +1728,7 @@ function more() {
     btn("Open board", () => restore.click());
     btn("Recent boards", recentBoards);
   });
-  if(canModifyBoard()) clearOption();
+  if(items.length&&canModifyBoard()) clearOption();
   icons(bodyPanel);
 }
 function clearOption() {

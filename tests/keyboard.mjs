@@ -26,7 +26,7 @@ async function activate(q,name){
  }
  throw Error("Cannot reach "+name);
 }
-await activate(a,"Quick Send");
+await activate(a,"Send files");
 const picker=a.waitForEvent("filechooser");
 await activate(a,"Choose files");
 const buffer=Buffer.alloc(350001,97);

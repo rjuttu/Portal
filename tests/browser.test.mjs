@@ -1759,3 +1759,36 @@ test("A live split keeps the original connection and Leave promotes the remainin
   await p.waitForFunction(()=>state?.code);
   assert.ok(await p.evaluate(()=>items.some(i=>i.text==="Still here")));
 });
+
+test("Board menus follow the available work and split panes align",async t=>{
+  const q=await (await setup(t))({viewport:{width:1280,height:820}});
+  await q.evaluate(async()=>{await portalWorkspaces.ready;more()});
+  const panel=q.locator("#bodyPanel");
+  for(const action of ["Clear","Tidy","Compact","Received","Board assistant","Export"]){
+    assert.equal(await panel.getByRole("button",{name:action,exact:true}).count(),0);
+  }
+  await q.evaluate(()=>{panel.close();add(["Prepare slides"]);actions()});
+  await panel.getByRole("button",{name:"Board assistant",exact:true}).click();
+  assert.equal(await panel.getByText("Collect links").count(),0);
+  assert.equal(await panel.getByText("Open tasks").count(),0);
+  await panel.getByText("Make checklist").click();
+  assert.equal(await q.getByLabel("Review draft").inputValue(),"☐ Prepare slides");
+  await q.evaluate(()=>{panel.close();ox=-490;view();showSplit()});
+  await q.waitForFunction(()=>document.querySelector("#sideBoard")?.contentWindow.portalWorkspaces);
+  const second=q.frames().find(f=>f.parentFrame());
+  await second.evaluate(async()=>{
+    await portalWorkspaces.ready;
+    await document.fonts.ready;
+    const transitions=document.querySelector("#board").getAnimations({subtree:true})
+      .filter(a=>Number.isFinite(a.effect.getComputedTiming().endTime));
+    await Promise.allSettled(transitions.map(a=>a.finished));
+  });
+  const tile=await q.locator("#world .card").first().boundingBox();
+  assert.ok(tile.x>=0 && tile.x+tile.width<=640);
+  for(const selector of ["#artbar","#privacyControl","#boardProfile",".right"]){
+    const first=await q.locator("#board "+selector).boundingBox();
+    const other=await second.locator("#board "+selector).boundingBox();
+    assert.equal(first.y,other.y,selector);
+    assert.equal(first.height,other.height,selector);
+  }
+});

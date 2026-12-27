@@ -451,7 +451,7 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 #heading:focus{outline:none}
 @media(max-width:760px){
  #home .heroActions button{padding-inline:12px;min-height:44px}
- #home .heroActions .boardEntry{flex-basis:100%}
+
 }
 @media(forced-colors:active){button:focus-visible{outline:3px solid Highlight}}
 
@@ -573,7 +573,6 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
  #panel.dashboardShell .dashTools button,#world .card:not(.ink){transition:border-color .15s,box-shadow .15s,background-color .15s}
 }
 
-#presenceDock[data-unread]{box-shadow:0 0 0 3px var(--accent),var(--lift)}
 #panel .spaceChat{display:grid;gap:12px}
 #panel .spaceChat small{color:var(--muted);line-height:1.45}
 #panel .spaceChat section{display:flex;flex-direction:column;gap:12px;overflow:auto;height:clamp(125px,37dvh,390px);overscroll-behavior:contain;padding:6px}
@@ -613,13 +612,22 @@ body #feedbackTab:is(:hover,:focus-visible),body #panel #feedbackTab:is(:hover,:
 #panel .noteSummary button,#panel .spaceChat .latestChat{justify-content:center;width:100%}
 #panel .spaceChat .latestChat{margin:0;color:var(--accent);background:var(--soft)}
 
-#home .heroActions button,#home .heroActions .boardEntry{flex-direction:column;gap:3px;padding:12px 18px;border-radius:18px;min-height:68px}
-#home .heroActions .boardEntry{background:var(--panel);border:1px solid var(--hair);color:var(--ink);box-shadow:var(--lift)}
-#home .heroActions small{font-size:12px;font-weight:500;color:var(--muted)}
-#home .heroActions .primary small{color:white}
-@media(max-width:560px){
- #home .heroActions{display:grid;grid-template-columns:1fr;max-width:340px}
- #home .heroActions button,#home .heroActions .boardEntry{flex-direction:row;justify-content:space-between;min-height:48px;padding:10px 14px}
+#home .heroActions{display:flex;gap:10px;align-items:center}
+#home .heroActions button{display:inline-flex;align-items:center;gap:8px;padding:0 16px;min-height:50px;font-size:14px;border-radius:14px}
+#home .heroActions button svg{width:17px;height:17px;color:currentColor}
+#home .heroActions .boardEntry{padding:0 6px;color:var(--accent)}
+#home .heroActions .boardEntry:hover{background:var(--soft)}
+#home .heroActions button:hover svg{transform:none}
+@media(max-width:1180px) and (min-width:961px){
+ #home .heroActions{gap:6px}
+ #home .heroActions button{font-size:13px;padding-inline:10px}
+ #home .heroActions button svg{display:none}
+}
+@media(max-width:640px){
+ #home .heroActions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 10px;margin-inline:auto;width:100%;max-width:350px}
+ #home .heroActions button{min-height:48px;padding:0 5px;font-size:14px}
+ #home .heroActions .boardEntry{grid-column:1/-1;justify-self:center;min-height:42px}
+ #home .guestLine{margin-top:4px;font-size:12px}
 }
 #demo .people span:nth-child(2),#demo .token[data-owner="1"]{--guest:var(--guest1,#08775e)}
 #demo .people span:nth-child(3),#demo .token[data-owner="2"]{--guest:var(--guest2,#a63d08)}
@@ -628,7 +636,7 @@ body #feedbackTab:is(:hover,:focus-visible),body #panel #feedbackTab:is(:hover,:
 #chatShortcut{border-radius:24px;background:var(--soft);color:var(--accent);padding:0 12px;min-height:36px;margin-right:3px;font-weight:650}
 #chatShortcut[hidden]{display:none}
 #board.inlineSplit{position:fixed;inset:0 auto 0 0;width:var(--pane);contain:layout paint;overflow:hidden}
-#board.inlineSplit .left{max-width:calc(100% - 334px);overflow:auto}
+
 #board.inlineSplit #boardTitle{min-width:42px;width:78px}
 #board.inlineSplit .bottom{max-width:calc(100% - 100px);overflow:auto}
 #board.inlineSplit #surface{width:100%}
@@ -650,13 +658,33 @@ body #feedbackTab:is(:hover,:focus-visible),body #panel #feedbackTab:is(:hover,:
 .assistantPanel summary{cursor:pointer;color:var(--accent);margin-bottom:12px}
 .assistantPanel [hidden]{display:none!important}
 
-#board.inlineSplit #artbar{top:82px;left:50%;right:auto;translate:none;transform:translateX(-50%);flex-direction:row;max-width:95%;overflow:auto}
-#board.inlineSplit:has(.together) #artbar{top:134px}
-#board.inlineSplit .right button{padding-inline:7px;min-width:34px}
-#board.inlineSplit .left{max-width:calc(100% - 338px)}
-#splitRail button{min-width:38px;color:var(--ink);font-size:18px;line-height:1}
-@media(min-width:561px){
- #home .heroActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:calc(100% - 22px);max-width:550px}
- #home .heroActions button,#home .heroActions .boardEntry{padding:10px 4px;font-size:14px}
- #home .heroActions small{font-size:11px;white-space:normal}
+@media(min-width:410px){
+/* Keep both halves on the same toolbar rows, even when only one is an iframe. */
+
+#board.inlineSplit #artbar{left:50%;right:auto;translate:none;transform:translateX(-50%);flex-direction:row;max-width:95%;overflow:auto}
+#board:is(.inlineSplit,.companion) #artbar{top:106px;gap:0;padding:4px;height:48px}
+#board:is(.inlineSplit,.companion) #artbar button{width:36px;min-width:36px;height:38px;min-height:38px;padding:8px}
+#board:is(.inlineSplit,.companion) :is(.left,.right){height:52px}
+#board:is(.inlineSplit,.companion) #boardTitle{width:76px;min-width:0}
+#board:is(.inlineSplit,.companion) .right{gap:0;padding:5px}
+#board:is(.inlineSplit,.companion) .right button{font-size:13px}
+#board:is(.inlineSplit,.companion) .right button:is(#gear,[data-command=more]){width:34px}
+
+#board:is(.inlineSplit,.companion) .left{top:9px;left:12px;max-width:calc(100% - 282px)}
+#board:is(.inlineSplit,.companion) .right{top:9px;right:100px}
+#board:is(.inlineSplit,.companion) .right button{padding-inline:7px;min-width:34px}
+#board:is(.inlineSplit,.companion) #boardProfile{top:13px;right:54px;width:39px;height:39px}
+#board:is(.inlineSplit,.companion) #boardTheme{top:13px;right:9px;width:39px;padding:7px}
+#board:is(.inlineSplit,.companion) :is(#privacyControl,#clock){position:fixed;top:66px;left:12px;background:var(--panel);box-shadow:var(--shadow);padding:6px 11px;min-height:31px}
+#board:is(.inlineSplit,.companion) #clock{right:12px;left:auto}
+#board:is(.inlineSplit,.companion) #peopleStack.together{left:50%;top:62px;right:auto;transform:translateX(-50%)}
+#board:is(.inlineSplit,.companion) .list #world{padding-top:167px}
 }
+#panel .friendsEntry[hidden]{display:none}
+#panel .assistantPanel summary{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#panel .assistantPanel .handoffActions button{background:var(--soft);border:0;color:var(--accent)}
+#panel .assistantPanel textarea{background:var(--bg);margin:4px 0;border-radius:14px}
+#panel .assistantPanel h3{font-size:16px;border-top:1px solid var(--line);padding-top:18px;margin-top:18px}
+#panel .assistantPanel button{justify-content:center}
+
+#splitRail button{min-width:38px;color:var(--ink);font-size:18px;line-height:1}

@@ -1,4 +1,3 @@
-paths.Dashboard="M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z";
 async function accountCall(op,data={}) {
   const response=await fetch("/account",{signal:AbortSignal.timeout?.(20000),method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({...data,op}),cache:"no-store"});
   if(response.status===401 && op==="list")return {guest:true};
@@ -39,11 +38,12 @@ function dashboard(){
   const shortcuts=el(area,"div");shortcuts.className="handoffActions";
   btn("Quick Send",()=>{enter();quickSend()},true,shortcuts);
   btn("Join",()=>joinRoom(),false,shortcuts);
-  if(items.some(i=>i.receivedCopy&&!i.ink))btn("Received",()=>{enter();receivedItems()},false,shortcuts);
+
   if(!window.frameElement?.dataset.pane){
     btn("Split view",showSplit,false,shortcuts);
   }
-  btn("Board assistant",boardAssistant,false,shortcuts);
+
+  if(items.some(i=>i.receivedCopy&&!i.ink))btn("Received",()=>{enter();receivedItems()},false,shortcuts);
   const tools=el(area,"div");tools.className="dashTools";
   btn("Recent boards",recentBoards,false,tools);
   btn("Library",library,false,tools);
@@ -73,9 +73,10 @@ function dashboard(){
       el(row,"small",[item.project,item.count+" items",new Date(item.savedAt).toLocaleDateString()].filter(Boolean).join(" · "));
     }
   });
-  el(area,"small","Friends requires sign-in and a Portal profile.");
+
   const friendsButton=btn("Friends",()=>friendsPanel(),false,area);
   friendsButton.className="friendsEntry";
+  friendsButton.hidden=true;
   friendsButton.insertAdjacentHTML("afterbegin",glyph("People"));
   renderHosted(out,false);
 }
@@ -100,6 +101,8 @@ function renderHosted(out,managing,peopleOnly=false){
   accountCall("list").then(data=>{
     if(!cloud.isConnected || !panel.open)return;
     cloud.replaceChildren();
+    const entry=out.querySelector(".friendsEntry");
+    if(entry)entry.hidden=!data.profile;
     if(peopleOnly && !data.profile){
       el(cloud,"p",data.local?"Friends are available on the hosted site.":"Sign in and create a Portal profile to add friends.");
       if(!data.local)btn("Open account",accountSettings,false,cloud);
@@ -249,6 +252,7 @@ if(new URLSearchParams(location.search).get("account")==="1"){
 }
 
 // Keep the live room, undo stack and private send queue in their original window.
+if(window.frameElement?.id==="sideBoard")board.classList.add("companion");
 let sideView;
 function showSplit(){
   if(sideView){enter();panel.close();return sideView()}
@@ -297,6 +301,11 @@ function createPane(){
     toggle.setAttribute("aria-label",toggle.title);
     if(old!==boardWidth()){
       ox+=(boardWidth()-old)/2;
+      const focus=boardBounds(sel.size?chosen():items);
+      if(focus&&!listing&&!overview){
+        const x=focus.cx*z+ox;
+        if(x<128||x>boardWidth()-128)ox=boardWidth()/2-focus.cx*z;
+      }
       last=null;
       view();
       pad.width=boardWidth();
@@ -342,14 +351,14 @@ function boardAssistant(){
   out.className="assistantPanel";
   const notes=items.filter(i=>i.text?.trim()&&!i.file&&(!sel.size||sel.has(i.id)));
   const source=notes.map(i=>i.text).join("\n\n");
-  el(out,"p",notes.length?(sel.size?"Selected notes":"Board notes")+" · "+notes.length:"Add a note or select notes to work with.");
+  if(!notes.length)el(out,"p","Select a text note to make a checklist or draft a revision.");
   if(!notes.length){if(canModifyBoard())btn("Write a note",()=>add([""],center(),true),true,out);return}
   const details=el(out,"details");
-  el(details,"summary","Review source text");
+  el(details,"summary",notes.length===1?notes[0].name:notes.length+(sel.size?" selected notes":" board notes"));
   el(details,"pre",source);
   const controls=el(out,"div");
   controls.className="handoffActions";
-  const status=el(out,"small","Local tools work offline. Nothing is added until you approve it.");
+  const status=el(out,"small","Your original notes stay unchanged.");
   status.setAttribute("role","status");
   const result=el(out,"textarea");
   result.setAttribute("aria-label","Review draft");
@@ -364,16 +373,17 @@ function boardAssistant(){
     save.hidden=!canModifyBoard();
     save.disabled=!text.trim();
     result.oninput=()=>save.disabled=!result.value.trim();
-    status.textContent="Review and edit the draft before adding it.";
+    status.textContent=canModifyBoard()?"Review your draft before adding it.":"Copy the draft to use it elsewhere.";
+    result.scrollIntoView({block:"nearest"});
   };
   const lines=source.split(/\n+/).map(x=>x.trim()).filter(Boolean);
   btn("Make checklist",()=>show([...new Set(lines.map(x=>/^[☐☑]/.test(x)?x:"☐ "+x.replace(/^([-*•]|\d+[.)])\s+/,"")))].join("\n")),false,controls);
-  btn("Open tasks",()=>{
+  if(lines.some(x=>/^(☐|\[ \]|- \[ \])/.test(x)))btn("Open tasks",()=>{
     const tasks=lines.filter(x=>/^(☐|\[ \]|- \[ \])/.test(x));
     if(tasks.length)show([...new Set(tasks)].join("\n"));
     else status.textContent="No unchecked tasks in these notes.";
   },false,controls);
-  btn("Collect links",()=>{
+  if(/https?:\/\//.test(source))btn("Collect links",()=>{
     const links=[...new Set(source.match(/https?:\/\/[^\s<>"]+/g)||[])];
     if(links.length)show(links.join("\n"));
     else status.textContent="No web links in these notes.";
@@ -388,7 +398,7 @@ function boardAssistant(){
       info.textContent=source.length>12000?"Select fewer notes for AI (12,000 characters max).":"On-device AI is unavailable here.";
       return;
     }
-    info.textContent="Only the text shown above and your request go to the browser’s local model. It can draft text but cannot send messages or change your Board."+(availability==="available"?"":" The model download may use several GB.");
+    info.textContent="Your notes and request stay on this device."+(availability==="available"?"":" First use requires a download of several GB.");
     const input=el(out,"textarea");
     input.setAttribute("aria-label","Ask the assistant");
     input.placeholder="Turn these notes into a plan with next steps…";

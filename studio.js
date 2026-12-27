@@ -238,6 +238,15 @@ Object.assign(paths, {
   Edit: paths.Pencil,
   Send: paths.Arrow,
 });
+paths.Quick="M21 3 3 10l8 3 3 8zM11 13 21 3";
+paths.Split="M3 4h18v16H3zM12 4v16";
+paths.Board="M12 3l2.4 6.6L21 12l-6.6 2.4L12 21l-2.4-6.6L3 12l6.6-2.4z";
+paths.Received=paths.Download;
+paths.Full=paths.List;
+paths.Dashboard="M3 3h7v8H3zM14 3h7v5h-7zM3 15h7v6H3zM14 12h7v9h-7z";
+document.querySelectorAll(".heroActions button").forEach((button,index)=>{
+  button.insertAdjacentHTML("afterbegin",glyph(["Quick","Join","Dashboard"][index]));
+});
 ring.innerHTML = '<svg><use href="#logo"/></svg>';
 ring.onclick = () => pulse(ring);
 const avatars = [...scene.querySelectorAll(".people span")];
