@@ -178,8 +178,7 @@ button,input,select,textarea{font-family:inherit}
   dialog#panel.settings{border-radius:22px}
 }
 
-#board #boardProfile{position:fixed;top:21px;right:72px;width:42px;height:42px;display:grid;place-items:center;z-index:5;border:1px solid var(--hair);border-radius:50%;background:var(--panel);padding:0;box-shadow:var(--lift)}
-#board .right{right:124px}
+#board #boardProfile{display:grid;place-items:center;z-index:5;border:1px solid var(--hair);border-radius:50%;background:var(--panel);padding:0;box-shadow:var(--lift)}
 #panel .userIdentity{display:flex;gap:14px;align-items:center;margin:6px 0 18px}
 #panel .userIdentity .personAvatar{width:48px;height:48px;flex:none}
 .userIdentity strong,.userIdentity small{display:block;overflow-wrap:anywhere}
@@ -189,8 +188,6 @@ button,input,select,textarea{font-family:inherit}
 #panel .modeOptions button{margin:0;border:0;justify-content:center;padding:10px 4px;background:transparent;color:var(--ink)}
 #panel .modeOptions button[aria-pressed=true]{background:var(--panel);box-shadow:var(--lift);color:var(--accent)}
 @media(max-width:760px){
- #board #boardProfile{top:13px;right:54px;width:39px;height:39px}
- #board .right{right:100px}
  #board .left{max-width:calc(100vw - 275px)}
 }
 @media(max-width:385px){
@@ -200,8 +197,6 @@ button,input,select,textarea{font-family:inherit}
  #board .left{max-width:calc(100vw - 260px)}
 }
 @media(max-width:365px){
- #board #boardProfile{right:46px;width:35px;height:36px}
- #board .right{right:86px}
  #board .left{max-width:calc(100vw - 240px)}
 }
 
@@ -331,9 +326,6 @@ button,input,select,textarea{font-family:inherit}
 #board .together #presenceDock {padding:0 8px 0 0;min-width:38px;border-radius:18px}
 #board .together #boardProfile {width:40px}
 #board .together button:hover {background:var(--soft)}
-#board:has(.together) .right {right:72px}
-@media(max-width:760px){#board:has(.together) .right {right:54px}}
-@media(max-width:365px){#board:has(.together) .right {right:46px}}
 @media(max-width:760px){
   #peopleStack.together {top:64px;right:auto;left:50%;transform:translateX(-50%)}
   #board .together #boardProfile {width:35px}
@@ -673,8 +665,6 @@ body #feedbackTab:is(:hover,:focus-visible),body #panel #feedbackTab:is(:hover,:
 #board:is(.inlineSplit,.companion) .left{top:9px;left:12px;max-width:calc(100% - 282px)}
 #board:is(.inlineSplit,.companion) .right{top:9px;right:100px}
 #board:is(.inlineSplit,.companion) .right button{padding-inline:7px;min-width:34px}
-#board:is(.inlineSplit,.companion) #boardProfile{top:13px;right:54px;width:39px;height:39px}
-#board:is(.inlineSplit,.companion) #boardTheme{top:13px;right:9px;width:39px;padding:7px}
 #board:is(.inlineSplit,.companion) :is(#privacyControl,#clock){position:fixed;top:66px;left:12px;background:var(--panel);box-shadow:var(--shadow);padding:6px 11px;min-height:31px}
 #board:is(.inlineSplit,.companion) #clock{right:12px;left:auto}
 #board:is(.inlineSplit,.companion) #peopleStack.together{left:50%;top:62px;right:auto;transform:translateX(-50%)}
@@ -688,3 +678,34 @@ body #feedbackTab:is(:hover,:focus-visible),body #panel #feedbackTab:is(:hover,:
 #panel .assistantPanel button{justify-content:center}
 
 #splitRail button{min-width:38px;color:var(--ink);font-size:18px;line-height:1}
+
+/* One alignment context for the toolbar, avatar and appearance switch. */
+.boardAccount{--circle:42px;position:fixed;z-index:5;right:16px;top:16px;display:flex;align-items:center;gap:10px}
+#board .boardAccount .right{position:static}
+#board .boardAccount #peopleStack:not(.together) #boardProfile,
+#board .boardAccount #boardTheme{position:static;box-sizing:border-box;display:grid;place-items:center;min-width:0;min-height:0;width:var(--circle);height:var(--circle);border-radius:50%;padding:0}
+#board .boardAccount #boardTheme svg{margin:0;width:20px;height:20px}
+#peopleStack:not(.together) #chatShortcut{position:fixed;right:16px;top:80px;margin:0;display:inline-flex;align-items:center;border:1px solid var(--hair);background:var(--panel);box-shadow:var(--lift);height:38px}
+#peopleStack:not(.together) #chatShortcut[hidden]{display:none}
+#peopleStack:not(.together) #chatShortcut:hover{background:var(--soft)}
+#panel .chatWelcome p{color:var(--muted);line-height:1.55;margin:6px 0 20px}
+#panel .chatWelcome button{justify-content:center}
+@media(max-width:900px){.boardAccount{top:9px;right:9px;gap:7px;--circle:39px}}
+@media(max-width:385px){.boardAccount{gap:5px;right:5px;--circle:36px}}
+@media(max-width:760px){
+ #peopleStack:not(.together) #chatShortcut{top:64px;left:50%;right:auto;transform:translateX(-50%);height:34px;min-height:34px}
+}
+@media(max-width:449px){
+ #board #peopleStack.together{top:160px;right:auto;left:50%;transform:translateX(-50%)}
+}
+#board.inlineSplit .boardAccount{top:9px;right:9px;--circle:39px;gap:7px}
+#board.inlineSplit #peopleStack:not(.together) #chatShortcut{top:64px;left:50%;right:auto;transform:translateX(-50%);height:34px;min-height:34px}
+
+#chatShortcut[data-draft]:not([data-unread])::after{content:"";position:absolute;top:3px;right:4px;background:var(--accent);width:6px;height:6px;border-radius:50%}
+#peopleStack.together #chatShortcut{position:relative}
+#panel .chatComposer{display:flex;align-items:flex-end;gap:6px;padding:5px;background:var(--bg);border:1px solid var(--line);border-radius:22px}
+#panel .chatComposer:focus-within{border-color:var(--accent)}
+#panel .chatComposer textarea{flex:1;min-width:0;min-height:40px;padding:9px 10px;border:0;outline:none;background:transparent;box-shadow:none;resize:none;line-height:22px}
+#panel .chatComposer button{flex:none;display:grid;place-items:center;width:40px;height:40px;min-height:40px;padding:0;margin:0;border-radius:50%;font-size:0}
+#panel .chatComposer button svg{width:19px;height:19px;margin:0;color:inherit}
+@media(max-width:365px){#peopleStack:not(.together) #chatShortcut[data-unread]::before{display:none}}

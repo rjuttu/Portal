@@ -1175,6 +1175,10 @@ test("Avatar beside theme links to settings, display and installation",async t=>
     const positions=await q.evaluate(()=>["#board .left","#board .right","#boardProfile","#boardTheme"].map(s=>{
       const r=document.querySelector(s).getBoundingClientRect();return [r.left,r.right];
     }));
+    const centers=await q.evaluate(()=>["#board .right","#boardProfile","#boardProfile span","#boardTheme"].map(sel=>{
+      const r=document.querySelector(sel).getBoundingClientRect();return r.y+r.height/2;
+    }));
+    assert.ok(Math.max(...centers)-Math.min(...centers)<=0.5,JSON.stringify({width,centers}));
     assert.ok(positions.every(([left,right],i)=>left>=0&&right<=width&&(!i||left>=positions[i-1][1])),JSON.stringify({width,positions}));
   }
   const click=name=>q.locator("dialog").getByRole("button",{name,exact:true}).click();
@@ -1532,7 +1536,10 @@ test("Space chat carries plain text without adding tiles or retaining it after l
   const {a,p}=await pair(await setup(t,true));
   await a.keyboard.press("c");
   await a.getByLabel("Message the Space").fill("<b>Live only</b>");
-  await a.getByText("Send message",{exact:true}).click();
+  await a.keyboard.press("Escape");
+  await a.locator("#chatShortcut[data-draft]").click();
+  assert.equal(await a.getByLabel("Message the Space").inputValue(),"<b>Live only</b>");
+  await a.getByRole("button",{name:"Send message",exact:true}).click();
   await p.waitForFunction(()=>presenceDock.hasAttribute("data-unread"));
   await p.locator("#chatShortcut").click();
   assert.equal(await p.getByRole("log").locator("p").textContent(),"<b>Live only</b>");
@@ -1791,4 +1798,13 @@ test("Board menus follow the available work and split panes align",async t=>{
     assert.equal(first.y,other.y,selector);
     assert.equal(first.height,other.height,selector);
   }
+});
+
+test("Chat is discoverable on a private board without starting a session",async t=>{
+  const q=await (await setup(t))({viewport:{width:320,height:740}});
+  await q.locator("#chatShortcut").click({timeout:4000});
+  assert.equal(await q.evaluate(()=>!!state),false);
+  assert.ok(await q.getByText("Invite to this board",{exact:true}).isVisible());
+  await q.locator("#panel").getByRole("button",{name:"Join with code"}).click();
+  assert.ok(await q.getByLabel("Space code or link").isVisible());
 });

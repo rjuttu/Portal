@@ -88,7 +88,9 @@ peopleStack.id="peopleStack";
 peopleStack.setAttribute("role","group");
 peopleStack.setAttribute("aria-label","Space participants");
 const chatShortcut=btn("Chat",()=>spaceChat.open(),false,peopleStack);
-chatShortcut.hidden=true;
+chatShortcut.title="Space chat · C";
+chatShortcut.setAttribute("aria-keyshortcuts","C");
+chatShortcut.setAttribute("aria-haspopup","dialog");
 chatShortcut.id="chatShortcut";
 peopleStack.prepend(boardProfile,presenceDock);
 boardTheme.before(peopleStack);
@@ -146,7 +148,8 @@ function renderPresence() {
     if(!users.includes(id))others.splice(Number(avatar.dataset.slot),0,id);
   }
   presenceDock.hidden=!others.length;
-  chatShortcut.hidden=!others.some(id=>users.includes(id)&&boardPeer(id))||!boardPeer(state?.id)||!!state?.transferOnly;
+  const hasBoardPeer=users.some(id=>id!==state.id&&boardPeer(id));
+  chatShortcut.hidden=!!state && (!boardPeer(state.id)||(!hasBoardPeer&&(!!state.transferOnly||users.length>1)));
   peopleStack.classList.toggle("together",!!others.length);
   const color=state?.id ? personColor(state.id) : chosenPresenceColor || personPalette[6];
   const status=document.hidden || Date.now()-activityAt>=60000?"Idle":"Active";
@@ -322,6 +325,8 @@ const spaceChat = (() => {
   function updateBadge() {
     chatShortcut.toggleAttribute("data-unread",unread>0);
     chatShortcut.textContent=unread?"Chat · "+unread:"Chat";
+    chatShortcut.toggleAttribute("data-draft",!!draft);
+    chatShortcut.title=draft?"Chat · Unsent draft · C":"Space chat · C";
     presenceDock.toggleAttribute("data-unread", unread > 0);
     presenceDock.setAttribute("aria-description", unread ? unread+" unread chat messages" : "");
   }
@@ -371,12 +376,22 @@ const spaceChat = (() => {
     append(device(id),text.trim());
   }
   function open() {
-    if(!boardPeer(state?.id))return;
+    if(state&&!boardPeer(state.id))return;
+    const connected=state?.users.some(id=>id!==state.id&&boardPeer(id));
+    if(!connected&&!entries.length){
+      const empty=sheet("Space chat");
+      empty.className="chatWelcome";
+      el(empty,"p","Chat with the people on this board. Messages stay in this session and clear when you leave.");
+      if(!state||managesSpace())btn("Invite to this board",()=>sharing(),true,empty);
+      if(!state)btn("Join with code",()=>joinRoom(),false,empty);
+      return;
+    }
     const out=sheet("Space chat");
     out.className="spaceChat";
     unread=0;
     updateBadge();
-    el(out,"small","Connected Board members only, including viewers. Last 100 messages in this tab. Leaving clears your chat.");
+    const count=state.users.filter(id=>boardPeer(id)).length;
+    el(out,"small",count+" board member"+(count===1?"":"s")+" · Viewers can read along. This tab keeps the last 100 messages until you leave.");
     const list=el(out,"section");
     list.setAttribute("role","log");
     list.setAttribute("aria-label","Space messages");
@@ -392,9 +407,15 @@ const spaceChat = (() => {
     list.onscroll=()=>{
       if(list.scrollHeight-list.clientHeight-list.scrollTop<32)latest.hidden=true;
     };
-    if(!canWrite(state.id))el(out,"p","View only · Ask the host for Comment access to reply.");
+    if(!connected){
+      el(out,"small","You’re the only board member here.");
+      if(managesSpace())btn("Invite to this board",()=>sharing(),true,out);
+    }else if(!canWrite(state.id))el(out,"p","View only · Ask the host for Comment access to reply.");
     else {
-      const input=el(out,"textarea");
+      const composer=el(out,"div");
+      composer.className="chatComposer";
+      const input=el(composer,"textarea");
+      input.rows=1;
       input.setAttribute("aria-label","Message the Space");
       input.placeholder="Message the Space";
       input.maxLength=1000;
@@ -419,14 +440,21 @@ const spaceChat = (() => {
         sentTimes.push(now);
         append("You",text,true);
         status.textContent="Queued for "+count+" of "+targets.length+" other Board members.";
-        input.value=draft="";
+        input.value=draft="";updateBadge();
         send.disabled=true;
         input.focus({preventScroll:true});
       },true);
+      composer.append(send);
+      send.title="Send message";
+      send.insertAdjacentHTML("beforeend",glyph("Quick"));
       send.disabled=!draft.trim();
-      input.oninput=()=>{draft=input.value;send.disabled=!draft.trim()};
+      input.oninput=()=>{draft=input.value;send.disabled=!draft.trim();status.textContent="";updateBadge()};
+      const size=()=>{input.style.height="auto";input.style.height=Math.min(130,input.scrollHeight+2)+"px"};
+      input.addEventListener("input",size);
+      send.addEventListener("click",size);
+      size();
       input.onkeydown=e=>{
-        if(e.key==="Enter" && !e.shiftKey && !e.isComposing){e.preventDefault();send.click()}
+        if(e.key==="Enter" && !e.shiftKey && !e.isComposing && !e.repeat){e.preventDefault();send.click()}
       };
     }
     list.scrollTop=list.scrollHeight;
@@ -790,7 +818,7 @@ function connect(m) {
     const oldChatRole=state?.roles?.[state?.id];
     state = m;
     if(!boardPeer(m.id))spaceChat.clear();
-    else if(spaceChat.visible() && oldChatRole!==m.roles?.[m.id])spaceChat.open();
+    else if(panel.open && (spaceChat.visible()||bodyPanel.classList.contains("chatWelcome")) && (change||oldChatRole!==m.roles?.[m.id]))spaceChat.open();
     if(watched && m.users?.includes(watched))labelFrame(watched);
     if (m.applicantId && m.resume) warmConnection(m.applicantId);
     if (panel.open && heading.textContent === "Manage users" && change)
