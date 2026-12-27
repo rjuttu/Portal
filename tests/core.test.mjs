@@ -237,6 +237,8 @@ test("Quick Send scope survives regeneration and cannot be widened at approval",
  const id=state.users[1];
  assert.equal(state.roles[id],"Transfer");
  assert.equal((await host({access:{[id]:"Edit"}})).state.roles[id],"Transfer");
+ await host({depart:true});
+ assert.ok((await receiver()).error);
 });
 
 test("Decline invalidates the invitation and stale approval cannot admit a replacement",async t=>{
@@ -252,4 +254,43 @@ test("Decline invalidates the invitation and stale approval cannot admit a repla
   const stale=await host({approve:pending.state.words});
   assert.equal(stale.state.users.length,1);
   assert.equal(stale.state.pending,replacement.state.words);
+});
+
+test("Departure ranks access before admission order and excludes transfer recipients",async t=>{
+  const base=await start(t);
+  const host=client(base), guests=[];
+  let state=(await host({create:true})).state;
+  for(const role of ["View","Comment","Edit","Owner","Edit"]){
+    const guest=client(base);
+    guests.push(guest);
+    const {words}=(await guest({join:state.code})).state;
+    await host({approve:words,admitRole:role});
+    state=(await host({invite:true})).state;
+  }
+  await host({depart:true});
+  for(const i of [3,2,4,1,0]){
+    const {state}=await guests[i]();
+    assert.equal(state.resume,true);
+    assert.equal(state.users[0],state.id);
+    await guests[i]({depart:true});
+  }
+});
+
+test("A missed departure beacon preserves a live Board and closes the old invitation",async t=>{
+  const base=await start(t),host=client(base),guest=client(base);
+  const {state}=await host({create:true});
+  const pending=await guest({join:state.code});
+  await host({approve:pending.state.words,admitRole:"Comment"});
+  const invite=(await host({invite:true})).state.code;
+  const now=Date.now();
+  t.mock.method(Date,"now",()=>now+60000);
+  await guest();
+  Date.now.mock.mockImplementation(()=>now+91000);
+  const owner=(await guest()).state;
+  assert.equal(owner.resume,true);
+  assert.equal(owner.users.length,1);
+  assert.ok((await host()).error);
+  assert.ok((await client(base)({join:invite})).error);
+  Date.now.mock.mockImplementation(()=>now+190000);
+  assert.ok((await guest()).error);
 });

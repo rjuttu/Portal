@@ -1,4 +1,15 @@
 const ttl = 90000;
+// Keep admission order within each access level. Recipients cannot inherit a Board.
+function nextHost(users){
+  for(const role of ["Owner","Edit","Comment","View"]){
+    const member=users.find(p=>p.role===role);
+    if(member)return member;
+  }
+}
+function promote(users,member){
+  users.unshift(...users.splice(users.indexOf(member),1));
+  member.role="Host";
+}
 export const maxSpaceMembers = 32, inviteMinutes = 5;
 const presenceColors = ["#7545d3","#c45c13","#08775e","#2765c4","#b52c68","#657321","#087e91","#9850a4","#5c4ac7","#8b39d1","#aa398f","#d04762","#b74330","#b35b20","#946218","#76651a","#4c792d","#23834e","#087867","#087f83","#08719e","#2861a8","#4053b9","#6549a5","#774994","#874d78","#93534e","#735d42","#50687c","#426f69","#5b6585","#535366"];
 const validColor = color => typeof color === "string" && /^#[0-9a-f]{6}$/i.test(color);
@@ -202,8 +213,8 @@ export async function signal(request, DB, binaryFrames = null) {
       if (!row || row.expires <= now)
         return fail(id ? stale : "Invitation unavailable.");
       s = JSON.parse(row.value);
-      if ((s.end && s.end <= now) || s.users[0].seen + ttl <= now)
-        return fail(stale);
+      if (s.end && s.end <= now)return fail(stale);
+      const expiredHost=s.users[0].seen + ttl <= now;
       const lock = () => {
         s.code = null;
         s.pending = null;
@@ -221,6 +232,12 @@ export async function signal(request, DB, binaryFrames = null) {
         }
         return true;
       });
+      if(expiredHost){
+        const successor=nextHost(s.users);
+        if(!successor)return fail(stale);
+        promote(s.users,successor);
+        lock();
+      }
       if (!id) {
         if (!s.code || s.pending || s.users.length >= maxSpaceMembers)
           return fail("Invitation unavailable or busy.");
@@ -265,7 +282,8 @@ export async function signal(request, DB, binaryFrames = null) {
           changed = true;
         }
         if (m.depart) {
-          if (host && !s.users.slice(1).some(p => ["Owner","Edit"].includes(p.role))) {
+          const successor=host && nextHost(s.users.slice(1));
+          if (host && !successor) {
             await DB.batch([
               run("DELETE FROM spaces WHERE id=?", id),
               run("DELETE FROM spaces WHERE id LIKE ?", "relay:" + id + ":%"),
@@ -276,10 +294,7 @@ export async function signal(request, DB, binaryFrames = null) {
           else {
             s.users = s.users.filter(p => p !== user);
             if (host) {
-              const owner=s.users.findIndex(p=>p.role==="Owner");
-              const next = owner>=0 ? owner : s.users.findIndex(p=>p.role==="Edit");
-              if (next > 0) s.users.unshift(...s.users.splice(next,1));
-              s.users[0].role = "Host";
+              promote(s.users,successor);
               lock();
             }
           }
@@ -419,7 +434,7 @@ export async function signal(request, DB, binaryFrames = null) {
     if (changed) {
       const expiry = Math.min(
         s.end || Number.MAX_SAFE_INTEGER,
-        s.users[0].seen + ttl,
+        Math.max(...s.users.filter(p=>p.role!=="Transfer").map(p=>p.seen)) + ttl,
       );
       const result = await (
         row.rev === -1

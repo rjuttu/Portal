@@ -1,3 +1,4 @@
+const boardWidth=()=>window.portalPaneWidth||window.innerWidth;
 // Bind static controls before feature modules customize their behavior.
 const pageCommands = {
   dashboard: (event) => { event.preventDefault();dashboard(); },
@@ -167,7 +168,7 @@ let items = [],
   editing,
   serial = 0;
 const chosen = () => items.filter((i) => sel.has(i.id)),
-  center = () => [innerWidth / 2, innerHeight / 2];
+  center = () => [boardWidth() / 2, innerHeight / 2];
 const point = ([x, y]) => [(x - ox) / z, (y - oy) / z];
 const crop = (n, min, max) => Math.min(max, Math.max(min, n));
 function updateTabTitle(){
@@ -178,6 +179,7 @@ boardTitle.addEventListener("input",updateTabTitle);
 boardTitle.addEventListener("blur",updateTabTitle);
 function route() {
   notice.hidden = true;
+  if(location.pathname!=="/board")window.minimizePane?.();
   board.hidden = location.pathname != "/board";
   home.hidden = !board.hidden;
   document.body.style.overflow = board.hidden ? "" : "hidden";
@@ -235,7 +237,7 @@ function view() {
   if(overview && !listing){
     const bounds=boardBounds(items);
     z=Math.min(.25,bounds?.scale??.25);
-    ox=innerWidth/2-(bounds?.cx??innerWidth/2)*z;
+    ox=boardWidth()/2-(bounds?.cx??boardWidth()/2)*z;
     oy=innerHeight/2-(bounds?.cy??innerHeight/2)*z;
   }
   world.style.transform = listing
@@ -304,7 +306,7 @@ function focusItems(group) {
   }
   const bounds = boardBounds(group);
   z = bounds.scale;
-  ox = innerWidth / 2 - bounds.cx * z;
+  ox = boardWidth() / 2 - bounds.cx * z;
   oy = innerHeight / 2 - bounds.cy * z;
   paint();
 }
@@ -324,7 +326,7 @@ function boardBounds(group) {
     cx: (l + r) / 2,
     cy: (t + b) / 2,
     scale: Math.min(
-      (innerWidth - 48) / Math.max(1, r - l),
+      (boardWidth() - 48) / Math.max(1, r - l),
       Math.max(40, innerHeight - 260) / Math.max(1, b - t),
       1,
     ),
@@ -659,9 +661,9 @@ function paint(preserveEditor = false) {
           r.bottom > innerHeight - 70 ||
           r.top < 80 ||
           r.left < 0 ||
-          r.right > innerWidth
+          r.right > boardWidth()
         ) {
-          ox = innerWidth / 2 - (i.x + i.w / 2) * z;
+          ox = boardWidth() / 2 - (i.x + i.w / 2) * z;
           oy = innerHeight / 2 - (i.y + i.h / 2) * z;
           view();
         }
@@ -733,7 +735,7 @@ function add(values, at, write = false) {
   enter();
   commit();
   const [x, y] = point(at || last || center()),
-    cols = Math.max(1, Math.floor((innerWidth - 32) / (265 * z)));
+    cols = Math.max(1, Math.floor((boardWidth() - 32) / (265 * z)));
   const used = values.some(v=>typeof v==="string") ? new Set(items.map(t => t.name)) : null;
   const group = values.map((v, k) =>
     make(v, x - 122 + (k % cols) * 265, y - 96 + Math.floor(k / cols) * 212, used),
@@ -745,7 +747,7 @@ function add(values, at, write = false) {
     const free=([dx,dy])=>!occupied.some(i=>
       left+dx<i.x+i.w+16 && left+dx+width+16>i.x &&
       top+dy<i.y+i.h+16 && top+dy+height+16>i.y);
-    const visible=([dx,dy])=>(left+dx)*z+ox>=8 && (left+dx+width)*z+ox<=innerWidth-8 &&
+    const visible=([dx,dy])=>(left+dx)*z+ox>=8 && (left+dx+width)*z+ox<=boardWidth()-8 &&
       (top+dy)*z+oy>=96 && (top+dy+height)*z+oy<=innerHeight-90;
     const options=[[width+20,0],[-width-20,0],[0,height+20],[0,-height-20]];
     if(!free([0,0])){
@@ -766,7 +768,7 @@ function add(values, at, write = false) {
     group.some(
       (i) =>
         i.x * z + ox < 0 ||
-        (i.x + i.w) * z + ox > innerWidth ||
+        (i.x + i.w) * z + ox > boardWidth() ||
         i.y * z + oy < 90 ||
         (i.y + i.h) * z + oy > innerHeight - 90,
     )
@@ -1533,9 +1535,9 @@ function popup(anchor) {
   panel.style.setProperty(
     "--px",
     crop(
-      anchor?.clientX ?? anchor?.left ?? (innerWidth - r.width) / 2,
+      anchor?.clientX ?? anchor?.left ?? (boardWidth() - r.width) / 2,
       8,
-      innerWidth - r.width - 8,
+      boardWidth() - r.width - 8,
     ) + "px",
   );
   panel.style.setProperty(
@@ -1577,6 +1579,7 @@ function keyGuide() {
     ["Ctrl / ⌘ Shift Z · Ctrl Y", "Redo"],
     ["Backspace · Delete", "Remove selection"],
     ["A", "Open Add menu"],
+    ["C", "Chat with Board members"],
     ["+ / −", "Zoom in / out"],
     ["0", "Fit everything"],
     ["Ctrl / ⌘ F", "Search Board"],
@@ -1694,6 +1697,9 @@ function more() {
     fn();
   };
   btn("Quick Send", quickSend);
+  spaceChat.action();
+  btn("Board assistant",boardAssistant);
+  if(!window.frameElement?.dataset.pane)btn("Split view",showSplit);
   btn("Received",()=>receivedItems());
   btn("Library", library);
   btn("Dashboard", dashboard);
@@ -1774,6 +1780,9 @@ function searchBoard(quick = false) {
     ["Privacy","Space settings",settingsPanel],
     ["Search", "Open Library", library],
     ["Send", "Quick Send", quickSend],
+    ["Write","Board assistant",boardAssistant],
+    ...(!chatShortcut.hidden?[["Person","Space chat",spaceChat.open]]:[]),
+    ...(!window.frameElement?.dataset.pane?[["Dashboard","Split view",showSplit]]:[]),
     ["Download","Received items",()=>receivedItems()],
     ["Write", "New note", () => add([""], null, true)],
     ["Attach", "Attach files", () => picker.click()],
@@ -2147,9 +2156,12 @@ onkeyup = (e) => {
   if (e.key === " ") space = false;
 };
 onkeydown = (e) => {
-  if (board.hidden || panel.open || e.isComposing || editable(e)) return;
+  if (board.hidden || board.inert || panel.open || e.isComposing || editable(e)) return;
   const cmd = e.ctrlKey || e.metaKey,
     k = e.key.toLowerCase();
+  if(!cmd&&!e.altKey&&!e.repeat&&k==="c"&&!chatShortcut.hidden&&!gesture){
+    e.preventDefault();spaceChat.open();return;
+  }
   if (k === "escape") {
     if (gesture) {
       if (gesture.before) items = gesture.before;

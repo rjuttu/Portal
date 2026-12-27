@@ -113,6 +113,7 @@ const feedbackContent=document.getElementById("feedbackContent");
 feedbackWindow.remove();
 feedbackWindow.onkeydown=e=>e.stopPropagation();
 function positionFeedback(){
+  if(window.frameElement?.id==="sideBoard"){feedbackDock.remove();return}
   const parent=panel.open?panel:document.body;
   if(feedbackDock.parentNode!==parent)parent.append(feedbackDock);
   if(feedbackDock.showPopover && !feedbackDock.matches(":popover-open"))feedbackDock.showPopover();

@@ -87,7 +87,10 @@ const peopleStack=el(board,"div");
 peopleStack.id="peopleStack";
 peopleStack.setAttribute("role","group");
 peopleStack.setAttribute("aria-label","Space participants");
-peopleStack.append(boardProfile,presenceDock);
+const chatShortcut=btn("Chat",()=>spaceChat.open(),false,peopleStack);
+chatShortcut.hidden=true;
+chatShortcut.id="chatShortcut";
+peopleStack.prepend(boardProfile,presenceDock);
 boardTheme.before(peopleStack);
 homeProfile.onclick=boardProfile.onclick=userMenu;
 presenceDock.onclick=()=>{
@@ -109,9 +112,11 @@ function personAvatar(id, color, status) {
   const initials=label.trim().split(/\s+/u).slice(0,2)
     .map(word=>Array.from(word)[0]).join("").toUpperCase();
   node.textContent=Array.from(initials).slice(0,2).join("")||"•";
-  node.append(document.createElement("i"));
-  node.dataset.status = status;
-  node.title = label + " · " + status;
+  if(status){
+    node.append(document.createElement("i"));
+    node.dataset.status = status;
+  }
+  node.title = status ? label+" · "+status : label;
   node.setAttribute("aria-hidden", "true");
   return node;
 }
@@ -141,16 +146,17 @@ function renderPresence() {
     if(!users.includes(id))others.splice(Number(avatar.dataset.slot),0,id);
   }
   presenceDock.hidden=!others.length;
+  chatShortcut.hidden=!others.some(id=>users.includes(id)&&boardPeer(id))||!boardPeer(state?.id)||!!state?.transferOnly;
   peopleStack.classList.toggle("together",!!others.length);
   const color=state?.id ? personColor(state.id) : chosenPresenceColor || personPalette[6];
   const status=document.hidden || Date.now()-activityAt>=60000?"Idle":"Active";
-  const localKey=JSON.stringify([alias,color,status]);
+  const localKey=JSON.stringify([alias,color,others.length?status:null]);
   if(homeProfile.dataset.key!==localKey){
     homeProfile.dataset.key=localKey;
     homeProfile.title=alias+" · Edit profile";
-    homeProfile.replaceChildren(personAvatar("you",color,status));
+    homeProfile.replaceChildren(personAvatar("you",color));
     boardProfile.title=alias+" · Your profile";
-    boardProfile.replaceChildren(personAvatar("you",color,status));
+    boardProfile.replaceChildren(personAvatar("you",color,others.length?status:null));
   }
 
   const statuses = users.map(personStatus);
@@ -218,8 +224,8 @@ function updateViewFrame(){
   if(initialFrame && !overview && !listing){
     initialFrame=false;
     priorCamera={z,ox,oy};
-    z=Math.min(z,(innerWidth-48)/w,Math.max(48,innerHeight-280)/h);
-    ox=innerWidth/2-(x+w/2)*z;oy=innerHeight/2-(y+h/2)*z;
+    z=Math.min(z,(boardWidth()-48)/w,Math.max(48,innerHeight-280)/h);
+    ox=boardWidth()/2-(x+w/2)*z;oy=innerHeight/2-(y+h/2)*z;
     frameCamera={z,ox,oy};view();return;
   }
   Object.assign(viewFrame.style,{left:left+"px",top:top+"px",width:w*z+"px",height:h*z+"px"});
@@ -250,7 +256,7 @@ function viewMessage(p,id,m){
     if(now-(p.lastViewRequest??-Infinity)<250 || p.dc.bufferedAmount>32768)return;
     p.lastViewRequest=now;
     const bounds=shareView&&!board.hidden&&!listing&&!document.hidden&&!reconnecting ?
-      [-ox/z,-oy/z,innerWidth/z,innerHeight/z] : null;
+      [-ox/z,-oy/z,boardWidth()/z,innerHeight/z] : null;
     try{p.dc.send(JSON.stringify({viewBounds:bounds}))}catch{}
     return;
   }
@@ -271,9 +277,9 @@ function positionCursor(p) {
   if (!p.cursorNode) return;
   const [x,y] = p.cursorPosition;
   const left = x*z+ox, top = y*z+oy;
-  p.cursorNode.hidden = listing || left<0 || top<0 || left>=innerWidth || top>=innerHeight;
+  p.cursorNode.hidden = listing || left<0 || top<0 || left>=boardWidth() || top>=innerHeight;
   p.cursorNode.style.transform = "translate("+left+"px,"+top+"px)";
-  p.cursorNode.classList.toggle("flip", left > innerWidth - 148);
+  p.cursorNode.classList.toggle("flip", left > boardWidth() - 148);
 }
 function receiveCursor(p,id,xy) {
   if (!boardPeer(id) || !p.previews || peers.get(id)!==p) return;
@@ -314,6 +320,8 @@ const spaceChat = (() => {
   let unread = 0, draft = "";
   const visible = () => panel.open && bodyPanel.classList.contains("spaceChat");
   function updateBadge() {
+    chatShortcut.toggleAttribute("data-unread",unread>0);
+    chatShortcut.textContent=unread?"Chat · "+unread:"Chat";
     presenceDock.toggleAttribute("data-unread", unread > 0);
     presenceDock.setAttribute("aria-description", unread ? unread+" unread chat messages" : "");
   }
@@ -351,7 +359,7 @@ const spaceChat = (() => {
     }else if(!mine){
       unread=Math.min(100,unread+1);
       updateBadge();
-      if(unread===1 && !panel.open)say("New message · Open People → Space chat");
+      if(unread===1 && !panel.open)say("New message · Open Chat");
     }
   }
   function receive(p,id,text) {
@@ -422,6 +430,7 @@ const spaceChat = (() => {
       };
     }
     list.scrollTop=list.scrollHeight;
+    if(matchMedia("(pointer:fine)").matches)out.querySelector("textarea")?.focus({preventScroll:true});
   }
   function action(){
     if(boardPeer(state?.id) && !state.transferOnly)btn(unread?"Space chat · "+unread+" unread":"Space chat",open);
@@ -473,7 +482,7 @@ function userMenu(){
   const avatar=el(row,"div");
   avatar.className="editableAvatar";
   const color=state?.id ? personColor(state.id) : chosenPresenceColor||personPalette[6];
-  avatar.append(personAvatar("you",color,"Active"));
+  avatar.append(personAvatar("you",color));
   const label=el(row,"div");
   el(label,"strong",state?.users ? device(state.id) : alias);
   el(label,"small",state?.users ? (state.id===state.users[0]?"Owner":accessLabel(state.roles?.[state.id]))+" · "+boardTitle.value : "Local profile");
@@ -520,13 +529,13 @@ function profilePanel(returnTo = presencePanel) {
   out.className = "profilePanel";
   let color = state?.id ? personColor(state.id) : chosenPresenceColor || personPalette[6];
   const preview = el(out, "div"); preview.className = "profilePreview";
-  preview.append(personAvatar(state?.id || "you", color, "Active"));
+  preview.append(personAvatar(state?.id || "you", color));
   const name = field("Username", alias);
   name.maxLength = 32;
   el(out,"h3","Profile color");
   profileSwatches(out,color,c=>{
     color=c;
-    preview.replaceChildren(personAvatar(state?.id || "you",color,"Active"));
+    preview.replaceChildren(personAvatar(state?.id || "you",color));
   });
   const controls=el(out,"div");
   controls.className="profileControls";
@@ -595,7 +604,7 @@ function updatePresence() {
 for (const event of ["pointerdown", "pointermove", "keydown", "touchstart"])
   window.addEventListener(event, () => {
     if (Date.now() - activityAt > 1000) activityAt = Date.now();
-    if (lastPresence === "Idle" || homeProfile.firstChild?.dataset.status==="Idle") updatePresence();
+    if (lastPresence === "Idle" || boardProfile.firstChild?.dataset.status==="Idle") updatePresence();
   }, {passive: true});
 document.addEventListener("visibilitychange", () => {
   if (!document.hidden) activityAt = Date.now();
@@ -606,7 +615,7 @@ function nameControl(back = sharing, joining = false) {
   const button = btn("", () => profilePanel(back));
   button.className = "profileLink";
   button.title = "Edit your profile";
-  button.append(personAvatar(state?.id || "you", chosenPresenceColor || (state?.id ? personColor(state.id) : personPalette[6]), "Active"));
+  button.append(personAvatar(state?.id || "you", chosenPresenceColor || (state?.id ? personColor(state.id) : personPalette[6])));
   el(button, "strong", alias);
   el(button, "span", joining ? "Guest" : state?.resume ? "Owner" : accessLabel(state?.roles?.[state?.id])).className = "roleTag";
 }
@@ -973,7 +982,7 @@ function switchRoom(request) {
   if (state || items.length || past.length)
     departure("Switch spaces?", "Switch spaces", proceed,
       "Your current board will be saved on this device. The new space opens with its own board." +
-      (state?.resume && state.users.length > 1 ? (state.users.slice(1).some(id=>["Owner","Edit"].includes(state.roles[id]))?" Control passes to another owner or editor.":" The Space will end for everyone.") : ""));
+      (state?.resume && state.users.length > 1 ? (state.users.slice(1).some(id=>["Owner","Edit","Comment","View"].includes(state.roles[id]))?" Ownership passes to the longest-standing member with the highest access.":" The Space will end for everyone.") : ""));
   else proceed();
 }
 let workspaceSwitching = false;
@@ -1155,6 +1164,12 @@ function roomInfo() {
   btn("Settings", settingsPanel);
   const host = !!state.resume;
 
+  if(host){
+    const ids=state.users.slice(1);
+    const next=["Owner","Edit","Comment","View"].map(role=>ids.find(id=>state.roles[id]===role)).find(Boolean);
+    if(next)btn("Leave",()=>departure("Leave space?","Leave space",()=>changeWorkspace(),
+      device(next)+" is next in line for ownership. Access level comes first, then join order. The current invitation will close."),false,out);
+  }
   btn(
     host ? "End space" : "Leave",
     () =>
@@ -1676,7 +1691,7 @@ function receive(value, m, x) {
   if(!latest.hidden && latest.hasAttribute("aria-label"))return;
   latest.removeAttribute("aria-label");
   const outside=ox+i.x*z<0 || oy+i.y*z<90 ||
-    ox+(i.x+i.w)*z>innerWidth || oy+(i.y+i.h)*z>innerHeight-90;
+    ox+(i.x+i.w)*z>boardWidth() || oy+(i.y+i.h)*z>innerHeight-90;
   latest.hidden=listing || (i.ink && !outside);
   latest.textContent = i.ink
     ? "Show latest drawing ↗︎"

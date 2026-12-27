@@ -590,24 +590,73 @@ button,button::before,button::after,[role="button"]{font-variant-emoji:text}
 #feedbackWindow{border:1px solid var(--hair);border-radius:24px;box-shadow:0 16px 58px #09051b30;background:var(--panel)}
 #feedbackWindow .row button{width:40px;height:40px;display:grid;place-items:center;background:var(--soft);color:var(--accent);border:0;border-radius:50%;padding:0;font-size:22px}
 body #feedbackTab,body #panel #feedbackTab{
- position:fixed;inset:clamp(30px,var(--dock-y,56%),calc(100dvh - 30px)) 0 auto auto;
+ position:fixed;inset:clamp(58px,var(--dock-y,56%),calc(100dvh - 58px)) 0 auto auto;
  transform:translateY(-50%);margin:0;padding:0;z-index:20;box-sizing:border-box;
- width:26px;height:44px;min-height:0;min-width:0;border:1px solid var(--hair);border-right:0;
+ width:30px;height:96px;flex-direction:column;min-height:0;min-width:0;border:1px solid var(--hair);border-right:0;
  border-radius:14px 0 0 14px;align-items:center;justify-content:center;gap:6px;
  background:color-mix(in srgb,var(--panel) 94%,transparent);color:var(--accent);box-shadow:var(--lift);
  cursor:pointer;touch-action:none;user-select:none;font:600 13px "Portal Sans",sans-serif
 }
 #feedbackTab:popover-open{display:flex}
 #feedbackTab svg,#panel #feedbackTab svg{width:16px;height:16px;margin:0;flex:none;color:inherit}
-#feedbackTab span{display:none}
+#feedbackTab span{display:block;writing-mode:vertical-rl;font-size:11px;letter-spacing:.02em}
 #feedbackTab[data-draft]::after{content:"";position:absolute;top:4px;right:4px;width:6px;height:6px;border-radius:50%;background:var(--accent)}
-@media(hover:hover){
- body #feedbackTab:is(:hover,:focus-visible),body #panel #feedbackTab:is(:hover,:focus-visible){width:108px;background:var(--panel)}
- #feedbackTab:is(:hover,:focus-visible) span{display:inline}
-}
+body #feedbackTab:is(:hover,:focus-visible),body #panel #feedbackTab:is(:hover,:focus-visible){background:var(--soft);color:var(--ink)}
+#chatShortcut::before{content:"";display:inline-block;width:15px;height:15px;vertical-align:-2px;margin-right:6px;background:currentColor;clip-path:polygon(0 5%,100% 5%,100% 77%,48% 77%,18% 100%,18% 77%,0 77%)}
+#peopleStack #chatShortcut{white-space:nowrap}
+#peopleStack #chatShortcut[data-unread]{background:var(--deep,#6740cc);color:white}
+@media(max-width:500px){#peopleStack #chatShortcut{padding-inline:9px;font-size:13px}}
 @media(max-width:520px){#feedbackWindow{border-radius:24px 24px 0 0}}
 
 #panel .noteSummary{display:grid;gap:14px}
 #panel .noteSummary :is(button,p,small,progress){margin:0;line-height:1.5}
 #panel .noteSummary button,#panel .spaceChat .latestChat{justify-content:center;width:100%}
 #panel .spaceChat .latestChat{margin:0;color:var(--accent);background:var(--soft)}
+
+#home .heroActions button,#home .heroActions .boardEntry{flex-direction:column;gap:3px;padding:12px 18px;border-radius:18px;min-height:68px}
+#home .heroActions .boardEntry{background:var(--panel);border:1px solid var(--hair);color:var(--ink);box-shadow:var(--lift)}
+#home .heroActions small{font-size:12px;font-weight:500;color:var(--muted)}
+#home .heroActions .primary small{color:white}
+@media(max-width:560px){
+ #home .heroActions{display:grid;grid-template-columns:1fr;max-width:340px}
+ #home .heroActions button,#home .heroActions .boardEntry{flex-direction:row;justify-content:space-between;min-height:48px;padding:10px 14px}
+}
+#demo .people span:nth-child(2),#demo .token[data-owner="1"]{--guest:var(--guest1,#08775e)}
+#demo .people span:nth-child(3),#demo .token[data-owner="2"]{--guest:var(--guest2,#a63d08)}
+#demo .people span:nth-child(n+2){background:var(--guest);color:white}
+#demo .scene .token:is([data-owner="1"],[data-owner="2"]) span{color:var(--guest);background:color-mix(in srgb,var(--guest) 11%,white);border-color:color-mix(in srgb,var(--guest) 25%,white)}
+#chatShortcut{border-radius:24px;background:var(--soft);color:var(--accent);padding:0 12px;min-height:36px;margin-right:3px;font-weight:650}
+#chatShortcut[hidden]{display:none}
+#board.inlineSplit{position:fixed;inset:0 auto 0 0;width:var(--pane);contain:layout paint;overflow:hidden}
+#board.inlineSplit .left{max-width:calc(100% - 334px);overflow:auto}
+#board.inlineSplit #boardTitle{min-width:42px;width:78px}
+#board.inlineSplit .bottom{max-width:calc(100% - 100px);overflow:auto}
+#board.inlineSplit #surface{width:100%}
+#sideBoard{position:fixed;inset:0 0 0 auto;width:calc(100% - var(--pane) - 10px);height:100%;border:0;background:var(--bg);z-index:15}
+#splitRail{position:fixed;left:var(--pane);top:0;bottom:0;width:10px;background:var(--line);z-index:16;cursor:col-resize;touch-action:none;display:grid;place-content:center}
+#splitRail:before{content:"";width:4px;height:48px;border-radius:8px;background:var(--muted)}
+#splitRail button{position:absolute;top:18%;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--hair);border-radius:24px;box-shadow:var(--lift);width:38px;height:38px;padding:0}
+#splitRail[hidden],#sideBoard[hidden],body:has(#board[hidden]) :is(#splitRail,#sideBoard){display:none}
+@media(max-width:1099px){
+ #splitRail{top:auto;left:50%;transform:translateX(-50%);bottom:82px;width:auto;height:auto;border-radius:32px;cursor:auto}
+ #splitRail:before{display:none}
+ #splitRail button{position:static;transform:none;width:auto;padding:0 16px}
+ #sideBoard{width:100%}
+}
+
+.assistantPanel textarea,.assistantPanel pre{width:100%;border-radius:14px;background:var(--soft);color:var(--ink);border:1px solid var(--line);padding:14px;font:inherit;white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto}
+.assistantPanel textarea{min-height:110px;resize:vertical}
+.assistantPanel small{display:block;color:var(--muted);line-height:1.5;margin-block:10px}
+.assistantPanel summary{cursor:pointer;color:var(--accent);margin-bottom:12px}
+.assistantPanel [hidden]{display:none!important}
+
+#board.inlineSplit #artbar{top:82px;left:50%;right:auto;translate:none;transform:translateX(-50%);flex-direction:row;max-width:95%;overflow:auto}
+#board.inlineSplit:has(.together) #artbar{top:134px}
+#board.inlineSplit .right button{padding-inline:7px;min-width:34px}
+#board.inlineSplit .left{max-width:calc(100% - 338px)}
+#splitRail button{min-width:38px;color:var(--ink);font-size:18px;line-height:1}
+@media(min-width:561px){
+ #home .heroActions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));width:calc(100% - 22px);max-width:550px}
+ #home .heroActions button,#home .heroActions .boardEntry{padding:10px 4px;font-size:14px}
+ #home .heroActions small{font-size:11px;white-space:normal}
+}

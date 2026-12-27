@@ -1501,46 +1501,40 @@ test("Every profile theme has distinct readable surfaces and identical geometry"
   }
 });
 
-test("Split view keeps two Boards separate across resize and reload",async t=>{
+test("Split view keeps the original Board alive and opens only one extra pane",async t=>{
   const q=await (await setup(t))({viewport:{width:1240,height:810}});
   await q.evaluate(async()=>{await portalWorkspaces.ready;add(["Primary only"]);dashboard()});
   await q.getByRole("button",{name:"Split view",exact:true}).click();
-  const popup=q.context().waitForEvent("page");
-  await q.getByText("Open split view",{exact:true}).click();
-  const split=await popup;
-  await split.setViewportSize({width:1240,height:810});
-  const frames=async()=>{
-    await split.waitForFunction(()=>[...document.querySelectorAll("iframe")].filter(f=>f.contentWindow.portalWorkspaces).length===2);
-    const panes=split.frames().filter(f=>f.parentFrame()===split.mainFrame());
-    for(const f of panes)await f.evaluate(()=>portalWorkspaces.ready);
-    return panes;
-  };
-  let i=0;
-  for(const f of await frames()){
-    assert.equal(await f.evaluate(()=>items.length),0);
-    await f.evaluate(n=>add(["Pane "+n]),++i);
-  }
-  await split.locator("#divider").press("ArrowRight");
-  assert.equal(await split.locator("#divider").getAttribute("aria-valuenow"),"55");
-  await split.setViewportSize({width:390,height:844});
-  await split.locator("button[data-view=both]").waitFor({state:"hidden"});
-  await split.getByText("Second",{exact:true}).click();
-  assert.equal(await split.locator("iframe:visible").count(),1);
-  await split.waitForFunction(()=>localStorage.getItem("portal-current-workspace-split-first") && localStorage.getItem("portal-current-workspace-split-second"));
-  await split.reload();
-  i=0;
-  for(const f of await frames())assert.deepEqual(await f.evaluate(()=>items.map(i=>i.text)),["Pane "+(++i)]);
+  await q.waitForFunction(()=>document.querySelector("#sideBoard")?.contentWindow.portalWorkspaces);
+  const side=q.frames().find(f=>f.parentFrame());
+  assert.equal(await side.evaluate(async()=>{await portalWorkspaces.ready;return items.length}),0);
+  await side.evaluate(()=>add(["Second only"]));
+  await q.locator("#splitRail").press("ArrowRight");
+  assert.equal(await q.evaluate(()=>boardWidth()),652);
+  await q.setViewportSize({width:390,height:844});
+  await q.getByText("← First board",{exact:true}).click();
+  assert.equal(await q.locator("#sideBoard").isVisible(),false);
+  await q.setViewportSize({width:1240,height:810});
+  await q.getByLabel("Minimize second board").click();
+  await q.evaluate(()=>showSplit());
+  assert.equal(q.frames().length,2);
+  assert.equal(await side.locator("#feedbackTab").count(),0);
+  assert.deepEqual(await side.evaluate(()=>items.map(i=>i.text)),["Second only"]);
+  assert.deepEqual(await q.evaluate(()=>items.map(i=>i.text)),["Primary only"]);
+  await q.waitForFunction(()=>portalWorkspaces.status()==="Saved locally" && document.querySelector("#sideBoard").contentWindow.portalWorkspaces.status()==="Saved locally");
   await q.reload();
-  assert.deepEqual(await q.evaluate(async()=>{await portalWorkspaces.ready;return items.map(i=>i.text)}),["Primary only"]);
+  await q.waitForFunction(()=>document.querySelector("#sideBoard")?.contentWindow.portalWorkspaces);
+  const restored=q.frames().find(f=>f.parentFrame());
+  assert.deepEqual(await restored.evaluate(async()=>{await portalWorkspaces.ready;return items.map(i=>i.text)}),["Second only"]);
+  assert.deepEqual(await q.evaluate(()=>items.map(i=>i.text)),["Primary only"]);
 });
 test("Space chat carries plain text without adding tiles or retaining it after leaving",async t=>{
   const {a,p}=await pair(await setup(t,true));
-  await a.getByRole("button",{name:"People in this space"}).click();
-  await a.getByText("Space chat",{exact:true}).click();
+  await a.keyboard.press("c");
   await a.getByLabel("Message the Space").fill("<b>Live only</b>");
   await a.getByText("Send message",{exact:true}).click();
   await p.waitForFunction(()=>presenceDock.hasAttribute("data-unread"));
-  await p.evaluate(()=>spaceChat.open());
+  await p.locator("#chatShortcut").click();
   assert.equal(await p.getByRole("log").locator("p").textContent(),"<b>Live only</b>");
   assert.equal(await p.getByRole("log").locator("b").count(),0);
   assert.equal(await p.evaluate(()=>items.some(i=>i.text?.includes("Live only"))),false);
@@ -1666,6 +1660,7 @@ test("Copy invite link opens the current code and still requires approval",async
 test("Feedback moves, minimizes over another dialog and preserves a private draft",async t=>{
   const q=await (await setup(t))({viewport:{width:360,height:780},reducedMotion:"reduce"});
   const dock=q.locator("#feedbackTab");
+  assert.ok(await dock.locator("span").isVisible());
   const start=await dock.boundingBox();
   await q.mouse.move(start.x+12,start.y+20);
   await q.mouse.down();
@@ -1717,4 +1712,50 @@ test("Same-name recipients are distinct and a stale tile choice cannot send",asy
     }finally{sendToPerson=original;state=null;peers.clear();panel.close()}
   });
   assert.deepEqual(result,{labels:["Alex · ACDE1","alex · ACDE2"],sends:0,current:"Taylor"});
+});
+
+test("Sample selection is scoped and assistant drafts require approval",async t=>{
+ const q=await (await setup(t))();
+ await q.goto(new URL("/",q.url()).href);
+ assert.equal(await q.locator("#homeProfile [data-status]").count(),0);
+ await q.locator(".sampleField>div").first().click({position:{x:14,y:14}});
+ await q.keyboard.press("Control+a");
+ assert.equal(await q.locator(".sampleSelected").count(),3);
+ await q.keyboard.press("Backspace");
+ assert.equal(await q.locator(".sampleField>div:visible").count(),0);
+ await q.getByRole("button",{name:"Reset",exact:true}).click();
+ assert.equal(await q.locator(".sampleField>div:visible").count(),3);
+ await q.evaluate(()=>{
+   Object.defineProperty(window,"LanguageModel",{value:{availability:async()=>"available",create:async()=>({prompt:async text=>text.includes("Buy fruit")?"Draft plan":"Wrong source",destroy(){}})}});
+   add(["Buy fruit"]);boardAssistant()
+ });
+ await q.getByText("Make checklist",{exact:true}).click();
+ assert.equal(await q.getByLabel("Review draft").inputValue(),"☐ Buy fruit");
+ await q.getByLabel("Ask the assistant").fill("Plan");
+ await q.getByText("Draft with AI",{exact:true}).click();
+ await q.waitForFunction(()=>document.querySelector('[aria-label="Review draft"]')?.value==="Draft plan");
+ assert.equal(await q.evaluate(()=>items.length),1);
+ await q.getByText("Add as new note",{exact:true}).click();
+ assert.deepEqual(await q.evaluate(()=>items.map(i=>i.text)),["Buy fruit","Draft plan"]);
+});
+
+test("A live split keeps the original connection and Leave promotes the remaining member",async t=>{
+  const {a,p}=await pair(await setup(t,true));
+  const owner=await a.evaluate(()=>state.id);
+  await a.evaluate(()=>showSplit());
+  await a.locator("#sideBoard").waitFor();
+  assert.equal(await a.evaluate(()=>state.id),owner);
+  await p.evaluate(()=>add(["Still here"]));
+  await a.waitForFunction(()=>items.some(i=>i.text==="Still here"));
+  const side=a.frames().find(f=>f.parentFrame());
+  await side.waitForFunction(()=>window.portalWorkspaces);
+  assert.equal(await side.evaluate(async()=>{await portalWorkspaces.ready;return items.length}),0);
+  await a.locator("#privacyControl").click();
+  await a.getByRole("button",{name:"Leave",exact:true}).click();
+  await a.getByRole("button",{name:"Leave space",exact:true}).click();
+  await p.waitForFunction(()=>state?.resume&&state.users[0]===state.id);
+  await p.evaluate(()=>sharing());
+  await p.getByRole("button",{name:"New invite",exact:true}).click();
+  await p.waitForFunction(()=>state?.code);
+  assert.ok(await p.evaluate(()=>items.some(i=>i.text==="Still here")));
 });

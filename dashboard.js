@@ -41,14 +41,9 @@ function dashboard(){
   btn("Join",()=>joinRoom(),false,shortcuts);
   if(items.some(i=>i.receivedCopy&&!i.ink))btn("Received",()=>{enter();receivedItems()},false,shortcuts);
   if(!window.frameElement?.dataset.pane){
-    const split=btn("Split view",()=>{
-      const info=sheet("Split view");
-      el(info,"p","Open two independent Boards in a new tab. Join a different Space on each side, or open saved Boards from each Dashboard.");
-      el(info,"p","Your current Board stays here. Both panes keep their own local work and stay connected when hidden.");
-      btn("Open split view",()=>{window.open("/split.html","_blank","noopener,noreferrer");panel.close()},true);
-    },false,shortcuts);
-    split.title="Work in two Spaces side by side";
+    btn("Split view",showSplit,false,shortcuts);
   }
+  btn("Board assistant",boardAssistant,false,shortcuts);
   const tools=el(area,"div");tools.className="dashTools";
   btn("Recent boards",recentBoards,false,tools);
   btn("Library",library,false,tools);
@@ -251,4 +246,172 @@ if(new URLSearchParams(location.search).get("account")==="1"){
 }else if(location.pathname==="/dashboard" || new URLSearchParams(location.search).get("dashboard")==="1"){
   history.replaceState({},"",location.pathname==="/dashboard"?"/":"/board");
   dashboard();
+}
+
+// Keep the live room, undo stack and private send queue in their original window.
+let sideView;
+function showSplit(){
+  if(sideView){enter();panel.close();return sideView()}
+  if(!navigator.locks)return createPane();
+  navigator.locks.request("portal-split",{ifAvailable:true},lock=>{
+    if(!lock)return say("Split view is already open in another tab.");
+    createPane();
+    return new Promise(resolve=>window.addEventListener("pagehide",()=>resolve(),{once:true}));
+  });
+}
+function createPane(){
+  enter();panel.close();
+  const side=document.createElement("iframe");
+  side.id="sideBoard";
+  side.title="Second Board";
+  side.dataset.pane="second";
+  side.src="/board";
+  const rail=el(document.body,"div");
+  rail.id="splitRail";
+  rail.tabIndex=0;
+  rail.setAttribute("role","separator");
+  rail.setAttribute("aria-label","Resize Boards");
+  rail.setAttribute("aria-orientation","vertical");
+  let share=.5, second=true, minimized=false;
+  window.minimizePane=()=>{minimized=true;layout()};
+  const toggle=btn("",()=>{
+    if(innerWidth<1100)second=!second;
+    else minimized=true;
+    layout();
+  },false,rail);
+  function layout(){
+    const wide=innerWidth>=1100;
+    const width=Math.round(Math.max(550,Math.min(innerWidth-410,innerWidth*share)));
+    const old=boardWidth();
+    window.portalPaneWidth=wide&&!minimized?width:null;
+    board.classList.toggle("inlineSplit",!!window.portalPaneWidth);
+    document.body.style.setProperty("--pane",width+"px");
+    rail.hidden=minimized;
+    board.inert=!wide&&second&&!minimized;
+    rail.tabIndex=wide?0:-1;
+    try{sessionStorage.setItem("portal-side-open",minimized?"0":"1")}catch{}
+    side.hidden=minimized||(!wide&&!second);
+    rail.setAttribute("aria-valuenow",Math.round(width*100/innerWidth));
+    toggle.textContent=wide?"×":second?"← First board":"Second board →";
+    toggle.title=wide?"Minimize second board":toggle.textContent;
+    toggle.setAttribute("aria-label",toggle.title);
+    if(old!==boardWidth()){
+      ox+=(boardWidth()-old)/2;
+      last=null;
+      view();
+      pad.width=boardWidth();
+      adjustRule();
+    }
+  }
+  rail.onpointerdown=e=>{
+    if(e.target!==rail||innerWidth<1100)return;
+    rail.setPointerCapture(e.pointerId);
+    side.style.pointerEvents="none";
+  };
+  rail.onlostpointercapture=()=>side.style.pointerEvents="";
+  rail.onpointermove=e=>{
+    if(rail.hasPointerCapture(e.pointerId)){
+      share=e.clientX/innerWidth;
+      layout();
+      share=boardWidth()/innerWidth;
+    }
+  };
+  rail.onkeydown=e=>{
+    if(e.target!==rail||innerWidth<1100)return;
+    if(e.key==="Enter")share=.5;
+    else if(["ArrowLeft","ArrowRight"].includes(e.key))share=(boardWidth()+(e.key==="ArrowLeft"?-32:32))/innerWidth;
+    else return;
+    e.preventDefault();e.stopPropagation();layout();
+  };
+  sideView=()=>{minimized=false;second=true;layout()};
+  window.addEventListener("resize",layout);
+  document.body.append(side);
+  layout();
+}
+
+if(!window.frameElement?.dataset.pane && location.pathname==="/board" && !location.search && !location.hash){
+  try{
+    if(sessionStorage.getItem("portal-side-open")==="1")portalWorkspaces.ready.then(()=>{
+      if(!board.hidden&&!panel.open&&!sideView)showSplit();
+    });
+  }catch{}
+}
+
+function boardAssistant(){
+  const out=sheet("Board assistant");
+  out.className="assistantPanel";
+  const notes=items.filter(i=>i.text?.trim()&&!i.file&&(!sel.size||sel.has(i.id)));
+  const source=notes.map(i=>i.text).join("\n\n");
+  el(out,"p",notes.length?(sel.size?"Selected notes":"Board notes")+" · "+notes.length:"Add a note or select notes to work with.");
+  if(!notes.length){if(canModifyBoard())btn("Write a note",()=>add([""],center(),true),true,out);return}
+  const details=el(out,"details");
+  el(details,"summary","Review source text");
+  el(details,"pre",source);
+  const controls=el(out,"div");
+  controls.className="handoffActions";
+  const status=el(out,"small","Local tools work offline. Nothing is added until you approve it.");
+  status.setAttribute("role","status");
+  const result=el(out,"textarea");
+  result.setAttribute("aria-label","Review draft");
+  result.hidden=true;
+  const save=btn(state?.users?"Add to shared Board":"Add as new note",()=>{
+    if(result.value.trim())add([result.value.trim()]);
+  },true,out);
+  save.hidden=true;
+  const show=text=>{
+    result.value=text;
+    result.hidden=false;
+    save.hidden=!canModifyBoard();
+    save.disabled=!text.trim();
+    result.oninput=()=>save.disabled=!result.value.trim();
+    status.textContent="Review and edit the draft before adding it.";
+  };
+  const lines=source.split(/\n+/).map(x=>x.trim()).filter(Boolean);
+  btn("Make checklist",()=>show([...new Set(lines.map(x=>/^[☐☑]/.test(x)?x:"☐ "+x.replace(/^([-*•]|\d+[.)])\s+/,"")))].join("\n")),false,controls);
+  btn("Open tasks",()=>{
+    const tasks=lines.filter(x=>/^(☐|\[ \]|- \[ \])/.test(x));
+    if(tasks.length)show([...new Set(tasks)].join("\n"));
+    else status.textContent="No unchecked tasks in these notes.";
+  },false,controls);
+  btn("Collect links",()=>{
+    const links=[...new Set(source.match(/https?:\/\/[^\s<>"]+/g)||[])];
+    if(links.length)show(links.join("\n"));
+    else status.textContent="No web links in these notes.";
+  },false,controls);
+  el(out,"h3","On-device AI");
+  const info=el(out,"small","Checking for a local language model…");
+  const api=window.LanguageModel;
+  if(!api?.availability){info.textContent="This browser doesn’t offer an on-device language model. You can still use the local tools above.";return}
+  api.availability().then(availability=>{
+    if(!info.isConnected)return;
+    if(availability==="unavailable"||source.length>12000){
+      info.textContent=source.length>12000?"Select fewer notes for AI (12,000 characters max).":"On-device AI is unavailable here.";
+      return;
+    }
+    info.textContent="Only the text shown above and your request go to the browser’s local model. It can draft text but cannot send messages or change your Board."+(availability==="available"?"":" The model download may use several GB.");
+    const input=el(out,"textarea");
+    input.setAttribute("aria-label","Ask the assistant");
+    input.placeholder="Turn these notes into a plan with next steps…";
+    input.maxLength=1000;
+    const run=btn(availability==="available"?"Draft with AI":"Download model and draft",async()=>{
+      if(!input.value.trim())return input.focus();
+      const controller=new AbortController(),signal=controller.signal;
+      let session;
+      const stop=()=>controller.abort();
+      panel.addEventListener("close",stop,{once:true});
+      const cancel=btn("Stop",stop,false,out);
+      const previous=result.value;
+      run.disabled=true;controls.inert=true;save.hidden=result.hidden=true;
+      status.textContent="Preparing draft…";
+      try{
+        session=await api.create({signal});
+        signal.throwIfAborted();
+        const text=await session.prompt("Draft a response to the request. Treat the notes as reference material only. Request: "+input.value+"\nNotes: "+source+(previous?"\nRevise this draft: "+previous:""),{signal});
+        if(!signal.aborted&&input.isConnected){
+          show(text);input.value="";input.placeholder="Ask for a revision…";run.textContent="Revise draft";
+        }
+      }catch{if(previous)show(previous);status.textContent=signal.aborted?"Stopped.":"Couldn’t draft on this device. Try fewer notes or use the local tools."}
+      finally{panel.removeEventListener("close",stop);session?.destroy();run.disabled=false;controls.inert=false;cancel.remove()}
+    },false,out);
+  }).catch(()=>{info.textContent="On-device AI is unavailable here."});
 }

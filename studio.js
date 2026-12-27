@@ -641,9 +641,9 @@ const pens = {
   Text: { ...defaults },
   Eraser: { ...defaults, width: 9, mode:"Whole stroke" },
 };
-const guide = { x: innerWidth / 2, y: innerHeight / 2, angle: 0 };
+const guide = { x: boardWidth() / 2, y: innerHeight / 2, angle: 0 };
 function adjustRule() {
-  const length = Math.min(650, innerWidth * 0.88);
+  const length = Math.min(650, boardWidth() * 0.88);
   straight.style.width = length + "px";
   straight.style.left = guide.x + "px";
   straight.style.top = guide.y + "px";
@@ -670,7 +670,7 @@ for (const handle of [grip, turn]) {
       if (e.shiftKey)
         guide.angle = (Math.round((guide.angle * 12) / Math.PI) * Math.PI) / 12;
     } else {
-      guide.x = crop(e.clientX, 20, innerWidth - 20);
+      guide.x = crop(e.clientX, 20, boardWidth() - 20);
       guide.y = crop(e.clientY, 30, innerHeight - 30);
     }
     adjustRule();
@@ -723,7 +723,7 @@ function choosePen(name) {
   touches.clear();gesture=null;box.hidden=true;
   active = name;
   syncTools();
-  pad.width = innerWidth;
+  pad.width = boardWidth();
   pad.height = innerHeight;
 }
 for (const name of [
@@ -1119,11 +1119,11 @@ function commitInk(s) {
   // Rasterize only the stroke bounds, with room for square caps and arrows.
   let x0 = 0,
     y0 = 0,
-    x1 = innerWidth,
+    x1 = boardWidth(),
     y1 = innerHeight;
   if (s.tool !== "Text") {
     const pad = Math.ceil(3 * (s.width + 5));
-    x0 = innerWidth;
+    x0 = boardWidth();
     y0 = innerHeight;
     x1 = 0;
     y1 = 0;
@@ -1135,7 +1135,7 @@ function commitInk(s) {
     }
     x0 = Math.max(0, Math.floor(x0 * scale) / scale);
     y0 = Math.max(0, Math.floor(y0 * scale) / scale);
-    x1 = Math.min(x1, innerWidth);
+    x1 = Math.min(x1, boardWidth());
     y1 = Math.min(y1, innerHeight);
     if (x1 <= x0 || y1 <= y0) return;
   }
@@ -1348,10 +1348,10 @@ pad.onpointercancel = (e) => {
   if(e && drawing && e.pointerId!==drawing.pointerId)return;
   if(drawing?.tool==="Eraser")finishErase(drawing,true);
   drawing = null;
-  pad.width = innerWidth;
+  pad.width = boardWidth();
 };
 window.addEventListener("resize", () => {
-  pad.width = innerWidth;
+  pad.width = boardWidth();
   pad.height = innerHeight;
   adjustRule();
 });
@@ -1813,10 +1813,10 @@ function redrawPointers() {
 
     const w = label.offsetWidth,
       h = label.offsetHeight;
-    const left = crop(x * z + ox + 8, 8, innerWidth - w - 12);
+    const left = crop(x * z + ox + 8, 8, boardWidth() - w - 12);
     const top = crop(
       y * z + oy + 8,
-      innerWidth < 760 ? 165 : 100,
+      boardWidth() < 760 ? 165 : 100,
       innerHeight - 96,
     );
     const blocks = items
@@ -2059,6 +2059,32 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
     btn("Download",saveExample);
   }
   tiles.forEach((tile,k)=>{place(tile,...initial[k]);renderSampleTile(tile)});
+  field.tabIndex=0;
+  field.setAttribute("aria-keyshortcuts","Control+A Meta+A Backspace Delete");
+  field.addEventListener("keydown",e=>{
+    if(drag||panel.open||e.isComposing||e.altKey||e.target.closest("input,textarea,[contenteditable]"))return;
+    if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="a"){
+      e.preventDefault();
+      for(const t of tiles)t.classList.toggle("sampleSelected",!t.hidden);
+      status.textContent=tiles.filter(t=>!t.hidden).length+" selected · Backspace to remove";
+    }else if(e.key==="Escape"){
+      for(const t of tiles)t.classList.remove("sampleSelected");
+      status.textContent="";
+    }else if(["Backspace","Delete"].includes(e.key)){
+      const selected=tiles.filter(t=>!t.hidden&&t.classList.contains("sampleSelected"));
+      if(!selected.length&&tiles.includes(e.target))selected.push(e.target);
+      if(!selected.length)return;
+      e.preventDefault();
+      for(const t of selected){
+        data[tiles.indexOf(t)].removed=true;
+        t.classList.remove("sampleSelected");
+        renderSampleTile(t);
+      }
+      moved();field.focus({preventScroll:true});
+      status.textContent="Removed "+selected.length+" · Reset restores the sample.";
+    }
+  });
+  field.onpointerdown=e=>{if(e.target===field)tiles.forEach(t=>t.classList.remove("sampleSelected"))};
   reset.onclick=()=>{
     if(drag)return;
     previous=null;
@@ -2075,7 +2101,7 @@ const quietMotion=matchMedia("(prefers-reduced-motion: reduce)");
   for(const tile of tiles){
     const open=()=>openExample(tile);
     tile.oncontextmenu=e=>{e.preventDefault();if(!drag?.moving)openExample(tile,"actions")};
-    tile.onclick=e=>{if(e.detail===1&&!e.target.closest("button")){for(const t of tiles)t.classList.toggle("sampleSelected",t===tile)}};
+    tile.onclick=e=>{if(e.detail===1&&!e.target.closest("button")){if(e.ctrlKey||e.metaKey||e.shiftKey)tile.classList.toggle("sampleSelected");else for(const t of tiles)t.classList.toggle("sampleSelected",t===tile)}};
     tile.ondblclick=e=>{
       if(!e.target.closest("button"))openExample(tile,data[tiles.indexOf(tile)].image?"open":"edit");
     };

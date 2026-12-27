@@ -29,6 +29,10 @@ function applyProfileColor(color) {
   root.style.setProperty("--deep",deep);
   root.style.setProperty("--night",night);
   root.style.setProperty("--tint",tint);
+  // Evenly spaced thirds of the eight chromatic families. Neutrals use blue and orange.
+  const family=Object.keys(interfaceColors).indexOf(color.toLowerCase())%10;
+  const peers=family<2?[7,3]:[2+(family-2+3)%8,2+(family-2+5)%8];
+  peers.forEach((i,n)=>root.style.setProperty("--guest"+(n+1),Object.values(interfaceColors)[i][0]));
   root.classList.add("personal");
 }
 try {
